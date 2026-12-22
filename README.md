@@ -13,9 +13,18 @@ dziuracast cast "Living room" --source virtual --size 3840x2160   # extra monito
 
 `--delay` is the capture-to-display delay asked of the TV (120 ms by default). If the picture stutters, raise it; if it is smooth, lower it. `--auto-delay` does that by itself, but has not been tried on a real TV; see [docs/latency.md](docs/latency.md). `--audio` adds sound. `RUST_LOG=dziuracast=debug` logs the whole conversation with the TV.
 
+### Through Moonlight
+
+```
+dziuracast moonlight --stats          # then open Moonlight on the TV and start "Desktop"
+```
+
+Serves the screen to the [Moonlight](https://moonlight-stream.org) app, the way Sunshine does. The first time, Moonlight shows a PIN to type in the terminal. Quit Sunshine first: both use ports 47984 to 48010. Picture only, 8-bit H.264; no sound, keyboard or mouse yet. Tested with `tools/fake_moonlight.py`, not yet with the real app.
+
 ## How it works
 
 - `cast/`: control channel, session set-up and the Cast Streaming transport. This is the live mirroring protocol browsers use (app `0F5096E8`), ported from the documents and code of [Open Screen](https://chromium.googlesource.com/openscreen/+/HEAD/cast/). The default media receiver is not used, because it buffers for seconds.
+- `moonlight/`: pairing, session set-up, control connection and video with parity packets. Formats follow [Moonshine](https://github.com/hgaiser/moonshine) and [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c).
 - `media.rs`: GStreamer pipeline, from capture to encoded frames. It delivers to the `FrameSink` trait and knows nothing about Cast, so AirPlay needs only another sink.
 - `capture.rs`: the desktop portal, a virtual monitor made directly by GNOME Shell, or a test picture.
 - `rate.rs`: bitrate control.
@@ -38,4 +47,12 @@ GStreamer. ffmpeg 9.0 has no way to capture a GNOME Wayland screen, which arrive
 ```
 tools/fake_tv.py --loss 3 --out /tmp/video.h264
 dziuracast cast 127.0.0.1:18009 --source test --stats
+```
+
+`tools/fake_moonlight.py` is a pretend Moonlight client. It pairs, checks and saves the video, and can lose packets. Where Sunshine is running, give both a network of their own:
+
+```
+mkfifo /tmp/pin; unshare -Urnm sh -c 'ip link set lo up; exec 9<>/tmp/pin
+  XDG_STATE_HOME=/tmp/host dziuracast moonlight --source test </tmp/pin & sleep 1
+  tools/fake_moonlight.py --state /tmp/client --pin-to /tmp/pin --loss 3 --size 1280x720x60; kill %1'
 ```

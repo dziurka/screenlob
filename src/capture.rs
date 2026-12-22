@@ -134,10 +134,15 @@ fn portal(forget: bool) -> Result<Capture> {
 }
 
 fn token_path() -> Option<PathBuf> {
+    Some(state_dir()?.join("portal-token"))
+}
+
+/// Where the program keeps what it has to remember.
+pub fn state_dir() -> Option<PathBuf> {
     let state = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))?;
-    Some(state.join("dziuracast/portal-token"))
+    Some(state.join("dziuracast"))
 }
 
 /// Portal calls answer with a signal on an object whose path is known beforehand, so

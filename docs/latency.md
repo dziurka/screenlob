@@ -45,3 +45,16 @@ It is off by default until a real TV has shown that it honours the change. A TV 
 1. Run on the S90F: `--stats --auto-delay`. Everything below depends on it.
 2. Offer again if the TV closes the session right after its app first starts (seen by the Rust sender above).
 3. Lower the resolution, not only the bitrate, when the network stays bad. Chrome does.
+
+## On the real TV (S90F, 2026-12-22)
+
+A millisecond clock on the laptop, photographed together with the TV. 1080p60 H.264, frames delivered in about 2 ms.
+
+| Asked delay | Shown behind the laptop |
+|---|---|
+| 50 ms | 514 to 520 ms (5 photos over 10 s) |
+| 400 ms | 154 and 219 ms (2 photos, 3 s apart) |
+
+The TV echoes the asked delay but does not follow it, and never reports a picture as late, so `--auto-delay` cannot learn from it. Why is unknown. In a 90 s run at 400 ms the cursor felt no better than before, so the two low readings may not last. Vivaldi felt the same as we do; Sunshine with the Moonlight app on the same TV did not lag. Hence `dziuracast moonlight`.
+
+One later run at 400 ms ended with nothing sent and 16 frames unanswered for at least two seconds, although the network was fine. Not explained yet.

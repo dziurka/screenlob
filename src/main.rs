@@ -2,6 +2,7 @@ mod capture;
 mod cast;
 mod delay;
 mod media;
+mod moonlight;
 mod rate;
 
 use std::net::{IpAddr, SocketAddr};
@@ -37,6 +38,8 @@ enum Command {
     },
     /// Show the screen on a device until Ctrl+C
     Cast(CastArgs),
+    /// Serve the screen to the Moonlight app, which shows it with less delay than Cast
+    Moonlight(MoonlightArgs),
 }
 
 #[derive(Args)]
@@ -76,6 +79,24 @@ struct CastArgs {
     stats: bool,
 }
 
+#[derive(Args)]
+struct MoonlightArgs {
+    #[arg(long, value_enum, default_value = "portal")]
+    source: Source,
+    /// Ask again which screen to show
+    #[arg(long)]
+    choose: bool,
+    /// The name Moonlight shows for this computer
+    #[arg(long, default_value = "DziuraCast")]
+    name: String,
+    /// Stop after this many seconds
+    #[arg(long)]
+    duration: Option<u64>,
+    /// Print measurements every second
+    #[arg(long)]
+    stats: bool,
+}
+
 fn parse_size(text: &str) -> Result<(u32, u32), String> {
     let (w, h) = text.split_once('x').ok_or("expected WIDTHxHEIGHT")?;
     let parse = |s: &str| {
@@ -100,6 +121,7 @@ fn main() -> Result<()> {
         Command::List => list(),
         Command::Probe { device } => probe(&device),
         Command::Cast(args) => cast(&args),
+        Command::Moonlight(args) => serve_moonlight(&args),
     }
 }
 
@@ -150,10 +172,7 @@ fn probe(device: &str) -> Result<()> {
 
 fn cast(args: &CastArgs) -> Result<()> {
     gstreamer::init()?;
-    let stop = Arc::new(AtomicBool::new(false));
-    let flag = stop.clone();
-    ctrlc::set_handler(move || flag.store(true, Ordering::Relaxed))?;
-
+    let stop = stop_flag()?;
     let encoders = media::find_encoders(args.codec);
     if encoders.is_empty() {
         bail!("no working video encoder; install the GStreamer VA or x264 plugin");
@@ -246,6 +265,91 @@ fn cast(args: &CastArgs) -> Result<()> {
                 stats.receiver_delay_ms,
                 stats.shown_late,
                 stats.shown,
+            );
+        }
+    }
+    info!("stopping");
+    Ok(())
+}
+
+/// Set once the user wants to stop.
+fn stop_flag() -> Result<Arc<AtomicBool>> {
+    let stop = Arc::new(AtomicBool::new(false));
+    let flag = stop.clone();
+    ctrlc::set_handler(move || flag.store(true, Ordering::Relaxed))?;
+    Ok(stop)
+}
+
+fn serve_moonlight(args: &MoonlightArgs) -> Result<()> {
+    gstreamer::init()?;
+    let stop = stop_flag()?;
+    let encoder = *media::find_encoders(Some(Codec::H264))
+        .first()
+        .context("no working H.264 encoder; install the GStreamer VA or x264 plugin")?;
+    // The first dialog comes before the client can be left waiting for a picture.
+    let mut capture = Some(Capture::open(args.source, args.choose)?);
+    let host = Arc::new(moonlight::Host::start(&args.name)?);
+    let mut stream: Option<(Pipeline, Arc<moonlight::VideoSender>)> = None;
+    let started = Instant::now();
+    let mut reported = Instant::now();
+    while !stop.load(Ordering::Relaxed)
+        && args
+            .duration
+            .is_none_or(|d| started.elapsed() < Duration::from_secs(d))
+    {
+        match host.next_event(Duration::from_millis(200)) {
+            Some(moonlight::Event::PinWanted) => {
+                println!("Type the PIN that Moonlight shows, then press Enter:");
+                let host = host.clone();
+                std::thread::spawn(move || {
+                    let mut pin = String::new();
+                    if std::io::stdin().read_line(&mut pin).is_ok() {
+                        host.pair(pin.trim());
+                    }
+                });
+            }
+            Some(moonlight::Event::Paired) => println!("Paired. Start \"Desktop\" in Moonlight."),
+            Some(moonlight::Event::Start(request, video)) => {
+                // Leave room for the parity packets in the bitrate the client asked for.
+                let kbps = request.kbps * 100 / (100 + moonlight::PARITY as u32);
+                info!(
+                    "streaming {}x{}@{} at up to {kbps} kbit/s",
+                    request.width, request.height, request.fps
+                );
+                let settings = VideoSettings {
+                    encoder,
+                    width: request.width & !1,
+                    height: request.height & !1,
+                    fps: request.fps,
+                    bitrate_kbps: kbps,
+                };
+                let capture = match capture.take() {
+                    Some(capture) => capture,
+                    None => Capture::open(args.source, false)?,
+                };
+                let pipeline = Pipeline::start(capture, &settings, false, video.clone())?;
+                stream = Some((pipeline, video));
+            }
+            Some(moonlight::Event::Stop) => {
+                info!("the stream has ended");
+                stream = None;
+            }
+            None => {}
+        }
+        let Some((pipeline, video)) = &stream else {
+            continue;
+        };
+        pipeline.check()?;
+        if args.stats && reported.elapsed() >= Duration::from_secs(1) {
+            reported = Instant::now();
+            let stats = video.take_stats();
+            println!(
+                "fps {:3}  key {}  {:6} kbit/s  encode {}  send {}",
+                stats.frames,
+                stats.key_frames,
+                stats.bytes * 8 / 1000,
+                spread(stats.encode_us),
+                spread(stats.send_us),
             );
         }
     }
