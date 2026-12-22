@@ -1,0 +1,410 @@
+//! Turns a captured screen (and system sound) into encoded frames.
+//!
+//! Knows nothing about the protocol: frames go to a [`FrameSink`], so another
+//! protocol such as AirPlay only has to provide its own sink.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use anyhow::{Context, Result, bail};
+use gstreamer as gst;
+use gstreamer::prelude::*;
+use gstreamer_app as gst_app;
+use gstreamer_video as gst_video;
+use tracing::{debug, info};
+
+use crate::capture::Capture;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Audio,
+    Video,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Codec {
+    H264,
+    Hevc,
+}
+
+impl Codec {
+    pub fn name(self) -> &'static str {
+        match self {
+            Codec::H264 => "h264",
+            Codec::Hevc => "hevc",
+        }
+    }
+
+    pub fn profile(self) -> &'static str {
+        match self {
+            Codec::H264 => "high",
+            Codec::Hevc => "main",
+        }
+    }
+}
+
+pub struct EncodedFrame {
+    pub kind: Kind,
+    /// When the picture was captured, on the [`now_ns`] clock.
+    pub captured: u64,
+    /// Decodable on its own.
+    pub key_frame: bool,
+    pub data: Vec<u8>,
+}
+
+pub trait FrameSink: Send + Sync {
+    fn push(&self, frame: EncodedFrame);
+    /// True while the network is behind and new pictures should be skipped.
+    fn congested(&self) -> bool;
+    /// True if the next video frame has to be a key frame.
+    fn needs_key_frame(&self) -> bool;
+}
+
+/// The monotonic clock, which is also what GStreamer's system clock reads.
+pub fn now_ns() -> u64 {
+    let mut t = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: `t` is a valid place to write to; this clock always exists on Linux.
+    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut t) };
+    t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Encoder {
+    /// Intel and AMD GPUs; frames never leave the GPU.
+    Va,
+    /// NVIDIA GPUs.
+    Nvidia,
+    Software,
+}
+
+impl Encoder {
+    fn elements(self, codec: Codec) -> &'static [&'static str] {
+        match (self, codec) {
+            (Encoder::Va, Codec::H264) => &["vah264enc", "vah264lpenc"],
+            (Encoder::Va, Codec::Hevc) => &["vah265enc", "vah265lpenc"],
+            (Encoder::Nvidia, Codec::H264) => &["nvh264enc"],
+            (Encoder::Nvidia, Codec::Hevc) => &["nvh265enc"],
+            (Encoder::Software, Codec::H264) => &["x264enc"],
+            // Software HEVC is too slow for live use.
+            (Encoder::Software, Codec::Hevc) => &[],
+        }
+    }
+}
+
+/// An encoder that has proved to work on this computer.
+#[derive(Debug, Clone, Copy)]
+pub struct EncoderChoice {
+    pub codec: Codec,
+    kind: Encoder,
+    element: &'static str,
+}
+
+/// Finds the best working encoder for each codec, preferred codec first.
+pub fn find_encoders(only: Option<Codec>) -> Vec<EncoderChoice> {
+    [Codec::H264, Codec::Hevc]
+        .into_iter()
+        .filter(|&codec| only.is_none_or(|o| o == codec))
+        .filter_map(|codec| {
+            [Encoder::Va, Encoder::Nvidia, Encoder::Software]
+                .into_iter()
+                .flat_map(|kind| {
+                    kind.elements(codec)
+                        .iter()
+                        .map(move |&element| EncoderChoice {
+                            codec,
+                            kind,
+                            element,
+                        })
+                })
+                .find(|choice| choice.works())
+        })
+        .collect()
+}
+
+impl EncoderChoice {
+    /// Encodes a few frames, since drivers can list an encoder that then fails.
+    fn works(&self) -> bool {
+        if gst::ElementFactory::find(self.element).is_none() {
+            return false;
+        }
+        let video = VideoSettings {
+            encoder: *self,
+            width: 1920,
+            height: 1080,
+            fps: 60,
+            bitrate_kbps: 10_000,
+        };
+        let description = format!(
+            "videotestsrc num-buffers=5 ! video/x-raw,format=NV12,width=1920,height=1080,\
+             framerate=60/1 ! {} ! fakesink",
+            encode_branch(&video)
+        );
+        let result = gst::parse::launch(&description).map(|pipeline| {
+            let _ = pipeline.set_state(gst::State::Playing);
+            let done = pipeline.bus().and_then(|bus| {
+                bus.timed_pop_filtered(
+                    gst::ClockTime::from_seconds(3),
+                    &[gst::MessageType::Error, gst::MessageType::Eos],
+                )
+            });
+            let _ = pipeline.set_state(gst::State::Null);
+            done.is_some_and(|m| m.type_() == gst::MessageType::Eos)
+        });
+        let works = result.unwrap_or(false);
+        debug!(element = self.element, works, "tried encoder");
+        works
+    }
+}
+
+pub struct VideoSettings {
+    pub encoder: EncoderChoice,
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+    pub bitrate_kbps: u32,
+}
+
+pub struct Pipeline {
+    pipeline: gst::Pipeline,
+    encoder: gst::Element,
+    /// Keeps the screen capture session open.
+    _capture: Capture,
+    skipped: Arc<AtomicU64>,
+}
+
+impl Pipeline {
+    pub fn start(
+        capture: Capture,
+        video: &VideoSettings,
+        audio: bool,
+        sink: Arc<dyn FrameSink>,
+    ) -> Result<Self> {
+        info!(encoder = video.encoder.element, "encoding");
+        // One frame of slack at most: an old picture is worth less than a new one.
+        let mut description = format!(
+            "{} ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 \
+             ! {} ! appsink name=video sync=false ",
+            capture.source_element(video.width, video.height, video.fps),
+            encode_branch(video)
+        );
+        if audio {
+            description.push_str(AUDIO_BRANCH);
+        }
+        let pipeline = gst::parse::launch(&description)?
+            .downcast::<gst::Pipeline>()
+            .map_err(|_| anyhow::anyhow!("not a pipeline"))?;
+        // Capture times must be on the clock `now_ns` reads.
+        pipeline.use_clock(Some(&gst::SystemClock::obtain()));
+
+        let encoder = pipeline.by_name("encoder").context("no encoder")?;
+        let skipped = Arc::new(AtomicU64::new(0));
+        gate(
+            &pipeline,
+            &encoder,
+            video.fps,
+            sink.clone(),
+            skipped.clone(),
+        )?;
+        deliver(&pipeline, "video", Kind::Video, sink.clone())?;
+        if audio {
+            deliver(&pipeline, "audio", Kind::Audio, sink)?;
+        }
+        let this = Self {
+            pipeline,
+            encoder,
+            _capture: capture,
+            skipped,
+        };
+        if this.pipeline.set_state(gst::State::Playing).is_err() {
+            this.check()?;
+            bail!("the video pipeline did not start");
+        }
+        Ok(this)
+    }
+
+    pub fn set_bitrate(&self, kbps: u32) {
+        self.encoder.set_property("bitrate", kbps);
+    }
+
+    /// Pictures skipped because the network was behind, since the last call.
+    pub fn take_skipped(&self) -> u64 {
+        self.skipped.swap(0, Ordering::Relaxed)
+    }
+
+    /// Returns the error that stopped the pipeline, if any.
+    pub fn check(&self) -> Result<()> {
+        let bus = self.pipeline.bus().context("pipeline has no bus")?;
+        let Some(message) = bus.pop_filtered(&[gst::MessageType::Error, gst::MessageType::Eos])
+        else {
+            return Ok(());
+        };
+        match message.view() {
+            gst::MessageView::Error(e) => bail!(
+                "{}: {} ({})",
+                message.src().map(|s| s.path_string()).unwrap_or_default(),
+                e.error(),
+                e.debug().unwrap_or_default()
+            ),
+            _ => bail!("the screen capture ended"),
+        }
+    }
+}
+
+impl Drop for Pipeline {
+    fn drop(&mut self) {
+        let _ = self.pipeline.set_state(gst::State::Null);
+    }
+}
+
+fn encode_branch(video: &VideoSettings) -> String {
+    let VideoSettings {
+        width,
+        height,
+        bitrate_kbps: rate,
+        encoder: EncoderChoice {
+            codec,
+            kind,
+            element,
+        },
+        ..
+    } = video;
+    let size = format!("width={width},height={height},pixel-aspect-ratio=1/1");
+    // The bitrate buffer caps how far one frame can outgrow its share, and with it
+    // how long the frame takes to get through the network.
+    let cpb = rate / 8;
+    // Variable bitrate throughout: desktops are mostly still, and constant bitrate would
+    // pad every frame to full size.
+    // Intel's HEVC encoder fails with a single reference frame at the faster setting.
+    let usage = match codec {
+        Codec::H264 => 6,
+        Codec::Hevc => 4,
+    };
+    let encode = match kind {
+        Encoder::Va => format!(
+            "vapostproc name=gate add-borders=true \
+             ! video/x-raw(memory:VAMemory),format=NV12,{size} \
+             ! {element} name=encoder rate-control=vbr target-percentage=100 bitrate={rate} cpb-size={cpb} \
+               target-usage={usage} b-frames=0 ref-frames=1 key-int-max=1024"
+        ),
+        Encoder::Nvidia => format!(
+            "videoconvertscale name=gate add-borders=true ! video/x-raw,format=NV12,{size} \
+             ! {element} name=encoder rc-mode=cbr bitrate={rate} zerolatency=true \
+               preset=p3 tune=ultra-low-latency bframes=0 gop-size=-1"
+        ),
+        Encoder::Software => format!(
+            "videoconvertscale name=gate add-borders=true ! video/x-raw,format=I420,{size} \
+             ! {element} name=encoder bitrate={rate} vbv-buf-capacity=125 tune=zerolatency \
+               speed-preset=superfast key-int-max=100000"
+        ),
+    };
+    let output = match codec {
+        Codec::H264 => "video/x-h264,stream-format=byte-stream,alignment=au",
+        Codec::Hevc => "video/x-h265,stream-format=byte-stream,alignment=au",
+    };
+    format!("{encode} ! {output}")
+}
+
+/// Records what the computer is playing. 10 ms Opus frames keep the delay low.
+const AUDIO_BRANCH: &str = "pulsesrc device=@DEFAULT_MONITOR@ buffer-time=40000 latency-time=10000 \
+     ! queue ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 \
+     ! opusenc bitrate=128000 frame-size=10 audio-type=restricted-lowdelay \
+     ! appsink name=audio sync=false ";
+
+/// Drops pictures ahead of the encoder: those above the frame rate, and all of them
+/// while the network is behind. Later is too late, since each encoded frame is needed
+/// to decode the next.
+fn gate(
+    pipeline: &gst::Pipeline,
+    encoder: &gst::Element,
+    fps: u32,
+    sink: Arc<dyn FrameSink>,
+    skipped: Arc<AtomicU64>,
+) -> Result<()> {
+    let pad = pipeline
+        .by_name("gate")
+        .and_then(|e| e.static_pad("sink"))
+        .context("no gate")?;
+    // Allow for jitter, or a steady 60 fps source would lose every other frame.
+    let min_gap = 1_000_000_000 / u64::from(fps.max(1)) * 3 / 4;
+    let last = AtomicU64::new(0);
+    let asked = AtomicU64::new(0);
+    // The VA encoders hold on to finished frames, for throughput, unless the source is
+    // live. PipeWire cannot say so yet when they ask, so answer for it.
+    if let Some(input) = encoder.static_pad("sink") {
+        input.add_probe(gst::PadProbeType::QUERY_UPSTREAM, |_, info| {
+            if let Some(query) = info.query_mut()
+                && let gst::QueryViewMut::Latency(latency) = query.view_mut()
+            {
+                latency.set(true, gst::ClockTime::ZERO, gst::ClockTime::NONE);
+                return gst::PadProbeReturn::Handled;
+            }
+            gst::PadProbeReturn::Ok
+        });
+    }
+    let encoder = encoder.clone();
+    pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+        let now = now_ns();
+        if now - last.load(Ordering::Relaxed) < min_gap {
+            return gst::PadProbeReturn::Drop;
+        }
+        if sink.congested() {
+            skipped.fetch_add(1, Ordering::Relaxed);
+            return gst::PadProbeReturn::Drop;
+        }
+        last.store(now, Ordering::Relaxed);
+        // Leave the encoder time to answer before asking again.
+        if sink.needs_key_frame() && now - asked.load(Ordering::Relaxed) > 200_000_000 {
+            asked.store(now, Ordering::Relaxed);
+            encoder.send_event(
+                gst_video::UpstreamForceKeyUnitEvent::builder()
+                    .all_headers(true)
+                    .build(),
+            );
+        }
+        gst::PadProbeReturn::Ok
+    });
+    Ok(())
+}
+
+fn deliver(
+    pipeline: &gst::Pipeline,
+    name: &str,
+    kind: Kind,
+    sink: Arc<dyn FrameSink>,
+) -> Result<()> {
+    let appsink = pipeline
+        .by_name(name)
+        .and_then(|e| e.downcast::<gst_app::AppSink>().ok())
+        .context("no appsink")?;
+    let base = pipeline.clone();
+    appsink.set_callbacks(
+        gst_app::AppSinkCallbacks::builder()
+            .new_sample(move |appsink| {
+                let sample = appsink.pull_sample().map_err(|_| gst::FlowError::Eos)?;
+                let buffer = sample.buffer().ok_or(gst::FlowError::Error)?;
+                let map = buffer.map_readable().map_err(|_| gst::FlowError::Error)?;
+                // Some encoders shift timestamps to keep them positive; the segment
+                // undoes that.
+                let running = sample
+                    .segment()
+                    .and_then(|s| s.downcast_ref::<gst::ClockTime>())
+                    .and_then(|s| s.to_running_time(buffer.pts()));
+                let captured = running
+                    .zip(base.base_time())
+                    .map_or_else(now_ns, |(pts, base)| (pts + base).nseconds());
+                sink.push(EncodedFrame {
+                    kind,
+                    captured,
+                    key_frame: kind == Kind::Audio
+                        || !buffer.flags().contains(gst::BufferFlags::DELTA_UNIT),
+                    data: map.as_slice().to_vec(),
+                });
+                Ok(gst::FlowSuccess::Ok)
+            })
+            .build(),
+    );
+    Ok(())
+}

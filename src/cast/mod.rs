@@ -1,0 +1,476 @@
+//! Google Cast: finding devices, starting their mirroring app and streaming to it.
+//!
+//! This uses the live mirroring protocol browsers use (app `0F5096E8`), not the
+//! default media receiver, which plays files and buffers for seconds.
+
+mod channel;
+pub mod sender;
+mod wire;
+
+use std::net::{IpAddr, SocketAddr};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, bail};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tracing::{info, warn};
+
+use crate::media::{Codec, Kind};
+use channel::{Channel, Incoming};
+use sender::{StreamConfig, Transport};
+
+const NS_RECEIVER: &str = "urn:x-cast:com.google.cast.receiver";
+const NS_WEBRTC: &str = "urn:x-cast:com.google.cast.webrtc";
+const MIRRORING_APP: &str = "0F5096E8";
+const PLATFORM: &str = "receiver-0";
+pub const DEFAULT_PORT: u16 = 8009;
+
+const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
+/// Long, because the TV may ask its owner to allow the connection.
+const LAUNCH_TIMEOUT: Duration = Duration::from_secs(60);
+
+// Android TV receivers insist on these payload types whatever the codec, so Chrome
+// always sends them.
+const AUDIO_PAYLOAD_TYPE: u8 = 127;
+const VIDEO_PAYLOAD_TYPE: u8 = 96;
+
+#[derive(Debug, Clone)]
+pub struct Device {
+    /// Stays the same whatever network interface the device was seen on.
+    id: String,
+    pub name: String,
+    pub model: String,
+    pub addr: SocketAddr,
+}
+
+pub fn discover(wait: Duration) -> Result<Vec<Device>> {
+    let daemon = mdns_sd::ServiceDaemon::new()?;
+    let events = daemon.browse("_googlecast._tcp.local.")?;
+    let deadline = Instant::now() + wait;
+    let mut devices: Vec<Device> = Vec::new();
+    while let Ok(event) = events.recv_deadline(deadline) {
+        let mdns_sd::ServiceEvent::ServiceResolved(service) = event else {
+            continue;
+        };
+        let Some(ip) = service.get_addresses_v4().into_iter().next() else {
+            continue;
+        };
+        let device = Device {
+            id: service
+                .get_property_val_str("id")
+                .unwrap_or(service.get_fullname())
+                .to_owned(),
+            name: service
+                .get_property_val_str("fn")
+                .unwrap_or(service.get_fullname())
+                .to_owned(),
+            model: service
+                .get_property_val_str("md")
+                .unwrap_or_default()
+                .to_owned(),
+            addr: SocketAddr::new(IpAddr::V4(*ip), service.get_port()),
+        };
+        if !devices.iter().any(|d| d.id == device.id) {
+            devices.push(device);
+        }
+    }
+    let _ = daemon.shutdown();
+    Ok(devices)
+}
+
+pub struct Offer {
+    pub codecs: Vec<Codec>,
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+    pub max_bitrate: u32,
+    pub target_delay: Duration,
+    pub audio: bool,
+}
+
+/// What the receiver agreed to.
+pub struct Agreed {
+    pub codec: Codec,
+    pub audio: bool,
+    pub limits: VideoLimits,
+}
+
+#[derive(Debug, Default, PartialEq)]
+pub struct VideoLimits {
+    pub max_size: Option<(u32, u32)>,
+    pub max_fps: Option<u32>,
+    pub max_bitrate: Option<u32>,
+}
+
+pub struct Connection {
+    channel: Channel,
+    remote: IpAddr,
+    next_request: u32,
+}
+
+impl Connection {
+    pub fn open(addr: SocketAddr) -> Result<Self> {
+        let channel = Channel::connect(addr)?;
+        channel.open(PLATFORM)?;
+        Ok(Self {
+            channel,
+            remote: addr.ip(),
+            next_request: 1,
+        })
+    }
+
+    pub fn supports_mirroring(&mut self) -> Result<bool> {
+        let reply = self.request(json!({
+            "type": "GET_APP_AVAILABILITY",
+            "appId": [MIRRORING_APP],
+        }))?;
+        Ok(reply["availability"][MIRRORING_APP] == "APP_AVAILABLE")
+    }
+
+    pub fn status(&mut self) -> Result<Value> {
+        self.request(json!({"type": "GET_STATUS"}))
+    }
+
+    fn request(&mut self, mut body: Value) -> Result<Value> {
+        let id = self.next_request;
+        self.next_request += 1;
+        body["requestId"] = id.into();
+        self.channel.send(PLATFORM, NS_RECEIVER, &body)?;
+        self.wait(REPLY_TIMEOUT, |m| {
+            Ok((m.body["requestId"] == id).then_some(m.body))
+        })
+        .with_context(|| format!("no reply to {}", body["type"]))
+    }
+
+    /// Waits for the first message `pick` returns something for.
+    fn wait<T>(
+        &self,
+        timeout: Duration,
+        mut pick: impl FnMut(Incoming) -> Result<Option<T>>,
+    ) -> Result<T> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            let message = self.channel.incoming.recv_timeout(left)?;
+            if let Some(found) = pick(message)? {
+                return Ok(found);
+            }
+        }
+    }
+
+    /// Starts the mirroring app on the device and agrees on the streams.
+    pub fn start(mut self, offer: &Offer) -> Result<(Session, Agreed)> {
+        let id = self.next_request;
+        self.next_request += 1;
+        self.channel.send(
+            PLATFORM,
+            NS_RECEIVER,
+            &json!({"type": "LAUNCH", "requestId": id, "appId": MIRRORING_APP}),
+        )?;
+        let app: App = self
+            .wait(LAUNCH_TIMEOUT, |m| {
+                match message_type(&m.body) {
+                    "LAUNCH_ERROR" => bail!("the device refused to start mirroring: {}", m.body),
+                    "LAUNCH_STATUS" => info!("device says: {}", m.body["status"]),
+                    _ => {}
+                }
+                Ok(running_app(&m.body))
+            })
+            .context("mirroring did not start")?;
+        info!("mirroring app is running");
+        self.channel.open(&app.transport_id)?;
+
+        // From here on, dropping the session stops the app.
+        let mut session = Session {
+            connection: self,
+            app,
+            transport: None,
+        };
+        let agreed = session.negotiate(offer)?;
+        Ok((session, agreed))
+    }
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+struct App {
+    session_id: String,
+    transport_id: String,
+}
+
+fn message_type(body: &Value) -> &str {
+    body["type"]
+        .as_str()
+        .or(body["responseType"].as_str())
+        .unwrap_or_default()
+}
+
+fn running_app(body: &Value) -> Option<App> {
+    let apps = body["status"]["applications"].as_array()?;
+    let app = apps.iter().find(|a| a["appId"] == MIRRORING_APP)?;
+    serde_json::from_value(app.clone()).ok()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Answer {
+    udp_port: u16,
+    send_indexes: Vec<usize>,
+    ssrcs: Vec<u32>,
+    #[serde(default)]
+    constraints: Value,
+}
+
+struct Offered {
+    config: StreamConfig,
+    codec: Option<Codec>,
+}
+
+pub struct Session {
+    connection: Connection,
+    app: App,
+    transport: Option<std::sync::Arc<Transport>>,
+}
+
+impl Session {
+    pub fn transport(&self) -> Option<std::sync::Arc<Transport>> {
+        self.transport.clone()
+    }
+
+    fn negotiate(&mut self, offer: &Offer) -> Result<Agreed> {
+        let (mut streams, body) = build_offer(offer);
+        let seq = rand::random::<u32>() >> 1;
+        let app = self.app.transport_id.clone();
+        self.connection.channel.send(
+            &app,
+            NS_WEBRTC,
+            &json!({"type": "OFFER", "seqNum": seq, "offer": body}),
+        )?;
+        let answer: Answer = self
+            .connection
+            .wait(REPLY_TIMEOUT * 2, |m| {
+                if m.namespace != NS_WEBRTC || message_type(&m.body) != "ANSWER" {
+                    return Ok(None);
+                }
+                if m.body["result"] != "ok" {
+                    bail!("the device rejected the streams: {}", m.body);
+                }
+                info!("device answered: {}", m.body["answer"]);
+                Ok(Some(serde_json::from_value(m.body["answer"].clone())?))
+            })
+            .context("could not agree on the streams")?;
+
+        let mut codec = None;
+        let mut audio = false;
+        let mut chosen = Vec::new();
+        for (&index, &ssrc) in answer.send_indexes.iter().zip(&answer.ssrcs) {
+            let position = streams
+                .iter()
+                .position(|(i, _)| *i == index)
+                .context("the device chose a stream that was not offered")?;
+            let (_, mut stream) = streams.swap_remove(position);
+            stream.config.receiver_ssrc = ssrc;
+            match stream.codec {
+                Some(c) => codec = Some(c),
+                None => audio = true,
+            }
+            chosen.push(stream.config);
+        }
+        let codec = codec.context("the device accepts none of our video codecs")?;
+        self.transport = Some(std::sync::Arc::new(Transport::start(
+            self.connection.channel.local_addr,
+            SocketAddr::new(self.connection.remote, answer.udp_port),
+            offer.target_delay,
+            chosen,
+        )?));
+        Ok(Agreed {
+            codec,
+            audio,
+            limits: video_limits(&answer.constraints["video"]),
+        })
+    }
+
+    /// Returns an error once the device has ended the session.
+    pub fn check(&self) -> Result<()> {
+        use std::sync::mpsc::TryRecvError;
+        loop {
+            match self.connection.channel.incoming.try_recv() {
+                Ok(m) if m.source == self.app.transport_id && message_type(&m.body) == "CLOSE" => {
+                    bail!("the device ended the session")
+                }
+                Ok(m)
+                    if message_type(&m.body) == "RECEIVER_STATUS"
+                        && running_app(&m.body)
+                            .is_none_or(|a| a.session_id != self.app.session_id) =>
+                {
+                    bail!("the device switched to something else")
+                }
+                Ok(_) => {}
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => bail!("lost the connection to the device"),
+            }
+        }
+        let silence = self
+            .transport
+            .as_ref()
+            .map_or(Duration::ZERO, |t| t.silence());
+        if silence > Duration::from_secs(15) {
+            bail!("the device stopped responding");
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        let stop = json!({
+            "type": "STOP",
+            "requestId": self.connection.next_request,
+            "sessionId": self.app.session_id,
+        });
+        if let Err(error) = self.connection.channel.send(PLATFORM, NS_RECEIVER, &stop) {
+            warn!("cannot stop the mirroring app: {error:#}");
+        }
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn build_offer(offer: &Offer) -> (Vec<(usize, Offered)>, Value) {
+    let mut streams = Vec::new();
+    let mut described = Vec::new();
+    let mut add = |kind: Kind, codec: Option<Codec>, clock_rate: u32, mut extra: Value| {
+        let config = StreamConfig {
+            kind,
+            payload_type: match kind {
+                Kind::Audio => AUDIO_PAYLOAD_TYPE,
+                Kind::Video => VIDEO_PAYLOAD_TYPE,
+            },
+            // Lower SSRCs mean higher priority by convention; they must only be unique.
+            sender_ssrc: rand::random_range(1..50_000) + 50_000 * described.len() as u32,
+            receiver_ssrc: 0,
+            clock_rate,
+            aes_key: rand::random(),
+            aes_iv_mask: rand::random(),
+        };
+        let index = described.len();
+        let common = json!({
+            "index": index,
+            "rtpProfile": "cast",
+            "rtpPayloadType": config.payload_type,
+            "ssrc": config.sender_ssrc,
+            "targetDelay": offer.target_delay.as_millis() as u64,
+            "aesKey": hex(&config.aes_key),
+            "aesIvMask": hex(&config.aes_iv_mask),
+            "timeBase": format!("1/{clock_rate}"),
+            "receiverRtcpEventLog": false,
+        });
+        if let (Value::Object(extra), Value::Object(common)) = (&mut extra, common) {
+            extra.extend(common);
+        }
+        described.push(extra);
+        streams.push((index, Offered { config, codec }));
+    };
+    if offer.audio {
+        add(
+            Kind::Audio,
+            None,
+            48_000,
+            json!({"type": "audio_source", "codecName": "opus", "bitRate": 128_000, "channels": 2}),
+        );
+    }
+    for &codec in &offer.codecs {
+        add(
+            Kind::Video,
+            Some(codec),
+            90_000,
+            json!({
+                "type": "video_source",
+                "codecName": codec.name(),
+                "maxFrameRate": offer.fps.to_string(),
+                "maxBitRate": offer.max_bitrate,
+                "profile": codec.profile(),
+                "protection": "",
+                "level": "",
+                "errorRecoveryMode": "castv2",
+                "channels": 1,
+                "resolutions": [{"width": offer.width, "height": offer.height}],
+            }),
+        );
+    }
+    (
+        streams,
+        json!({"castMode": "mirroring", "supportedStreams": described}),
+    )
+}
+
+fn video_limits(video: &Value) -> VideoLimits {
+    let number = |v: &Value| v.as_f64().map(|n| n as u32).filter(|&n| n > 0);
+    let max = &video["maxDimensions"];
+    VideoLimits {
+        max_size: number(&max["width"]).zip(number(&max["height"])),
+        max_fps: match &max["frameRate"] {
+            Value::String(text) => parse_rate(text),
+            other => number(other),
+        },
+        max_bitrate: number(&video["maxBitRate"]),
+    }
+}
+
+/// Frame rates come as "60" or as a fraction such as "60000/1001".
+fn parse_rate(text: &str) -> Option<u32> {
+    let (num, den) = text.split_once('/').unwrap_or((text, "1"));
+    let rate = num.parse::<f64>().ok()? / den.parse::<f64>().ok()?;
+    (rate.is_finite() && rate >= 1.0).then_some(rate.round() as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offer_lists_streams_in_index_order() {
+        let (streams, body) = build_offer(&Offer {
+            codecs: vec![Codec::H264, Codec::Hevc],
+            width: 1920,
+            height: 1080,
+            fps: 60,
+            max_bitrate: 1,
+            target_delay: Duration::from_millis(120),
+            audio: true,
+        });
+        let listed = body["supportedStreams"].as_array().unwrap();
+        assert_eq!(listed.len(), 3);
+        for (i, (index, stream)) in streams.iter().enumerate() {
+            assert_eq!(*index, i);
+            assert_eq!(listed[i]["index"], i);
+            assert_eq!(listed[i]["ssrc"], stream.config.sender_ssrc);
+            assert_eq!(listed[i]["targetDelay"], 120);
+            assert_eq!(listed[i]["aesKey"].as_str().unwrap().len(), 32);
+        }
+    }
+
+    #[test]
+    fn limits_are_read_from_constraints() {
+        let limits = video_limits(&json!({
+            "maxDimensions": {"width": 3840, "height": 2160, "frameRate": "60000/1001"},
+            "maxBitRate": 20_000_000,
+        }));
+        assert_eq!(limits.max_size, Some((3840, 2160)));
+        assert_eq!(limits.max_fps, Some(60));
+        assert_eq!(limits.max_bitrate, Some(20_000_000));
+        assert_eq!(video_limits(&Value::Null), VideoLimits::default());
+    }
+
+    #[test]
+    fn finds_the_mirroring_app_only() {
+        let status = json!({"type": "RECEIVER_STATUS", "status": {"applications": [
+            {"appId": "E8C28D3C", "sessionId": "x", "transportId": "x"},
+            {"appId": MIRRORING_APP, "sessionId": "s", "transportId": "t"},
+        ]}});
+        assert_eq!(running_app(&status).unwrap().transport_id, "t");
+        assert!(running_app(&json!({"status": {}})).is_none());
+    }
+}

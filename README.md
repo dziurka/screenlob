@@ -1,0 +1,40 @@
+# dziuracast
+
+Casts a GNOME screen to Google Cast devices with low delay. A Rust engine with a command line for now; a GNOME extension and AirPlay are meant to be built on top.
+
+## Use
+
+```
+dziuracast list                       # devices on the network
+dziuracast probe "Living room"             # can it show a live screen? starts nothing on the TV
+dziuracast cast "Living room" --stats      # asks which screen to show, Ctrl+C stops
+dziuracast cast "Living room" --source virtual --size 3840x2160   # extra monitor, no dialog
+```
+
+`--delay` is the capture-to-display delay asked of the TV (120 ms by default). If the picture stutters, raise it; if it is smooth, lower it. `--audio` adds sound. `RUST_LOG=dziuracast=debug` logs the whole conversation with the TV.
+
+## How it works
+
+- `cast/`: control channel, session set-up and the Cast Streaming transport. This is the live mirroring protocol browsers use (app `0F5096E8`), ported from the documents and code of [Open Screen](https://chromium.googlesource.com/openscreen/+/HEAD/cast/). The default media receiver is not used, because it buffers for seconds.
+- `media.rs`: GStreamer pipeline, from capture to encoded frames. It delivers to the `FrameSink` trait and knows nothing about Cast, so AirPlay needs only another sink.
+- `capture.rs`: the desktop portal, a virtual monitor made directly by GNOME Shell, or a test picture.
+- `rate.rs`: bitrate control.
+
+Delta frames build on each other and there are no periodic key frames, so an encoded frame must be delivered. When the network falls behind, pictures are skipped before the encoder.
+
+Not done: checking the device's signed identity, so another device on the network could pose as the TV. NVIDIA encoding is written but has not been run.
+
+## GStreamer or ffmpeg
+
+GStreamer. ffmpeg 9.0 has no way to capture a GNOME Wayland screen, which arrives over PipeWire. For encoding both drive the same GPU block: 240 frames of 1080p H.264 at 10 Mbit/s took 0.75 s with GStreamer and 1.0 s with ffmpeg, at the same quality (SSIM 0.990 both; UHD 630, 2026-12-22).
+
+## Develop
+
+`./dev build --release`, `./dev test`, `./dev clippy --all-targets` run cargo in a container, so the computer needs only Docker. Running needs GStreamer with the VA (or x264) and PipeWire plugins.
+
+`tools/fake_tv.py` is a pretend TV that checks the protocol, measures arrival times and can lose packets or stall:
+
+```
+tools/fake_tv.py --loss 3 --out /tmp/video.h264
+dziuracast cast 127.0.0.1:18009 --source test --stats
+```

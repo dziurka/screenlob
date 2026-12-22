@@ -1,0 +1,28 @@
+[package]
+name = "dziuracast"
+version = "0.1.0"
+edition = "2024"
+description = "Low-latency GNOME screen casting to Google Cast devices"
+
+[dependencies]
+aes = "0.8"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+ctr = "0.9"
+ctrlc = "3"
+gstreamer = { version = "0.24", features = ["v1_22"] }
+gstreamer-app = "0.24"
+gstreamer-video = "0.24"
+libc = "0.2"
+mdns-sd = "0.13"
+prost = "0.13"
+rand = "0.9"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+zbus = "5"
+
+[profile.release]
+debug = "line-tables-only"

@@ -1,0 +1,279 @@
+mod capture;
+mod cast;
+mod media;
+mod rate;
+
+use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, bail};
+use clap::{Args, Parser, Subcommand};
+use tracing::info;
+
+use capture::{Capture, Source};
+use cast::{Connection, Device, Offer};
+use media::{Codec, FrameSink, Kind, Pipeline, VideoSettings};
+use rate::RateControl;
+
+#[derive(Parser)]
+#[command(version, about = "Cast the screen to a TV with low delay")]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// List Cast devices on the network
+    List,
+    /// Check whether a device can show a live screen, without starting anything on it
+    Probe {
+        /// Part of the device name, or its IP address
+        device: String,
+    },
+    /// Show the screen on a device until Ctrl+C
+    Cast(CastArgs),
+}
+
+#[derive(Args)]
+struct CastArgs {
+    /// Part of the device name, or its IP address
+    device: String,
+    #[arg(long, value_enum, default_value = "portal")]
+    source: Source,
+    /// Ask again which screen to show
+    #[arg(long)]
+    choose: bool,
+    /// Picture size; the device may lower it
+    #[arg(long, default_value = "1920x1080", value_parser = parse_size)]
+    size: (u32, u32),
+    #[arg(long, default_value_t = 60)]
+    fps: u32,
+    /// Delay from capture to display to ask the device for, in milliseconds
+    #[arg(long, default_value_t = 120)]
+    delay: u64,
+    /// Highest video bitrate in Mbit/s; it drops by itself when the network is slow
+    #[arg(long, default_value_t = 20)]
+    bitrate: u32,
+    /// Offer only this codec
+    #[arg(long, value_enum)]
+    codec: Option<Codec>,
+    /// Send sound as well
+    #[arg(long)]
+    audio: bool,
+    /// Stop after this many seconds
+    #[arg(long)]
+    duration: Option<u64>,
+    /// Print measurements every second
+    #[arg(long)]
+    stats: bool,
+}
+
+fn parse_size(text: &str) -> Result<(u32, u32), String> {
+    let (w, h) = text.split_once('x').ok_or("expected WIDTHxHEIGHT")?;
+    let parse = |s: &str| {
+        s.parse::<u32>()
+            .ok()
+            // The encoders need even sizes.
+            .filter(|n| (64..=8192).contains(n) && n % 2 == 0)
+            .ok_or("sizes must be even numbers from 64 to 8192")
+    };
+    Ok((parse(w)?, parse(h)?))
+}
+
+fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "dziuracast=info".into()),
+        )
+        .with_writer(std::io::stderr)
+        .init();
+    match Cli::parse().command {
+        Command::List => list(),
+        Command::Probe { device } => probe(&device),
+        Command::Cast(args) => cast(&args),
+    }
+}
+
+fn list() -> Result<()> {
+    let devices = cast::discover(Duration::from_secs(3))?;
+    if devices.is_empty() {
+        bail!("no Cast devices found on this network");
+    }
+    for Device {
+        name, model, addr, ..
+    } in devices
+    {
+        println!("{name}\t{model}\t{addr}");
+    }
+    Ok(())
+}
+
+fn find(device: &str) -> Result<SocketAddr> {
+    if let Ok(addr) = device.parse::<SocketAddr>() {
+        return Ok(addr);
+    }
+    if let Ok(ip) = device.parse::<IpAddr>() {
+        return Ok(SocketAddr::new(ip, cast::DEFAULT_PORT));
+    }
+    let wanted = device.to_lowercase();
+    let found = cast::discover(Duration::from_secs(3))?;
+    let mut matching = found.iter().filter(|d| {
+        d.name.to_lowercase().contains(&wanted) || d.model.to_lowercase().contains(&wanted)
+    });
+    let first = matching
+        .next()
+        .with_context(|| format!("no Cast device called \"{device}\" on this network"))?;
+    if matching.next().is_some() {
+        bail!("more than one device matches \"{device}\"; use its full name or address");
+    }
+    info!("found {} at {}", first.name, first.addr);
+    Ok(first.addr)
+}
+
+fn probe(device: &str) -> Result<()> {
+    let mut connection = Connection::open(find(device)?)?;
+    println!("connected");
+    let live = connection.supports_mirroring()?;
+    println!("live screen mirroring: {}", if live { "yes" } else { "no" });
+    println!("status: {}", connection.status()?["status"]);
+    Ok(())
+}
+
+fn cast(args: &CastArgs) -> Result<()> {
+    gstreamer::init()?;
+    let stop = Arc::new(AtomicBool::new(false));
+    let flag = stop.clone();
+    ctrlc::set_handler(move || flag.store(true, Ordering::Relaxed))?;
+
+    let encoders = media::find_encoders(args.codec);
+    if encoders.is_empty() {
+        bail!("no working video encoder; install the GStreamer VA or x264 plugin");
+    }
+    let mut connection = Connection::open(find(&args.device)?)?;
+    if !connection.supports_mirroring()? {
+        bail!("this device cannot show a live screen");
+    }
+    // Settle what to show first, so the TV does not sit on an empty screen meanwhile.
+    let capture = Capture::open(args.source, args.choose)?;
+    let (session, agreed) = connection.start(&Offer {
+        codecs: encoders.iter().map(|e| e.codec).collect(),
+        width: args.size.0,
+        height: args.size.1,
+        fps: args.fps,
+        max_bitrate: args.bitrate * 1_000_000,
+        target_delay: Duration::from_millis(args.delay),
+        audio: args.audio,
+    })?;
+    let transport = session.transport().context("no transport")?;
+
+    let (width, height) = fit(args.size, agreed.limits.max_size);
+    let max_kbps = agreed
+        .limits
+        .max_bitrate
+        .map_or(u32::MAX, |b| b / 1000)
+        .min(args.bitrate * 1000);
+    let settings = VideoSettings {
+        encoder: *encoders
+            .iter()
+            .find(|e| e.codec == agreed.codec)
+            .context("the device chose a codec that was not offered")?,
+        width,
+        height,
+        fps: args.fps.min(agreed.limits.max_fps.unwrap_or(u32::MAX)),
+        bitrate_kbps: max_kbps,
+    };
+    info!(
+        "casting {}x{}@{} {} at up to {} kbit/s",
+        settings.width,
+        settings.height,
+        settings.fps,
+        agreed.codec.name(),
+        max_kbps
+    );
+    let sink: Arc<dyn FrameSink> = transport.clone();
+    let pipeline = Pipeline::start(capture, &settings, agreed.audio, sink)?;
+
+    let started = Instant::now();
+    let mut rate = RateControl::new(max_kbps);
+    while !stop.load(Ordering::Relaxed)
+        && args
+            .duration
+            .is_none_or(|d| started.elapsed() < Duration::from_secs(d))
+    {
+        std::thread::sleep(Duration::from_secs(1));
+        pipeline.check()?;
+        session.check()?;
+        let skipped = pipeline.take_skipped();
+        let Some(stats) = transport.take_stats(Kind::Video) else {
+            continue;
+        };
+        if let Some(kbps) = rate.update(skipped > 0, stats.retransmitted, stats.frames) {
+            info!("video bitrate is now {kbps} kbit/s");
+            pipeline.set_bitrate(kbps);
+        }
+        if args.stats {
+            println!(
+                "fps {:3}  key {}  {:6} kbit/s  encode {}  deliver {}  rtt {:.1} ms  resent {}  \
+                 skipped {}  in flight {}  tv delay {} ms",
+                stats.frames,
+                stats.key_frames,
+                stats.bytes * 8 / 1000,
+                spread(stats.encode_us),
+                spread(stats.deliver_us),
+                f64::from(stats.rtt_us) / 1000.0,
+                stats.retransmitted,
+                skipped,
+                stats.in_flight,
+                stats.receiver_delay_ms,
+            );
+        }
+    }
+    info!("stopping");
+    Ok(())
+}
+
+/// Median and 99th percentile, in milliseconds.
+fn spread(mut us: Vec<u32>) -> String {
+    us.sort_unstable();
+    let at = |p: usize| {
+        let i = (us.len() * p / 100).min(us.len().saturating_sub(1));
+        us.get(i).map_or(f64::NAN, |&v| f64::from(v) / 1000.0)
+    };
+    format!("{:.1}/{:.1} ms", at(50), at(99))
+}
+
+/// Shrinks `size` to fit in `max`, keeping its shape.
+fn fit(size: (u32, u32), max: Option<(u32, u32)>) -> (u32, u32) {
+    let Some(max) = max else { return size };
+    if size.0 <= max.0 && size.1 <= max.1 {
+        return size;
+    }
+    let scale = (f64::from(max.0) / f64::from(size.0)).min(f64::from(max.1) / f64::from(size.1));
+    let even = |n: u32| (f64::from(n) * scale) as u32 & !1;
+    (even(size.0), even(size.1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn size_is_reduced_to_what_the_device_takes() {
+        assert_eq!(fit((3840, 2160), Some((1920, 1080))), (1920, 1080));
+        assert_eq!(fit((2560, 1600), Some((1920, 1080))), (1728, 1080));
+        assert_eq!(fit((1280, 720), Some((1920, 1080))), (1280, 720));
+        assert_eq!(fit((1280, 720), None), (1280, 720));
+    }
+
+    #[test]
+    fn bad_sizes_are_rejected() {
+        assert_eq!(parse_size("1920x1080"), Ok((1920, 1080)));
+        for bad in ["1920", "1921x1080", "0x0", "ax2"] {
+            assert!(parse_size(bad).is_err(), "{bad}");
+        }
+    }
+}
