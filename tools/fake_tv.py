@@ -5,7 +5,7 @@ separately from the sender, so that a shared misunderstanding is less likely.
 Prints one JSON line of measurements per second and can save the received video.
 Capture-to-arrival times are true only if the sender runs on the same computer.
 """
-import argparse, collections, json, os, random, socket, ssl, struct, subprocess, tempfile, threading, time
+import argparse, collections, json, os, random, shlex, signal, socket, ssl, struct, subprocess, tempfile, threading, time
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 NTP_UNIX = 2208988800
@@ -205,11 +205,11 @@ def media(sock, streams, args, stop):
 
 
 def control(conn, args):
-    stop, workers, running = threading.Event(), [], False
+    stop, workers, running, browser = threading.Event(), [], False, None
     buf = b""
 
     def status(rid):
-        apps = [{"appId": APP, "sessionId": "s1", "transportId": "t1"}] if running else []
+        apps = [{"appId": running, "sessionId": "s1", "transportId": "t1"}] if running else []
         return {"type": "RECEIVER_STATUS", "requestId": rid, "status": {"applications": apps}}
 
     conn.sendall(encode("transport-0", "*", "urn:x-cast:com.google.cast.tp.heartbeat", {"type": "PING"}))
@@ -222,7 +222,7 @@ def control(conn, args):
             while len(buf) >= 4 and len(buf) >= 4 + (n := struct.unpack(">I", buf[:4])[0]):
                 m, buf = decode(buf[4:4 + n]), buf[4 + n:]
                 body = json.loads(m[6])
-                kind = body["type"]
+                kind = body.get("type", "a page to open" if "url" in body else "?")
                 print("control:", kind, flush=True)
 
                 def reply(b, src=m[3], ns=m[4]):
@@ -235,11 +235,19 @@ def control(conn, args):
                 elif kind == "GET_STATUS":
                     reply(status(rid))
                 elif kind == "LAUNCH":
-                    running = True
+                    running = body["appId"]
                     reply(status(rid))
                 elif kind == "STOP":
                     running = False
                     reply(status(rid))
+                elif "url" in body:
+                    # The new page takes the place of the app's own, which closes its connection.
+                    assert running == "84912283" and body["force"] is True, body
+                    reply({"type": "CLOSE"}, ns="urn:x-cast:com.google.cast.tp.connection")
+                    print("page:", body["url"], flush=True)
+                    if args.browser:
+                        browser = subprocess.Popen([*shlex.split(args.browser), body["url"]],
+                                                   start_new_session=True)
                 elif kind == "OFFER":
                     offers = body["offer"]["supportedStreams"]
                     chosen = [next((o for o in offers if o["type"] == t), None)
@@ -261,6 +269,8 @@ def control(conn, args):
     except (ConnectionError, ssl.SSLError) as e:
         print("control: connection lost", e, flush=True)
     stop.set()
+    if browser:
+        os.killpg(browser.pid, signal.SIGTERM)
     for t in workers:
         t.join()
 
@@ -268,6 +278,8 @@ def control(conn, args):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--port", type=int, default=18009)
+    p.add_argument("--address", default="127.0.0.1", help="listen here")
+    p.add_argument("--browser", help="command that opens the web page we are told to")
     p.add_argument("--loss", type=float, default=0, help="percent of packets to lose, each way")
     p.add_argument("--lag", type=float, default=0, help="ms every packet takes")
     p.add_argument("--spike", type=float, default=0, help="extra ms, for 50 ms every 2 s")
@@ -283,7 +295,7 @@ def main():
                         "-keyout", key, "-out", cert, "-days", "1"], check=True, capture_output=True)
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(cert, key)
-    server = socket.create_server(("127.0.0.1", args.port))
+    server = socket.create_server((args.address, args.port))
     print("ready", flush=True)
     conn, _ = server.accept()
     control(ctx.wrap_socket(conn, server_side=True), args)

@@ -114,7 +114,7 @@ impl Host {
                 .enable_addr_auto(),
         )?;
         info!("waiting for Moonlight; this computer is called \"{name}\" there");
-        if let Some(address) = local_address() {
+        if let Some(address) = crate::local_address() {
             info!("if it is not in the list, add it by its address: {address}");
         }
         Ok(Self {
@@ -134,13 +134,6 @@ impl Host {
             pairing.set_pin(pin);
         }
     }
-}
-
-/// The address other computers reach us at. Connecting a UDP socket sends nothing.
-fn local_address() -> Option<IpAddr> {
-    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
-    socket.connect("192.0.2.1:9").ok()?;
-    Some(socket.local_addr().ok()?.ip())
 }
 
 impl Drop for Host {

@@ -4,8 +4,9 @@ mod delay;
 mod media;
 mod moonlight;
 mod rate;
+mod web;
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -40,6 +41,8 @@ enum Command {
     Cast(CastArgs),
     /// Serve the screen to the Moonlight app, which shows it with less delay than Cast
     Moonlight(MoonlightArgs),
+    /// Show the screen on a web page, which a Cast device or any browser can open
+    Web(WebArgs),
 }
 
 #[derive(Args)]
@@ -97,6 +100,36 @@ struct MoonlightArgs {
     stats: bool,
 }
 
+#[derive(Args)]
+struct WebArgs {
+    /// Cast device that should open the page: part of its name, or its IP address.
+    /// Without one, open the address that is printed
+    device: Option<String>,
+    #[arg(long, value_enum, default_value = "portal")]
+    source: Source,
+    /// Ask again which screen to show
+    #[arg(long)]
+    choose: bool,
+    #[arg(long, default_value = "1920x1080", value_parser = parse_size)]
+    size: (u32, u32),
+    #[arg(long, default_value_t = 60)]
+    fps: u32,
+    /// Highest video bitrate in Mbit/s
+    #[arg(long, default_value_t = 20)]
+    bitrate: u32,
+    /// The longest the browser may keep a picture back to smooth out motion, in milliseconds
+    #[arg(long, default_value_t = 0)]
+    smooth: u16,
+    #[arg(long, default_value_t = 8770)]
+    port: u16,
+    /// Stop after this many seconds
+    #[arg(long)]
+    duration: Option<u64>,
+    /// Print measurements every second, also those of the page
+    #[arg(long)]
+    stats: bool,
+}
+
 fn parse_size(text: &str) -> Result<(u32, u32), String> {
     let (w, h) = text.split_once('x').ok_or("expected WIDTHxHEIGHT")?;
     let parse = |s: &str| {
@@ -122,6 +155,7 @@ fn main() -> Result<()> {
         Command::Probe { device } => probe(&device),
         Command::Cast(args) => cast(&args),
         Command::Moonlight(args) => serve_moonlight(&args),
+        Command::Web(args) => serve_web(&args),
     }
 }
 
@@ -164,8 +198,10 @@ fn find(device: &str) -> Result<SocketAddr> {
 fn probe(device: &str) -> Result<()> {
     let mut connection = Connection::open(find(device)?)?;
     println!("connected");
-    let live = connection.supports_mirroring()?;
-    println!("live screen mirroring: {}", if live { "yes" } else { "no" });
+    let (live, pages) = connection.abilities()?;
+    let word = |yes| if yes { "yes" } else { "no" };
+    println!("live screen mirroring: {}", word(live));
+    println!("opens web pages: {}", word(pages));
     println!("status: {}", connection.status()?["status"]);
     Ok(())
 }
@@ -178,7 +214,7 @@ fn cast(args: &CastArgs) -> Result<()> {
         bail!("no working video encoder; install the GStreamer VA or x264 plugin");
     }
     let mut connection = Connection::open(find(&args.device)?)?;
-    if !connection.supports_mirroring()? {
+    if !connection.abilities()?.0 {
         bail!("this device cannot show a live screen");
     }
     // Settle what to show first, so the TV does not sit on an empty screen meanwhile.
@@ -350,6 +386,83 @@ fn serve_moonlight(args: &MoonlightArgs) -> Result<()> {
                 stats.bytes * 8 / 1000,
                 spread(stats.encode_us),
                 spread(stats.send_us),
+            );
+        }
+    }
+    info!("stopping");
+    Ok(())
+}
+
+/// The address other computers reach us at. Connecting a UDP socket sends nothing.
+fn local_address() -> Option<IpAddr> {
+    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("192.0.2.1:9").ok()?;
+    Some(socket.local_addr().ok()?.ip())
+}
+
+fn serve_web(args: &WebArgs) -> Result<()> {
+    gstreamer::init()?;
+    let stop = stop_flag()?;
+    let encoder = *media::find_encoders(Some(Codec::H264))
+        .first()
+        .context("no working H.264 encoder; install the GStreamer VA or x264 plugin")?;
+    let device = args.device.as_deref().map(find).transpose()?;
+    let capture = Capture::open(args.source, args.choose)?;
+    let smooth = Duration::from_millis(args.smooth.into());
+    let server = web::Server::start(args.port, smooth, args.stats)?;
+    let settings = VideoSettings {
+        encoder,
+        width: args.size.0,
+        height: args.size.1,
+        fps: args.fps,
+        bitrate_kbps: args.bitrate * 1000,
+    };
+    let pipeline = Pipeline::start(capture, &settings, false, server.clone())?;
+
+    let by_hand = |ip| println!("Open {} in the browser on the TV.", server.address(ip));
+    let mut app = None;
+    if let Some(device) = device {
+        let mut connection = Connection::open(device)?;
+        let ip = connection.local_ip();
+        if connection.abilities()?.1 {
+            app = Some(connection.open_page(&server.address(ip))?);
+        } else {
+            println!("This device does not open web pages by itself.");
+            by_hand(ip);
+        }
+    } else {
+        by_hand(local_address().context("not connected to a network")?);
+    }
+
+    let started = Instant::now();
+    let mut reported = Instant::now();
+    let mut warned = app.is_none();
+    while !stop.load(Ordering::Relaxed)
+        && args
+            .duration
+            .is_none_or(|d| started.elapsed() < Duration::from_secs(d))
+    {
+        std::thread::sleep(Duration::from_millis(100));
+        pipeline.check()?;
+        if let Some(app) = &app {
+            app.check()?;
+        }
+        if !warned && !server.opened() && started.elapsed() > Duration::from_secs(20) {
+            warned = true;
+            println!(
+                "The device has not opened the page. A firewall on this computer may block port {}.",
+                args.port
+            );
+        }
+        if args.stats && server.watched() && reported.elapsed() >= Duration::from_secs(1) {
+            reported = Instant::now();
+            let stats = server.take_stats();
+            println!(
+                "fps {:3}  key {}  {:6} kbit/s  encode {}",
+                stats.frames,
+                stats.key_frames,
+                stats.bytes * 8 / 1000,
+                spread(stats.encode_us),
             );
         }
     }

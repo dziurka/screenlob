@@ -22,6 +22,10 @@ use sender::{StreamConfig, Transport};
 const NS_RECEIVER: &str = "urn:x-cast:com.google.cast.receiver";
 const NS_WEBRTC: &str = "urn:x-cast:com.google.cast.webrtc";
 const MIRRORING_APP: &str = "0F5096E8";
+/// DashCast, a public receiver app that opens any web page. Run by volunteers:
+/// <https://github.com/madmod/dashcast>.
+const PAGE_APP: &str = "84912283";
+const NS_PAGE: &str = "urn:x-cast:com.madmod.dashcast";
 const PLATFORM: &str = "receiver-0";
 pub const DEFAULT_PORT: u16 = 8009;
 
@@ -119,12 +123,19 @@ impl Connection {
         })
     }
 
-    pub fn supports_mirroring(&mut self) -> Result<bool> {
+    /// Our own address, as seen from the device.
+    pub fn local_ip(&self) -> IpAddr {
+        self.channel.local_addr.ip()
+    }
+
+    /// Whether the device can show a live screen, and whether it can open a web page.
+    pub fn abilities(&mut self) -> Result<(bool, bool)> {
         let reply = self.request(json!({
             "type": "GET_APP_AVAILABILITY",
-            "appId": [MIRRORING_APP],
+            "appId": [MIRRORING_APP, PAGE_APP],
         }))?;
-        Ok(reply["availability"][MIRRORING_APP] == "APP_AVAILABLE")
+        let has = |app: &str| reply["availability"][app] == "APP_AVAILABLE";
+        Ok((has(MIRRORING_APP), has(PAGE_APP)))
     }
 
     pub fn status(&mut self) -> Result<Value> {
@@ -159,35 +170,102 @@ impl Connection {
     }
 
     /// Starts the mirroring app on the device and agrees on the streams.
-    pub fn start(mut self, offer: &Offer) -> Result<(Session, Agreed)> {
+    pub fn start(self, offer: &Offer) -> Result<(Session, Agreed)> {
+        let mut session = Session {
+            app: self.launch(MIRRORING_APP)?,
+            transport: None,
+        };
+        let agreed = session.negotiate(offer)?;
+        Ok((session, agreed))
+    }
+
+    /// Makes the device open a web page. It stays open until the result is dropped.
+    pub fn open_page(self, url: &str) -> Result<RunningApp> {
+        let app = self.launch(PAGE_APP)?;
+        // `force` replaces the app's own page. A frame inside it could not show ours,
+        // because the app comes over HTTPS and ours does not.
+        app.connection.channel.send(
+            &app.app.transport_id,
+            NS_PAGE,
+            &json!({"url": url, "force": true, "reload": false, "reload_time": 0}),
+        )?;
+        Ok(app)
+    }
+
+    fn launch(mut self, app_id: &'static str) -> Result<RunningApp> {
         let id = self.next_request;
         self.next_request += 1;
         self.channel.send(
             PLATFORM,
             NS_RECEIVER,
-            &json!({"type": "LAUNCH", "requestId": id, "appId": MIRRORING_APP}),
+            &json!({"type": "LAUNCH", "requestId": id, "appId": app_id}),
         )?;
         let app: App = self
             .wait(LAUNCH_TIMEOUT, |m| {
                 match message_type(&m.body) {
-                    "LAUNCH_ERROR" => bail!("the device refused to start mirroring: {}", m.body),
+                    "LAUNCH_ERROR" => bail!("the device refused to start the app: {}", m.body),
                     "LAUNCH_STATUS" => info!("device says: {}", m.body["status"]),
                     _ => {}
                 }
-                Ok(running_app(&m.body))
+                Ok(running_app(&m.body, app_id))
             })
-            .context("mirroring did not start")?;
-        info!("mirroring app is running");
+            .context("the app did not start")?;
+        info!("the app is running on the device");
         self.channel.open(&app.transport_id)?;
-
-        // From here on, dropping the session stops the app.
-        let mut session = Session {
+        Ok(RunningApp {
             connection: self,
             app,
-            transport: None,
-        };
-        let agreed = session.negotiate(offer)?;
-        Ok((session, agreed))
+            app_id,
+        })
+    }
+}
+
+/// An app we started on the device. Dropping it stops the app.
+pub struct RunningApp {
+    connection: Connection,
+    app: App,
+    app_id: &'static str,
+}
+
+impl RunningApp {
+    /// Returns an error once the app is gone.
+    pub fn check(&self) -> Result<()> {
+        use std::sync::mpsc::TryRecvError;
+        loop {
+            match self.connection.channel.incoming.try_recv() {
+                // A page that has replaced the app's own one closes the app's connection.
+                Ok(m)
+                    if self.app_id != PAGE_APP
+                        && m.source == self.app.transport_id
+                        && message_type(&m.body) == "CLOSE" =>
+                {
+                    bail!("the device ended the session")
+                }
+                Ok(m)
+                    if message_type(&m.body) == "RECEIVER_STATUS"
+                        && running_app(&m.body, self.app_id)
+                            .is_none_or(|a| a.session_id != self.app.session_id) =>
+                {
+                    bail!("the device switched to something else")
+                }
+                Ok(_) => {}
+                Err(TryRecvError::Empty) => return Ok(()),
+                Err(TryRecvError::Disconnected) => bail!("lost the connection to the device"),
+            }
+        }
+    }
+}
+
+impl Drop for RunningApp {
+    fn drop(&mut self) {
+        let stop = json!({
+            "type": "STOP",
+            "requestId": self.connection.next_request,
+            "sessionId": self.app.session_id,
+        });
+        if let Err(error) = self.connection.channel.send(PLATFORM, NS_RECEIVER, &stop) {
+            warn!("cannot stop the app on the device: {error:#}");
+        }
     }
 }
 
@@ -205,9 +283,9 @@ fn message_type(body: &Value) -> &str {
         .unwrap_or_default()
 }
 
-fn running_app(body: &Value) -> Option<App> {
+fn running_app(body: &Value, app_id: &str) -> Option<App> {
     let apps = body["status"]["applications"].as_array()?;
-    let app = apps.iter().find(|a| a["appId"] == MIRRORING_APP)?;
+    let app = apps.iter().find(|a| a["appId"] == app_id)?;
     serde_json::from_value(app.clone()).ok()
 }
 
@@ -227,8 +305,7 @@ struct Offered {
 }
 
 pub struct Session {
-    connection: Connection,
-    app: App,
+    app: RunningApp,
     transport: Option<std::sync::Arc<Transport>>,
 }
 
@@ -240,13 +317,14 @@ impl Session {
     fn negotiate(&mut self, offer: &Offer) -> Result<Agreed> {
         let (mut streams, body) = build_offer(offer);
         let seq = rand::random::<u32>() >> 1;
-        let app = self.app.transport_id.clone();
-        self.connection.channel.send(
-            &app,
+        let app = &self.app.app.transport_id;
+        self.app.connection.channel.send(
+            app,
             NS_WEBRTC,
             &json!({"type": "OFFER", "seqNum": seq, "offer": body}),
         )?;
         let answer: Answer = self
+            .app
             .connection
             .wait(REPLY_TIMEOUT * 2, |m| {
                 if m.namespace != NS_WEBRTC || message_type(&m.body) != "ANSWER" {
@@ -278,8 +356,8 @@ impl Session {
         }
         let codec = codec.context("the device accepts none of our video codecs")?;
         self.transport = Some(std::sync::Arc::new(Transport::start(
-            self.connection.channel.local_addr,
-            SocketAddr::new(self.connection.remote, answer.udp_port),
+            self.app.connection.channel.local_addr,
+            SocketAddr::new(self.app.connection.remote, answer.udp_port),
             offer.target_delay,
             chosen,
         )?));
@@ -292,24 +370,7 @@ impl Session {
 
     /// Returns an error once the device has ended the session.
     pub fn check(&self) -> Result<()> {
-        use std::sync::mpsc::TryRecvError;
-        loop {
-            match self.connection.channel.incoming.try_recv() {
-                Ok(m) if m.source == self.app.transport_id && message_type(&m.body) == "CLOSE" => {
-                    bail!("the device ended the session")
-                }
-                Ok(m)
-                    if message_type(&m.body) == "RECEIVER_STATUS"
-                        && running_app(&m.body)
-                            .is_none_or(|a| a.session_id != self.app.session_id) =>
-                {
-                    bail!("the device switched to something else")
-                }
-                Ok(_) => {}
-                Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) => bail!("lost the connection to the device"),
-            }
-        }
+        self.app.check()?;
         let silence = self
             .transport
             .as_ref()
@@ -318,19 +379,6 @@ impl Session {
             bail!("the device stopped responding");
         }
         Ok(())
-    }
-}
-
-impl Drop for Session {
-    fn drop(&mut self) {
-        let stop = json!({
-            "type": "STOP",
-            "requestId": self.connection.next_request,
-            "sessionId": self.app.session_id,
-        });
-        if let Err(error) = self.connection.channel.send(PLATFORM, NS_RECEIVER, &stop) {
-            warn!("cannot stop the mirroring app: {error:#}");
-        }
     }
 }
 
@@ -471,7 +519,10 @@ mod tests {
             {"appId": "E8C28D3C", "sessionId": "x", "transportId": "x"},
             {"appId": MIRRORING_APP, "sessionId": "s", "transportId": "t"},
         ]}});
-        assert_eq!(running_app(&status).unwrap().transport_id, "t");
-        assert!(running_app(&json!({"status": {}})).is_none());
+        assert_eq!(
+            running_app(&status, MIRRORING_APP).unwrap().transport_id,
+            "t"
+        );
+        assert!(running_app(&json!({"status": {}}), MIRRORING_APP).is_none());
     }
 }

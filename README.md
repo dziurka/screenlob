@@ -13,6 +13,17 @@ dziuracast cast "Living room" --source virtual --size 3840x2160   # extra monito
 
 `--delay` is the capture-to-display delay asked of the TV (120 ms by default). If the picture stutters, raise it; if it is smooth, lower it. `--auto-delay` does that by itself, but has not been tried on a real TV; see [docs/latency.md](docs/latency.md). `--audio` adds sound. `RUST_LOG=dziuracast=debug` logs the whole conversation with the TV.
 
+### Through a web page
+
+```
+dziuracast web "Living room" --stats       # the TV opens the page by itself
+dziuracast web --stats                # prints an address to open in any browser
+```
+
+The picture goes over WebRTC, as in video calls, which browsers show without a reserve of seconds. Nothing has to be installed on the TV. In desktop Chrome a picture is on the screen 20 to 35 ms after it arrives (2026-12-22); not yet tried on a TV. Picture only, H.264, one viewer at a time.
+
+To open the page, the TV runs [DashCast](https://github.com/madmod/dashcast), a public Cast app kept by volunteers. It learns the address of our page, whose random code is all that keeps others on the network from watching. If that is not acceptable, open the address by hand.
+
 ### Through Moonlight
 
 ```
@@ -24,6 +35,7 @@ Serves the screen to the [Moonlight](https://moonlight-stream.org) app, the way 
 ## How it works
 
 - `cast/`: control channel, session set-up and the Cast Streaming transport. This is the live mirroring protocol browsers use (app `0F5096E8`), ported from the documents and code of [Open Screen](https://chromium.googlesource.com/openscreen/+/HEAD/cast/). The default media receiver is not used, because it buffers for seconds.
+- `web/`: the page, a small web server for it, and WebRTC with [str0m](https://github.com/algesten/str0m).
 - `moonlight/`: pairing, session set-up, control connection and video with parity packets. Formats follow [Moonshine](https://github.com/hgaiser/moonshine) and [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c).
 - `media.rs`: GStreamer pipeline, from capture to encoded frames. It delivers to the `FrameSink` trait and knows nothing about Cast, so AirPlay needs only another sink.
 - `capture.rs`: the desktop portal, a virtual monitor made directly by GNOME Shell, or a test picture.
@@ -48,6 +60,8 @@ GStreamer. ffmpeg 9.0 has no way to capture a GNOME Wayland screen, which arrive
 tools/fake_tv.py --loss 3 --out /tmp/video.h264
 dziuracast cast 127.0.0.1:18009 --source test --stats
 ```
+
+With `--address` (an address of this computer other than 127.0.0.1) and `--browser "some-browser --options"` it also opens the page `dziuracast web` tells it to.
 
 `tools/fake_moonlight.py` is a pretend Moonlight client. It pairs, checks and saves the video, and can lose packets. Where Sunshine is running, give both a network of their own:
 
