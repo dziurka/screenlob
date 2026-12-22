@@ -1,5 +1,6 @@
 mod capture;
 mod cast;
+mod delay;
 mod media;
 mod rate;
 
@@ -14,6 +15,7 @@ use tracing::info;
 
 use capture::{Capture, Source};
 use cast::{Connection, Device, Offer};
+use delay::DelayControl;
 use media::{Codec, FrameSink, Kind, Pipeline, VideoSettings};
 use rate::RateControl;
 
@@ -53,7 +55,10 @@ struct CastArgs {
     fps: u32,
     /// Delay from capture to display to ask the device for, in milliseconds
     #[arg(long, default_value_t = 120)]
-    delay: u64,
+    delay: u16,
+    /// Keep looking for the shortest delay that works, starting from --delay
+    #[arg(long)]
+    auto_delay: bool,
     /// Highest video bitrate in Mbit/s; it drops by itself when the network is slow
     #[arg(long, default_value_t = 20)]
     bitrate: u32,
@@ -165,7 +170,7 @@ fn cast(args: &CastArgs) -> Result<()> {
         height: args.size.1,
         fps: args.fps,
         max_bitrate: args.bitrate * 1_000_000,
-        target_delay: Duration::from_millis(args.delay),
+        target_delay: Duration::from_millis(args.delay.into()),
         audio: args.audio,
     })?;
     let transport = session.transport().context("no transport")?;
@@ -199,6 +204,9 @@ fn cast(args: &CastArgs) -> Result<()> {
 
     let started = Instant::now();
     let mut rate = RateControl::new(max_kbps);
+    let mut delay = args
+        .auto_delay
+        .then(|| DelayControl::new(args.delay.into()));
     while !stop.load(Ordering::Relaxed)
         && args
             .duration
@@ -215,10 +223,17 @@ fn cast(args: &CastArgs) -> Result<()> {
             info!("video bitrate is now {kbps} kbit/s");
             pipeline.set_bitrate(kbps);
         }
+        if let Some(ms) = delay
+            .as_mut()
+            .and_then(|d| d.update(&stats.arrive_us, stats.shown_late, stats.shown))
+        {
+            info!("asking the TV for {ms} ms of delay");
+            transport.set_delay(ms as u16);
+        }
         if args.stats {
             println!(
                 "fps {:3}  key {}  {:6} kbit/s  encode {}  deliver {}  rtt {:.1} ms  resent {}  \
-                 skipped {}  in flight {}  tv delay {} ms",
+                 skipped {}  in flight {}  tv delay {} ms  shown late {}/{}",
                 stats.frames,
                 stats.key_frames,
                 stats.bytes * 8 / 1000,
@@ -229,6 +244,8 @@ fn cast(args: &CastArgs) -> Result<()> {
                 skipped,
                 stats.in_flight,
                 stats.receiver_delay_ms,
+                stats.shown_late,
+                stats.shown,
             );
         }
     }

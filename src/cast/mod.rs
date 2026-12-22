@@ -365,7 +365,8 @@ fn build_offer(offer: &Offer) -> (Vec<(usize, Offered)>, Value) {
             "aesKey": hex(&config.aes_key),
             "aesIvMask": hex(&config.aes_iv_mask),
             "timeBase": format!("1/{clock_rate}"),
-            "receiverRtcpEventLog": false,
+            "receiverRtcpEventLog": true,
+            "rtpExtensions": ["adaptive_playout_delay"],
         });
         if let (Value::Object(extra), Value::Object(common)) = (&mut extra, common) {
             extra.extend(common);

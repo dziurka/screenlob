@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 use std::net::{SocketAddr, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -26,6 +26,7 @@ const MAX_UNACKED_FRAMES: i64 = 120;
 /// 16 packets per millisecond is about 190 Mbit/s.
 const BURST_PACKETS: usize = 16;
 const BURST_INTERVAL: u64 = MS;
+const MIN_RESEND_GAP: u64 = 5 * MS;
 const NTP_UNIX_OFFSET: u64 = 2_208_988_800;
 
 pub struct StreamConfig {
@@ -41,6 +42,7 @@ pub struct StreamConfig {
 struct Pending {
     id: i64,
     key_frame: bool,
+    new_delay_ms: Option<u16>,
     rtp_timestamp: u32,
     captured: u64,
     enqueued: u64,
@@ -63,6 +65,8 @@ struct Stream {
     /// Newest frame the receiver has shown to know about.
     last_expected: i64,
     needs_key_frame: bool,
+    /// Goes out with the next frame.
+    new_delay_ms: Option<u16>,
     sequence: u16,
     packets: u32,
     octets: u32,
@@ -82,10 +86,23 @@ pub struct StreamStats {
     pub encode_us: Vec<u32>,
     /// Encoded frame to acknowledged by the receiver, per frame, in microseconds.
     pub deliver_us: Vec<u32>,
+    /// Capture to acknowledged by the receiver, in microseconds.
+    pub arrive_us: Vec<u32>,
+    /// Pictures the receiver reports showing at all, and late.
+    pub shown: u32,
+    pub shown_late: u32,
     pub rtt_us: u32,
     /// The delay the receiver says it is using.
     pub receiver_delay_ms: u16,
     pub in_flight: usize,
+}
+
+impl StreamStats {
+    fn delivered(&mut self, frame: &Pending, now: u64) {
+        let us = |since: u64| (now.saturating_sub(since) / 1000) as u32;
+        self.deliver_us.push(us(frame.enqueued));
+        self.arrive_us.push(us(frame.captured));
+    }
 }
 
 struct State {
@@ -102,7 +119,8 @@ struct Shared {
     epoch: u64,
     /// Unix time at `epoch`, in nanoseconds.
     epoch_unix: u64,
-    target_delay: u64,
+    /// In nanoseconds.
+    target_delay: AtomicU64,
 }
 
 pub struct Transport {
@@ -135,7 +153,7 @@ impl Transport {
             stop: AtomicBool::new(false),
             epoch: now,
             epoch_unix: unix.as_nanos() as u64,
-            target_delay: target_delay.as_nanos() as u64,
+            target_delay: AtomicU64::new(target_delay.as_nanos() as u64),
         });
         let spawn = |name: &str, body: fn(&Shared)| {
             let shared = shared.clone();
@@ -158,6 +176,16 @@ impl Transport {
         stats.in_flight = stream.frames.iter().filter(|f| !f.acked).count();
         stream.stats.receiver_delay_ms = stats.receiver_delay_ms;
         Some(stats)
+    }
+
+    /// Asks the receiver to show everything this long after capture, from the next frame.
+    pub fn set_delay(&self, ms: u16) {
+        for stream in &mut self.shared.lock().streams {
+            stream.new_delay_ms = Some(ms);
+        }
+        self.shared
+            .target_delay
+            .store(u64::from(ms) * MS, Ordering::Relaxed);
     }
 
     /// How long the receiver has been silent.
@@ -188,7 +216,7 @@ impl FrameSink for Transport {
         let Some(video) = state.streams.iter().find(|s| s.config.kind == Kind::Video) else {
             return false;
         };
-        let limit = (self.shared.target_delay * 2 / 3).max(30 * MS);
+        let limit = (self.shared.delay() * 2 / 3).max(30 * MS);
         video.oldest_unacked_age(now_ns()) > limit
     }
 
@@ -216,6 +244,10 @@ impl Shared {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    fn delay(&self) -> u64 {
+        self.target_delay.load(Ordering::Relaxed)
+    }
+
     fn ntp(&self, now: u64) -> u64 {
         let unix = self.epoch_unix + (now - self.epoch);
         let seconds = unix / 1_000_000_000 + NTP_UNIX_OFFSET;
@@ -238,6 +270,7 @@ impl Stream {
             last_rtp: None,
             last_expected: -1,
             needs_key_frame: true,
+            new_delay_ms: None,
             sequence: rand::random(),
             packets: 0,
             octets: 0,
@@ -285,6 +318,7 @@ impl Stream {
         self.frames.push_back(Pending {
             id: self.last_frame,
             key_frame: frame.key_frame,
+            new_delay_ms: self.new_delay_ms.take(),
             rtp_timestamp,
             captured: frame.captured,
             enqueued: now,
@@ -356,6 +390,7 @@ impl Stream {
             frame_id: id as u32,
             referenced_frame_id: (if frame.key_frame { id } else { id - 1 }) as u32,
             packet_id,
+            new_delay_ms: frame.new_delay_ms,
             frame: &frame.data,
         }
         .write(out);
@@ -389,9 +424,7 @@ impl Stream {
                 if let Some(frame) = self.frames.pop_front()
                     && !frame.acked
                 {
-                    self.stats
-                        .deliver_us
-                        .push(((now - frame.enqueued) / 1000) as u32);
+                    self.stats.delivered(&frame, now);
                 }
             }
             self.checkpoint = self.checkpoint.max(checkpoint);
@@ -401,14 +434,15 @@ impl Stream {
             if let Some(frame) = self.frames.iter_mut().find(|f| f.id == id && !f.acked) {
                 frame.acked = true;
                 frame.queue.clear();
-                self.stats
-                    .deliver_us
-                    .push(((now - frame.enqueued) / 1000) as u32);
+                self.stats.delivered(frame, now);
             }
         }
         for &nack in &feedback.nacks {
             self.on_nack(nack, now);
         }
+        self.stats.shown += feedback.shown_late_ms.len() as u32;
+        let late = feedback.shown_late_ms.iter().filter(|&&ms| ms > 0);
+        self.stats.shown_late += late.count() as u32;
         if feedback.picture_lost {
             // Ignore it while a key frame is already on its way.
             let coming = self.frames.iter().any(|f| f.key_frame && !f.acked);
@@ -421,7 +455,9 @@ impl Stream {
 
     fn on_nack(&mut self, nack: Nack, now: u64) {
         let (Nack::Packet(id, _) | Nack::WholeFrame(id)) = nack;
-        let rtt = self.rtt;
+        // Feedback arrives far more often than resending helps, and before the first
+        // measurement the round trip is unknown.
+        let rtt = self.rtt.max(MIN_RESEND_GAP);
         let Some(frame) = self.frames.iter_mut().find(|f| f.id == id && !f.acked) else {
             return;
         };
@@ -464,7 +500,7 @@ fn send_loop(shared: &Shared) {
             && state
                 .streams
                 .iter_mut()
-                .any(|s| s.next_packet(now, shared.target_delay, &mut packet))
+                .any(|s| s.next_packet(now, shared.delay(), &mut packet))
         {
             send(shared, &packet);
             sent += 1;
@@ -477,7 +513,7 @@ fn send_loop(shared: &Shared) {
                 .iter()
                 .filter(|s| s.last_frame >= 0)
                 .flat_map(|s| {
-                    let nudge = s.nudge_at(shared.target_delay).map(|n| n.2);
+                    let nudge = s.nudge_at(shared.delay()).map(|n| n.2);
                     [Some(s.next_report), nudge]
                 })
                 .flatten()

@@ -11,7 +11,7 @@ dziuracast cast "Living room" --stats      # asks which screen to show, Ctrl+C s
 dziuracast cast "Living room" --source virtual --size 3840x2160   # extra monitor, no dialog
 ```
 
-`--delay` is the capture-to-display delay asked of the TV (120 ms by default). If the picture stutters, raise it; if it is smooth, lower it. `--audio` adds sound. `RUST_LOG=dziuracast=debug` logs the whole conversation with the TV.
+`--delay` is the capture-to-display delay asked of the TV (120 ms by default). If the picture stutters, raise it; if it is smooth, lower it. `--auto-delay` does that by itself, but has not been tried on a real TV; see [docs/latency.md](docs/latency.md). `--audio` adds sound. `RUST_LOG=dziuracast=debug` logs the whole conversation with the TV.
 
 ## How it works
 
@@ -19,6 +19,7 @@ dziuracast cast "Living room" --source virtual --size 3840x2160   # extra monito
 - `media.rs`: GStreamer pipeline, from capture to encoded frames. It delivers to the `FrameSink` trait and knows nothing about Cast, so AirPlay needs only another sink.
 - `capture.rs`: the desktop portal, a virtual monitor made directly by GNOME Shell, or a test picture.
 - `rate.rs`: bitrate control.
+- `delay.rs`: finds the shortest delay that works.
 
 Delta frames build on each other and there are no periodic key frames, so an encoded frame must be delivered. When the network falls behind, pictures are skipped before the encoder.
 

@@ -40,6 +40,8 @@ pub struct RtpPacket<'a> {
     pub frame_id: u32,
     pub referenced_frame_id: u32,
     pub packet_id: u16,
+    /// Tells the receiver to change its playout delay from this frame on.
+    pub new_delay_ms: Option<u16>,
     /// The complete encrypted frame this packet carries a slice of.
     pub frame: &'a [u8],
 }
@@ -57,11 +59,19 @@ impl RtpPacket<'_> {
         out.extend(self.sequence.to_be_bytes());
         out.extend(self.rtp_timestamp.to_be_bytes());
         out.extend(self.ssrc.to_be_bytes());
-        out.push(if self.key_frame { 0x80 } else { 0 } | HAS_REFERENCE);
+        // An extension belongs in the first packet of a frame only.
+        let delay = self.new_delay_ms.filter(|_| self.packet_id == 0);
+        let extensions = u8::from(delay.is_some());
+        out.push(if self.key_frame { 0x80 } else { 0 } | HAS_REFERENCE | extensions);
         out.push(self.frame_id as u8);
         out.extend(self.packet_id.to_be_bytes());
         out.extend(last.to_be_bytes());
         out.push(self.referenced_frame_id as u8);
+        if let Some(delay) = delay {
+            // Type 1 in the top 6 bits, then the size of the value.
+            out.extend((1u16 << 10 | 2).to_be_bytes());
+            out.extend(delay.to_be_bytes());
+        }
         out.extend(&self.frame[start..end]);
     }
 }
@@ -95,6 +105,9 @@ pub struct Feedback {
     pub acks: Vec<i64>,
     pub nacks: Vec<Nack>,
     pub picture_lost: bool,
+    /// How late each picture was shown, in milliseconds; 0 is on time. Only from
+    /// receivers that keep an event log.
+    pub shown_late_ms: Vec<u16>,
     /// (middle 32 bits of the last sender report's NTP time, delay since then in 1/65536 s)
     pub last_report: Option<(u32, u32)>,
 }
@@ -131,6 +144,11 @@ pub fn parse_rtcp(
                     }
                 }
             }
+            (204, 2) => {
+                if be32(&mut body)? == receiver_ssrc && be32(&mut body)? == CAST {
+                    parse_event_log(body, &mut out)?;
+                }
+            }
             (206, 1) => {
                 if be32(&mut body)? == receiver_ssrc && be32(&mut body)? == sender_ssrc {
                     out.picture_lost = true;
@@ -146,6 +164,21 @@ pub fn parse_rtcp(
         }
     }
     Some(out)
+}
+
+fn parse_event_log(mut body: &[u8], out: &mut Feedback) -> Option<()> {
+    while !body.is_empty() {
+        let head = take(&mut body, 8)?;
+        for _ in 0..=head[4] {
+            let event = take(&mut body, 4)?;
+            // 2, 6 and 12: played out, as audio, as video and in the unified numbering.
+            if matches!(event[2] >> 4, 2 | 6 | 12) {
+                let late = i16::from_be_bytes([event[0], event[1]]);
+                out.shown_late_ms.push(late.max(0) as u16);
+            }
+        }
+    }
+    Some(())
 }
 
 fn parse_cast_feedback(mut body: &[u8], last_frame: i64, out: &mut Feedback) -> Option<()> {
@@ -240,6 +273,7 @@ mod tests {
                 frame_id: 0x1ff,
                 referenced_frame_id: 0x1ff,
                 packet_id,
+                new_delay_ms: None,
                 frame: &frame,
             }
             .write(&mut out);
@@ -249,6 +283,44 @@ mod tests {
             joined.extend(&out[RTP_HEADER_SIZE..]);
         }
         assert_eq!(joined, frame);
+    }
+
+    #[test]
+    fn delay_change_travels_in_the_first_packet() {
+        let frame = vec![7u8; MAX_PAYLOAD_SIZE + 1];
+        let mut packet = RtpPacket {
+            payload_type: 96,
+            sequence: 0,
+            rtp_timestamp: 0,
+            ssrc: TX,
+            key_frame: false,
+            frame_id: 1,
+            referenced_frame_id: 0,
+            packet_id: 0,
+            new_delay_ms: Some(90),
+            frame: &frame,
+        };
+        let mut out = Vec::new();
+        packet.write(&mut out);
+        assert_eq!(out[12], 0x41);
+        assert_eq!(out[19..24], [4, 2, 0, 90, 7]);
+        assert_eq!(out.len(), MAX_PACKET_SIZE);
+        packet.packet_id = 1;
+        packet.write(&mut out);
+        assert_eq!((out[12], out.len()), (0x40, RTP_HEADER_SIZE + 1));
+    }
+
+    #[test]
+    fn event_log_says_how_late_pictures_were_shown() {
+        let mut p = vec![0x82, 204, 0, 6];
+        p.extend(RX.to_be_bytes());
+        p.extend(b"CAST");
+        p.extend([0, 0, 0, 1, 1, 0, 0, 0]);
+        p.extend([0, 5, 0xc0, 0]); // played out, 5 ms late
+        p.extend([0, 9, 0xb0, 0]); // acknowledged
+        let f = parse_rtcp(&p, TX, RX, 0).unwrap();
+        assert_eq!(f.shown_late_ms, [5]);
+        assert_eq!(parse_rtcp(&p[..p.len() - 1], TX, RX, 0), None);
     }
 
     #[test]

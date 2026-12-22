@@ -5,7 +5,7 @@ separately from the sender, so that a shared misunderstanding is less likely.
 Prints one JSON line of measurements per second and can save the received video.
 Capture-to-arrival times are true only if the sender runs on the same computer.
 """
-import argparse, json, os, random, socket, ssl, struct, subprocess, tempfile, threading, time
+import argparse, collections, json, os, random, socket, ssl, struct, subprocess, tempfile, threading, time
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 NTP_UNIX = 2208988800
@@ -63,6 +63,7 @@ class Stream:
         self.delay = offer["targetDelay"]
         self.frames, self.done, self.next = {}, set(), 0
         self.sr = None
+        self.shown = []
         self.count = 0
         self.arrival, self.keys, self.bytes, self.late, self.total = [], 0, 0, 0, 0
 
@@ -110,7 +111,14 @@ class Stream:
             n = 1
             held = int((time.time() - self.sr[3]) * 65536)
             rr += struct.pack(">IIIIII", self.tx, 0, 0, 0, self.sr[2], held)
-        return struct.pack(">BBH", 0x80 | n, 201, len(rr) // 4) + rr + out
+        log = b""
+        for rtp, late in self.shown:
+            log += struct.pack(">IIHH", rtp, 0, late, 12 << 12)
+        self.shown = []
+        if log:
+            log = struct.pack(">I4s", self.rx, b"CAST") + log
+            log = struct.pack(">BBH", 0x82, 204, len(log) // 4) + log
+        return struct.pack(">BBH", 0x80 | n, 201, len(rr) // 4) + rr + out + log
 
 
 def media(sock, streams, args, stop):
@@ -118,12 +126,20 @@ def media(sock, streams, args, stop):
     sock.settimeout(0.02)
     peer, last_fb, last_print = None, 0, time.time()
     began = last_print
+    delayed = collections.deque()
     while not stop.is_set():
         try:
+            sock.settimeout(0.001 if delayed else 0.02)
             data, peer = sock.recvfrom(2048)
         except socket.timeout:
             data = b""
         now = time.time()
+        if args.lag or args.spike:
+            if data:
+                spike = args.spike if now % 2 < 0.05 else 0
+                due = now + (args.lag + spike) / 1000
+                delayed.append((max(due, delayed[-1][0] if delayed else 0), data))
+            data = delayed.popleft()[1] if delayed and delayed[0][0] <= now else b""
         complete = False
         if args.stall_at and args.stall_at < now - began < args.stall_at + args.stall_for:
             continue  # as if the Wi-Fi went away
@@ -139,19 +155,26 @@ def media(sock, streams, args, stop):
                 rtp, ssrc, flags, fid8, pid, last, ref8 = struct.unpack(">IIBBHHB", data[4:19])
                 s = next(s for s in streams if s.tx == ssrc)
                 assert bool(data[1] & 0x80) == (pid == last), "bad marker"
-                assert flags & 0x3F == 0, "unexpected extension"
+                payload = data[19:]
+                if flags & 0x3F:
+                    kind, new_delay = struct.unpack(">HH", payload[:4])
+                    assert flags & 0x3F == 1 and kind == 1 << 10 | 2, "unknown extension"
+                    payload = payload[4:]
+                    s.delay = new_delay
                 fid = s.next + ((fid8 - s.next) & 255)
                 if fid - s.next < 128:
                     f = s.frames.setdefault(
                         fid, {"p": {}, "n": last + 1, "rtp": rtp, "key": flags >> 7, "ref": ref8})
                     whole = len(f["p"]) == f["n"]
-                    f["p"][pid] = data[19:]
+                    f["p"][pid] = payload
                     if len(f["p"]) == f["n"] and not whole:
                         complete = True
                         if s.sr:
                             lag = now - s.wall(rtp)
                             s.arrival.append(lag * 1000)
-                            s.late += lag * 1000 > s.delay
+                            late = max(0, round(lag * 1000 + args.decode - s.delay))
+                            s.late += late > 0
+                            s.shown.append((rtp, late))
                     while (f := s.frames.get(s.next)) and len(f["p"]) == f["n"]:
                         want = s.next if f["key"] else s.next - 1
                         assert f["ref"] == want & 255, "bad reference"
@@ -177,7 +200,7 @@ def media(sock, streams, args, stop):
                     "stream": s.kind, "frames": len(a), "keys": s.keys, "kbit": s.bytes // 125,
                     "arrival_ms_p50": round(a[len(a) // 2], 1) if a else None,
                     "arrival_ms_p99": round(a[len(a) * 99 // 100], 1) if a else None,
-                    "late": s.late, "total": s.total}), flush=True)
+                    "late": s.late, "delay": s.delay, "total": s.total}), flush=True)
                 s.arrival, s.keys, s.bytes, s.late = [], 0, 0, 0
 
 
@@ -246,6 +269,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--port", type=int, default=18009)
     p.add_argument("--loss", type=float, default=0, help="percent of packets to lose, each way")
+    p.add_argument("--lag", type=float, default=0, help="ms every packet takes")
+    p.add_argument("--spike", type=float, default=0, help="extra ms, for 50 ms every 2 s")
+    p.add_argument("--decode", type=float, default=30, help="ms from arrival to picture")
     p.add_argument("--stall-at", type=float, help="drop all packets from this second on")
     p.add_argument("--stall-for", type=float, default=1, help="for this many seconds")
     p.add_argument("--max-size", default="1920x1080")
