@@ -44,6 +44,27 @@ def test_change_mode(shell):
     assert shell.js('T.indicator()')[0] == 'screenlob-mirror-symbolic.svg'
 
 
+def test_quality(shell):
+    assert 'Frames per' not in ' '.join(shell.menu()), 'off until somebody wants it'
+    shell.setting('show-quality', 'true')
+    shell.set_quality()
+    shell.see('Measuring the picture')
+    shell.set_quality(fps=58, delay=45)
+    shell.see('Frames per second: 58, delay: about 45 ms')
+    shell.see('without the network')
+    shell.set_quality(fps=1)
+    shell.see('Frames per second: 1')
+    assert 'delay:' not in ' '.join(shell.menu())
+    shell.see('A still screen needs only a few frames')
+    shell.close_menu()
+    shell.set_quality(fps=30)       # nobody looks
+    shell.open_menu()
+    shell.see('Frames per second: 30')
+    shell.setting('show-quality', 'false')
+    shell.set_quality(fps=31)
+    shell.wait(lambda: 'Frames per' not in ' '.join(shell.menu()), 'the line to go')
+
+
 def test_window(shell):
     window = driver.window('Holiday photos')
     shell.wait(lambda: shell.js('global.get_window_actors().length') > 0, 'the window')

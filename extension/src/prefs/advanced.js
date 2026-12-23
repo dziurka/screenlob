@@ -2,6 +2,7 @@
 // For the curious. Everything is automatic until someone changes it.
 
 import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
@@ -38,6 +39,13 @@ export function advancedGroup(settings) {
         value: settings.get_uint('bitrate'),
         onChanged: value => settings.set_uint('bitrate', value),
     }));
+
+    const quality = new Adw.SwitchRow({
+        title: _('Show the delay and frame rate'),
+        subtitle: _('In the menu, while casting'),
+    });
+    settings.bind('show-quality', quality, 'active', Gio.SettingsBindFlags.DEFAULT);
+    expander.add_row(quality);
 
     const group = new Adw.PreferencesGroup();
     group.add(expander);

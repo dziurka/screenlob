@@ -105,6 +105,9 @@ async function test() {
         'Picture only, no sound: Bedroom TV (no sound)',
         'From the next cast on, if the TV supports it',
     ], 'connection');
+    same(settings.get_boolean('show-quality'), false, 'quality is off at first');
+    row('Show the delay and frame rate').active = true;
+    same(settings.get_boolean('show-quality'), true, 'quality');
     row('Resolution').selected = 2;
     same(settings.get_string('resolution'), '1280x720', 'resolution');
     row('Bitrate').selected = 1;
@@ -113,14 +116,74 @@ async function test() {
     same(settings.get_uint('bitrate'), 0, 'bitrate');
 }
 
+const buttonOf = widget => [...walk(widget)].find(w => w instanceof Gtk.Button);
+/** About, the licences, removal: the last three rows. */
+const at = index => [...walk()].filter(w => w instanceof Adw.ActionRow).slice(-3)[index];
+async function aboutPage(index) {
+    at(0).activate();
+    await pause(500);
+    [...walk(window.get_visible_dialog())]
+        .filter(w => w instanceof Adw.PreferencesRow && w.get_mapped()).at(index).emit('activate');
+}
+const scrollDown = () => {
+    const {vadjustment} = find(w => w instanceof Gtk.ScrolledWindow && w.get_mapped());
+    vadjustment.value = vadjustment.upper;
+};
+
+/** Texts on the screen that end in "…" because there was no room. */
+const cut = () => [...walk()]
+    .filter(w => w instanceof Gtk.Label && w.get_mapped() && w.get_layout().is_ellipsized())
+    .map(w => w.label);
+
+// By position, so that they work in every language.
+const SCREENS = {
+    top: () => {},
+    bottom: scrollDown,
+    connection: () => [...walk(find(w => w instanceof Adw.ExpanderRow))]
+        .find(w => w instanceof Adw.ComboRow).activate(),
+    tv: () => find(w => w instanceof Adw.ComboRow).activate(),
+    about: () => at(0).activate(),
+    details: () => aboutPage(0),
+    legal: () => aboutPage(-1),
+    licences: () => at(1).activate(),
+    remove: () => buttonOf(at(2)).emit('clicked'),
+};
+
+async function show(screen) {
+    scrollDown();
+    if (screen === 'top')
+        find(w => w instanceof Gtk.ScrolledWindow).vadjustment.value = 0;
+    await pause(300);
+    await SCREENS[screen]();
+    await pause(700);
+    print(`cut ${JSON.stringify(cut())}`);
+}
+
+/** Says yes, as the user would, and waits for the answer. */
+async function remove() {
+    await show('remove');
+    const dialog = () => window.get_visible_dialog();
+    same(dialog().heading, 'Remove Screenlob?', 'question');
+    [...walk(dialog())].find(w => w instanceof Gtk.Button && w.label === 'Remove')
+        .emit('clicked');
+    for (let i = 0; i < 100 && dialog()?.heading !== 'Screenlob Is Removed'; i++)
+        await pause(100);
+    same(dialog()?.heading, 'Screenlob Is Removed', 'answer');
+}
+
 async function main() {
     // Give the engine a moment to tell about its TVs.
     await pause(500);
     find(w => w instanceof Adw.ExpanderRow).expanded = true;
-    if (ARGV[0] === 'show')
+    if (ARGV[0] === 'show') {
+        await show(ARGV[1]).catch(e => {
+            printerr(e.message, e.stack);
+            print('cut ["the test itself failed"]');
+        });
         return;
+    }
     try {
-        await test();
+        await (ARGV[0] === 'remove' ? remove() : test());
         print('fine');
     } catch (e) {
         printerr(e.message, e.stack);

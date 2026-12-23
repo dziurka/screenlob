@@ -25,6 +25,7 @@ XML = f'''
     <property name="Version" type="u" access="read"/>
     <property name="Devices" type="aa{{sv}}" access="read"/>
     <property name="State" type="a{{sv}}" access="read"/>
+    <property name="Quality" type="a{{sv}}" access="read"/>
     <method name="StartDiscovery"/>
     <method name="StopDiscovery"/>
     <method name="Start">
@@ -39,6 +40,7 @@ XML = f'''
   <interface name="{FAKE}">
     <method name="SetState"><arg name="state" type="a{{sv}}" direction="in"/></method>
     <method name="SetDevices"><arg name="count" type="i" direction="in"/></method>
+    <method name="SetQuality"><arg name="quality" type="a{{sv}}" direction="in"/></method>
     <method name="FailNextCall"/>
   </interface>
 </node>'''
@@ -66,6 +68,7 @@ class Engine:
         self.bus = bus
         self.visible = []
         self.state = {'state': 'idle'}
+        self.quality = {}
         self.options = {}
         self.timers = []
         self.fail_next = False
@@ -79,6 +82,7 @@ class Engine:
             'Version': GLib.Variant('u', 1),
             'Devices': self.devices_variant(),
             'State': self.state_variant(),
+            'Quality': self.quality_variant(),
         }[name]
 
     def on_call(self, _bus, _sender, _path, _interface, method, args, invocation):
@@ -105,6 +109,9 @@ class Engine:
 
     def state_variant(self):
         return GLib.Variant('a{sv}', {k: variant(v) for k, v in self.state.items()})
+
+    def quality_variant(self):
+        return GLib.Variant('a{sv}', {k: GLib.Variant('u', v) for k, v in self.quality.items()})
 
     def announce(self, name, value):
         self.bus.emit_signal(
@@ -209,6 +216,10 @@ class Engine:
     def SetDevices(self, count):
         self.visible = list(TVS)[:count]
         self.announce('Devices', self.devices_variant())
+
+    def SetQuality(self, quality):
+        self.quality = quality
+        self.announce('Quality', self.quality_variant())
 
     def FailNextCall(self):
         self.fail_next = True

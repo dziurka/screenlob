@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 03:14+0100\n"
+"POT-Creation-Date: 2026-12-23 03:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: src/extension.js:73
+#: src/extension.js:74
 msgid "The casting engine has stopped working."
 msgstr ""
 
@@ -30,53 +30,148 @@ msgstr ""
 msgid "Connect Again"
 msgstr ""
 
-#: src/prefs/advanced.js:13
-msgid "For the Curious"
+#: src/prefs/about.js:27
+msgid "About Screenlob"
+msgstr ""
+
+#: src/prefs/about.js:28
+#, javascript-format
+msgid "Version %s"
+msgstr ""
+
+#: src/prefs/about.js:35 src/prefs/about.js:37
+msgid "Open-Source Licences"
+msgstr ""
+
+#: src/prefs/about.js:36
+msgid "Everything Screenlob is built from"
+msgstr ""
+
+#: src/prefs/about.js:56
+msgid ""
+"Shows your screen, an extra desktop or a single window on a TV, straight "
+"from Quick Settings."
+msgstr ""
+
+#: src/prefs/about.js:68
+#, javascript-format
+msgid "Casting engine: %s"
+msgstr ""
+
+#: src/prefs/about.js:104
+msgid "Remove Screenlob"
+msgstr ""
+
+#: src/prefs/about.js:105
+#, javascript-format
+msgid "Also from a terminal: %s"
+msgstr ""
+
+#: src/prefs/about.js:109
+msgid "Remove…"
+msgstr ""
+
+#: src/prefs/about.js:127
+msgid "Remove Screenlob?"
+msgstr ""
+
+#: src/prefs/about.js:128
+msgid ""
+"This removes the extension, the casting engine, all settings, and the "
+"remembered TVs with their pairing. If you are casting now, casting will end."
+msgstr ""
+
+#: src/prefs/about.js:132 src/ui/views/connect.js:23 src/ui/views/connect.js:50
+msgid "Cancel"
+msgstr ""
+
+#: src/prefs/about.js:133
+msgid "Remove"
+msgstr ""
+
+#: src/prefs/about.js:142
+msgid "Screenlob Is Removed"
+msgstr ""
+
+#: src/prefs/about.js:143
+msgid "Nothing of it is left. You do not have to log out."
+msgstr ""
+
+#: src/prefs/about.js:146
+msgid "Could Not Remove Everything"
+msgstr ""
+
+#: src/prefs/about.js:147
+msgid "Try the command in a terminal. It will say what is wrong."
+msgstr ""
+
+#: src/prefs/about.js:149
+msgid "Close"
 msgstr ""
 
 #: src/prefs/advanced.js:14
+msgid "For the Curious"
+msgstr ""
+
+#: src/prefs/advanced.js:15
 msgid "Everything here is automatic. Changes apply to the next cast."
 msgstr ""
 
-#: src/prefs/advanced.js:19
+#: src/prefs/advanced.js:20
 msgid "Resolution"
 msgstr ""
 
-#: src/prefs/advanced.js:20
+#: src/prefs/advanced.js:21
 msgid "A higher one can add delay"
 msgstr ""
 
-#: src/prefs/advanced.js:22 src/prefs/advanced.js:33 src/prefs/connection.js:17
+#: src/prefs/advanced.js:23 src/prefs/advanced.js:34 src/prefs/connection.js:17
 msgid "Automatic"
 msgstr ""
 
-#: src/prefs/advanced.js:30
+#: src/prefs/advanced.js:31
 msgid "Bitrate"
 msgstr ""
 
-#: src/prefs/advanced.js:31
+#: src/prefs/advanced.js:32
 msgid "A lower one helps when the picture stutters"
 msgstr ""
 
-#: src/prefs/advanced.js:34 src/prefs/advanced.js:35 src/prefs/advanced.js:36
+#: src/prefs/advanced.js:35 src/prefs/advanced.js:36 src/prefs/advanced.js:37
 #, javascript-format
 msgid "%d Mbit/s"
+msgstr ""
+
+#: src/prefs/advanced.js:44
+msgid "Show the delay and frame rate"
+msgstr ""
+
+#: src/prefs/advanced.js:45
+msgid "In the menu, while casting"
 msgstr ""
 
 #: src/prefs/connection.js:15
 msgid "Connection"
 msgstr ""
 
+#: src/prefs/connection.js:17
+msgid "Chooses by itself, aims for a small delay"
+msgstr ""
+
 #: src/prefs/connection.js:18
-msgid "Smallest delay (TV web browser)"
+msgid "TV web browser"
+msgstr ""
+
+#: src/prefs/connection.js:18
+msgid "Smallest delay"
 msgstr ""
 
 #: src/prefs/connection.js:19
-msgid "Smoother picture (AirPlay)"
+msgid "Smoother picture; asks for a code from the TV the first time"
 msgstr ""
 
 #: src/prefs/connection.js:20
-msgid "Works with most TVs (Google Cast)"
+msgid "Works with most TVs, longer delay"
 msgstr ""
 
 #: src/prefs/connection.js:33
@@ -185,31 +280,31 @@ msgstr ""
 msgid "Forget This TV"
 msgstr ""
 
-#: src/ui/menu.js:185 src/ui/tile.js:32 src/ui/tile.js:86
+#: src/ui/menu.js:191 src/ui/tile.js:32 src/ui/tile.js:86
 msgid "Connecting…"
 msgstr ""
 
-#: src/ui/menu.js:186 src/ui/tile.js:33 src/ui/tile.js:87
+#: src/ui/menu.js:192 src/ui/tile.js:33 src/ui/tile.js:87
 msgid "Enter the PIN"
 msgstr ""
 
-#: src/ui/menu.js:187
+#: src/ui/menu.js:193
 msgid "Connection lost"
 msgstr ""
 
-#: src/ui/menu.js:190
+#: src/ui/menu.js:196
 msgid "What to show?"
 msgstr ""
 
-#: src/ui/menu.js:191
+#: src/ui/menu.js:197
 msgid "Which window?"
 msgstr ""
 
-#: src/ui/menu.js:192
+#: src/ui/menu.js:198
 msgid "Cast to a TV"
 msgstr ""
 
-#: src/ui/menu.js:200
+#: src/ui/menu.js:206
 msgid "Casting could not start. Try again."
 msgstr ""
 
@@ -261,29 +356,51 @@ msgstr ""
 msgid "Something went wrong while casting to %s."
 msgstr ""
 
-#: src/ui/texts.js:59
-msgid "No casting engine"
+#: src/ui/texts.js:57
+msgid "Measuring the picture…"
 msgstr ""
 
 #: src/ui/texts.js:60
+msgid "A still screen needs only a few frames."
+msgstr ""
+
+#: src/ui/texts.js:62
+#, javascript-format
+msgid "Frames per second: %d"
+msgstr ""
+
+#: src/ui/texts.js:63
+#, javascript-format
+msgid "Frames per second: %d, delay: about %d ms"
+msgstr ""
+
+#: src/ui/texts.js:64
+msgid "The delay is without the network."
+msgstr ""
+
+#: src/ui/texts.js:72
+msgid "No casting engine"
+msgstr ""
+
+#: src/ui/texts.js:73
 msgid ""
 "It is a separate program that finds TVs and sends the picture. Install it "
 "and try again."
 msgstr ""
 
-#: src/ui/texts.js:64
+#: src/ui/texts.js:77
 msgid "Versions do not match"
 msgstr ""
 
-#: src/ui/texts.js:65
+#: src/ui/texts.js:78
 msgid "Update both this extension and the casting engine, then try again."
 msgstr ""
 
-#: src/ui/texts.js:69
+#: src/ui/texts.js:82
 msgid "Casting engine stopped"
 msgstr ""
 
-#: src/ui/texts.js:70
+#: src/ui/texts.js:83
 msgid "Your windows and settings are safe. Try again to start it."
 msgstr ""
 
@@ -319,39 +436,39 @@ msgstr ""
 msgid "That did not work. Try again."
 msgstr ""
 
-#: src/ui/views/casting.js:38
+#: src/ui/views/casting.js:40
 msgid "Stop Casting"
 msgstr ""
 
-#: src/ui/views/casting.js:86 src/ui/views/casting.js:113
+#: src/ui/views/casting.js:95 src/ui/views/casting.js:122
 msgid "Click to switch"
 msgstr ""
 
-#: src/ui/views/casting.js:88
+#: src/ui/views/casting.js:97
 msgid "This way of connecting sends the picture only"
 msgstr ""
 
-#: src/ui/views/casting.js:90
+#: src/ui/views/casting.js:99
 msgid "The TV refused it. Click to try again"
 msgstr ""
 
-#: src/ui/views/casting.js:94
+#: src/ui/views/casting.js:103
 msgid "Sound: computer"
 msgstr ""
 
-#: src/ui/views/casting.js:94
+#: src/ui/views/casting.js:103
 msgid "Sound: TV"
 msgstr ""
 
-#: src/ui/views/casting.js:110
+#: src/ui/views/casting.js:119
 msgid "Notifications: muted"
 msgstr ""
 
-#: src/ui/views/casting.js:110
+#: src/ui/views/casting.js:119
 msgid "Notifications: on"
 msgstr ""
 
-#: src/ui/views/casting.js:112
+#: src/ui/views/casting.js:121
 msgid "Do Not Disturb is on"
 msgstr ""
 
@@ -381,10 +498,6 @@ msgstr ""
 
 #: src/ui/views/connect.js:22
 msgid "This usually takes a few seconds."
-msgstr ""
-
-#: src/ui/views/connect.js:23 src/ui/views/connect.js:50
-msgid "Cancel"
 msgstr ""
 
 #: src/ui/views/connect.js:33

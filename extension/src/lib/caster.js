@@ -26,6 +26,7 @@ export class Caster extends EventEmitter {
 
         this.engine.connectObject(
             'changed', () => this.emit('changed'),
+            'quality', () => this.emit('quality'),
             'ended', (_engine, state, previous) => this.emit('ended', state, previous),
             this);
     }
@@ -127,6 +128,11 @@ export class Caster extends EventEmitter {
         return this.hasSound && this.state.state === 'casting' &&
             this.state.sound === 'computer' &&
             this._lastCast().options.sound?.unpack() === 'tv';
+    }
+
+    /** For the curious, who have switched it on. */
+    get showsQuality() {
+        return this._settings.get_boolean('show-quality');
     }
 
     clearRefusal() {

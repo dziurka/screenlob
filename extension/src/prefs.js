@@ -7,6 +7,7 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {aboutGroup} from './prefs/about.js';
 import {advancedGroup} from './prefs/advanced.js';
 import {desktopGroup} from './prefs/desktop.js';
 import {privacyGroup} from './prefs/privacy.js';
@@ -25,6 +26,7 @@ export default class ScreenlobPreferences extends ExtensionPreferences {
         page.add(desktopGroup(settings));
         page.add(privacyGroup(settings));
         page.add(advancedGroup(settings));
+        page.add(aboutGroup(this.metadata, window));
         window.add(page);
 
         window.connect('close-request', () => {

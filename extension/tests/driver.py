@@ -40,6 +40,10 @@ globalThis.T = {
         return walk(root).map(a => a.constructor.name === 'St_Button' ? a.label
             : a.constructor.name.includes('Label') ? a.text : '').filter(text => text);
     },
+    cut(root = T.ext._tile.menu.actor) {
+        return walk(root).filter(a => a.clutter_text?.get_layout().is_ellipsized())
+            .map(a => a.text);
+    },
     menu() { return T.ext._tile.menu.isOpen ? T.texts(T.ext._tile.menu.actor) : []; },
     find(text, root = global.stage) {
         return walk(root).find(a => a !== global.stage &&
@@ -218,6 +222,10 @@ class Shell:
         self.fake('SetState', GLib.Variant('(a{sv})', ({
             k: GLib.Variant(kind[type(v)], v)
             for k, v in {'state': state, **extra}.items()},)))
+
+    def set_quality(self, **numbers):
+        self.fake('SetQuality', GLib.Variant('(a{sv})', ({
+            k: GLib.Variant('u', v) for k, v in numbers.items()},)))
 
     # Settings
 

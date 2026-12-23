@@ -33,6 +33,7 @@ export default class ScreenlobExtension extends Extension {
                 return;
             caster.connectObject(
                 'changed', () => this._sync(),
+                'quality', () => this._tile.castMenu.syncQuality(),
                 'ended', (_caster, state, previous) => this._onEnded(state, previous),
                 this);
             this._sync();

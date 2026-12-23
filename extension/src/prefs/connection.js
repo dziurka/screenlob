@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// How to reach the TV, described by what each way is good at.
+// How to reach the TV, and what each way is good at.
 
 import Gio from 'gi://Gio';
 
@@ -14,10 +14,10 @@ export function connectionRow(settings) {
     const row = choiceRow({
         title: _('Connection'),
         choices: [
-            ['', _('Automatic')],
-            ['web', _('Smallest delay (TV web browser)')],
-            ['airplay', _('Smoother picture (AirPlay)')],
-            ['cast', _('Works with most TVs (Google Cast)')],
+            ['', _('Automatic'), _('Chooses by itself, aims for a small delay')],
+            ['web', _('TV web browser'), _('Smallest delay')],
+            ['airplay', 'AirPlay', _('Smoother picture; asks for a code from the TV the first time')],
+            ['cast', 'Google Cast', _('Works with most TVs, longer delay')],
         ],
         value: settings.get_string('protocol'),
         onChanged: value => {

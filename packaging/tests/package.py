@@ -39,13 +39,17 @@ def install(shell):
 
 
 def state(shell):
+    return property_of(shell, 'State')
+
+
+def property_of(shell, name):
     """What the engine says, without starting it."""
     if not engine_runs(shell):
         return None
     return shell.bus.call_sync(
         'org.screenlob.Engine1', '/org/screenlob/Engine1',
         'org.freedesktop.DBus.Properties', 'Get',
-        driver.GLib.Variant('(ss)', ('org.screenlob.Engine1', 'State')),
+        driver.GLib.Variant('(ss)', ('org.screenlob.Engine1', name)),
         None, 0, 5000, None).unpack()[0]
 
 
@@ -54,6 +58,20 @@ def engine_runs(shell):
         'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
         'NameHasOwner', driver.GLib.Variant('(s)', ('org.screenlob.Engine1',)),
         None, 0, 5000, None).unpack()[0]
+
+
+def engine_pid(shell):
+    return shell.bus.call_sync(
+        'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+        'GetConnectionUnixProcessID', driver.GLib.Variant('(s)', ('org.screenlob.Engine1',)),
+        None, 0, 5000, None).unpack()[0]
+
+
+def stop_first_engine(shell):
+    """The extension starts one at login; some tests want to begin without it."""
+    shell.wait(lambda: engine_runs(shell), 'the engine after login')
+    os.kill(engine_pid(shell), 15)
+    shell.wait(lambda: not engine_runs(shell), 'the engine to stop')
 
 
 def wait_state(shell, wanted, seconds=10, **more):

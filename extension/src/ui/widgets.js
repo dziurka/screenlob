@@ -19,6 +19,10 @@ export class View extends PopupMenu.PopupMenuSection {
     update() {
     }
 
+    /** Shows new measurements, on the one screen that has them. */
+    updateQuality() {
+    }
+
     /** Adds something that is not a menu item, such as text or a button. */
     add(actor) {
         this.box.add_child(actor);
@@ -63,7 +67,7 @@ class ScreenlobRow extends PopupMenu.PopupBaseMenuItem {
 
         this._title = new St.Label();
         lines.add_child(this._title);
-        this._subtitle = new St.Label({style_class: 'screenlob-subtitle'});
+        this._subtitle = paragraph('', 'screenlob-subtitle');
         lines.add_child(this._subtitle);
 
         this.label_actor = this._title;

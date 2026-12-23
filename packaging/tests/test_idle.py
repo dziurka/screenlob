@@ -6,8 +6,21 @@ import package
 from package import driver
 
 
-def test_leaves_when_idle(shell):
+def test_starts_once_after_login(shell):
     package.install(shell)
+    shell.wait(lambda: package.engine_runs(shell), 'the engine after login')
+    searching = package.property_of(shell, 'Devices')
+    assert searching == [], searching
+    package.stop_first_engine(shell)
+    # GNOME does this at every lock of the screen.
+    shell.extension('disable')
+    shell.extension('enable')
+    time.sleep(2)
+    assert not package.engine_runs(shell)
+    assert shell.js('T.notifications()') == []
+
+
+def test_leaves_when_idle(shell):
     shell.open_menu()
     shell.wait(lambda: package.engine_runs(shell), 'the engine')
     time.sleep(4)

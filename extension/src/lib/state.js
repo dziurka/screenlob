@@ -27,6 +27,17 @@ export function parseState(raw) {
 }
 
 /**
+ * @param {object} raw - the Quality property, already unpacked
+ * @returns {?{fps: number, delay: ?number}} null when there is nothing to tell;
+ *     the delay is null when the way we are connected does not measure it
+ */
+export function parseQuality(raw) {
+    if (!Number.isFinite(raw?.fps))
+        return null;
+    return {fps: raw.fps, delay: Number.isFinite(raw.delay) ? raw.delay : null};
+}
+
+/**
  * @param {object[]} raw - the Devices property, already unpacked
  * @returns {object[]} TVs sorted by name, each of them once
  */

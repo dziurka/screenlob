@@ -55,6 +55,11 @@
       <summary>Bitrate in kbit/s, 0 for automatic</summary>
     </key>
 
+    <key name="show-quality" type="b">
+      <default>false</default>
+      <summary>Show the delay and the frame rate in the menu while casting</summary>
+    </key>
+
     <!-- What the extension notes down for itself -->
     <key name="last-cast" type="a{sv}">
       <default>{}</default>

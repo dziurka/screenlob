@@ -8,6 +8,9 @@ export const ENGINE_PATH = '/org/screenlob/Engine1';
 /** The version of the D-Bus contract this extension understands. */
 export const ENGINE_VERSION = 1;
 
+/** Where install.sh puts the engine, its licences and the script that removes it all. */
+export const INSTALL_DIR = ['.local', 'lib', 'screenlob'];
+
 /** What a TV can show. */
 export const Mode = {
     DESKTOP: 'desktop',

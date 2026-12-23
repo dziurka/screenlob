@@ -83,6 +83,12 @@ export class CastMenu {
             this._stopTicking();
     }
 
+    /** Once a second while casting, so only for a menu that somebody can see. */
+    syncQuality() {
+        if (this._menu.isOpen)
+            this._view.updateQuality();
+    }
+
     _wantedView() {
         const {state} = this._caster;
         switch (state.state) {

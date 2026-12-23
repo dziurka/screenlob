@@ -8,7 +8,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 
 import {Mode} from '../../lib/constants.js';
 import {modeIcon, notificationsIcon, soundIcon} from '../icons.js';
-import {modeName} from '../texts.js';
+import {modeName, qualityText} from '../texts.js';
 import {button, buttonRow, paragraph, Row, View} from '../widgets.js';
 
 export class CastingView extends View {
@@ -35,6 +35,8 @@ export class CastingView extends View {
         this._notifications = new Row({onClick: () => this._muter.toggle()});
         this.addMenuItem(this._notifications);
 
+        this._quality = this.add(paragraph());
+
         this.add(button(_('Stop Casting'), onStop, 'screenlob-stop'));
         this.update();
     }
@@ -52,6 +54,13 @@ export class CastingView extends View {
         this._problem.visible = this._caster.refused;
         this._updateSound();
         this._updateNotifications(mode);
+        this.updateQuality();
+    }
+
+    updateQuality() {
+        this._quality.visible = this._caster.showsQuality;
+        if (this._quality.visible)
+            this._quality.text = qualityText(this._caster.engine.quality);
     }
 
     _modeButton(mode, shortName, onMode) {

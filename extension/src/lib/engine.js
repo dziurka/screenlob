@@ -2,11 +2,12 @@
 // The only file that talks to the casting engine over D-Bus.
 
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
 import {ENGINE_NAME, ENGINE_PATH, ENGINE_VERSION} from './constants.js';
-import {isActive, parseDevices, parseState} from './state.js';
+import {isActive, parseDevices, parseQuality, parseState} from './state.js';
 
 const EngineProxy = Gio.DBusProxy.makeProxyWrapper(`
 <node>
@@ -14,6 +15,7 @@ const EngineProxy = Gio.DBusProxy.makeProxyWrapper(`
     <property name="Version" type="u" access="read"/>
     <property name="Devices" type="aa{sv}" access="read"/>
     <property name="State" type="a{sv}" access="read"/>
+    <property name="Quality" type="a{sv}" access="read"/>
     <method name="StartDiscovery"/>
     <method name="StopDiscovery"/>
     <method name="Start">
@@ -42,9 +44,13 @@ export const Health = {
     INCOMPATIBLE: 'incompatible',
 };
 
+// Outlives switching off and on, which GNOME does at every lock of the screen.
+let wokenSinceLogin = false;
+
 /**
  * Signals:
  * - changed: TVs, the state or the health may be different now
+ * - quality: only the measurements are new, about once a second
  * - ended (state, previous): a cast is over, whoever ended it
  */
 export class Engine extends EventEmitter {
@@ -60,9 +66,10 @@ export class Engine extends EventEmitter {
         this.health = Health.OK;
         this.devices = [];
         this.state = parseState(null);
+        this.quality = null;
     }
 
-    /** Connects without starting the engine: nothing should run at login. */
+    /** Connects without starting the engine. */
     async open() {
         try {
             const proxy = await EngineProxy.newAsync(
@@ -81,10 +88,11 @@ export class Engine extends EventEmitter {
         }
 
         this._proxy.connectObject(
-            'g-properties-changed', () => this._read(),
+            'g-properties-changed', (_proxy, changed) => this._onChanged(changed),
             'notify::g-name-owner', () => this._onOwnerChanged(),
             this);
         this._read();
+        this._wake();
         // The menu may have been opened before the connection was ready.
         if (this._discovering)
             this.startDiscovery();
@@ -96,6 +104,21 @@ export class Engine extends EventEmitter {
         this._proxy?.disconnectObject(this);
         this._cancellable.cancel();
         this._proxy = null;
+    }
+
+    /**
+     * Starts the engine once after login. If the last session was cut off, it
+     * gives the computer its sound output back. It looks for no TVs and leaves
+     * by itself. When there is no engine, the menu will say so later.
+     */
+    _wake() {
+        if (wokenSinceLogin)
+            return;
+        wokenSinceLogin = true;
+        Gio.DBus.session.call(
+            'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+            'StartServiceByName', new GLib.Variant('(su)', [ENGINE_NAME, 0]),
+            null, Gio.DBusCallFlags.NONE, -1, null, null);
     }
 
     async startDiscovery() {
@@ -186,18 +209,30 @@ export class Engine extends EventEmitter {
         this._read();
     }
 
-    _read() {
-        const get = name => this._running
-            ? this._proxy.get_cached_property(name)?.recursiveUnpack() : null;
+    _onChanged(changed) {
+        if (Object.keys(changed.deepUnpack()).join() !== 'Quality') {
+            this._read();
+            return;
+        }
+        this.quality = parseQuality(this._get('Quality'));
+        this.emit('quality');
+    }
 
+    _get(name) {
+        return this._running
+            ? this._proxy.get_cached_property(name)?.recursiveUnpack() : null;
+    }
+
+    _read() {
         const previous = this.state;
         // An idle engine may leave when it likes, but not in the middle of work.
         // Checked here, as the properties vanish before the owner does.
         if (this._wasRunning && !this._running && (isActive(previous) || this._discovering))
             this.health = Health.CRASHED;
         this._wasRunning = this._running;
-        this.devices = parseDevices(get('Devices'));
-        this.state = parseState(get('State'));
+        this.devices = parseDevices(this._get('Devices'));
+        this.state = parseState(this._get('State'));
+        this.quality = parseQuality(this._get('Quality'));
         if (this._running)
             this.health = this._versionHealth();
         if (this.state.detail && this.state.detail !== previous.detail)

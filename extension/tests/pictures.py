@@ -1,22 +1,33 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Takes a picture of every screen. Not a test: look at them yourself.
 
-    LANG=pl_PL.UTF-8 tests/hidden-shell.sh FOLDER python3 tests/pictures.py [light]
+    LANG=pl_PL.UTF-8 tests/hidden-shell.sh FOLDER python3 tests/pictures.py [light] [large] [preferences]
 """
+import json
+import os
+import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import driver
 
 LIVING = {'device': 'living', 'mode': 'mirror', 'sound': 'tv', 'protocol': 'web'}
 
 
-def main():
-    shell = driver.Shell()
-    style = 'prefer-light' if 'light' in sys.argv else 'prefer-dark'
-    shell.gsettings('set', 'org.gnome.desktop.interface', 'color-scheme', style)
-    shell.start()
+def watch_for_cut_texts(shell):
+    """Every picture also tells which texts of the menu had no room."""
+    take = shell.screenshot
+
+    def screenshot(name):
+        take(name)
+        for text in shell.js('T.cut()') or ():
+            print(f'CUT {name}: {text}', flush=True)
+    shell.screenshot = screenshot
+
+
+def menu(shell):
     window = driver.window('Holiday photos')
     shell.js('T.qs.menu.open()')
     shell.screenshot('01-tile-off')
@@ -41,7 +52,11 @@ def main():
     shell.set_state('casting', **{**LIVING, 'mode': 'desktop'})
     shell.screenshot('08-desktop')
     shell.set_state('casting', **LIVING)
+    shell.setting('show-quality', 'true')
+    time.sleep(1.5)     # the running Shell has to notice
+    shell.set_quality(fps=58, delay=45)
     shell.screenshot('09-mirror')
+    shell.set_quality(fps=4)
     shell.js('T.ext._muter.toggle()')
     shell.set_state('casting', **{**LIVING, 'sound': 'computer'})
     shell.screenshot('10-mirror-other-way')
@@ -65,14 +80,54 @@ def main():
     window.kill()
     window.wait()
     shell.js('T.ext._notifier.clear()')
+
+
+def pretend_installed():
+    root = driver.ROOT.parent
+    folder = driver.DIR / '.local/lib/screenlob'
+    folder.mkdir(parents=True)
+    for name in ('LICENSE-moonshine', 'LICENSE-omarchy-airplay', 'LICENSE-dashcast'):
+        shutil.copy(root / name, folder)
+    credits = Path(os.environ.get('CREDITS', root / 'data/credits.txt'))
+    if credits.exists():
+        shutil.copy(credits, folder / 'credits.txt')
+    (folder / 'ENGINE-VERSION').write_text('0.1.0 (abcdef0)')
+    script = folder / 'uninstall.sh'
+    script.write_text('#!/bin/sh\n')
+    script.chmod(0o755)
+
+
+def show_preferences(shell, screen, name):
+    process = subprocess.Popen(driver.preferences('show', screen),
+                               stdout=subprocess.PIPE, text=True)
+    cut = json.loads(process.stdout.readline().removeprefix('cut '))
+    shell.screenshot(name)
+    for text in cut:
+        print(f'CUT {name}: {text}', flush=True)
+    process.kill()
+    process.wait()
+    time.sleep(0.3)
+
+
+def main():
+    shell = driver.Shell()
+    style = 'prefer-light' if 'light' in sys.argv else 'prefer-dark'
+    shell.gsettings('set', 'org.gnome.desktop.interface', 'color-scheme', style)
+    if 'large' in sys.argv:
+        shell.gsettings('set', 'org.gnome.desktop.interface', 'text-scaling-factor', '1.5')
+    shell.start()
+    watch_for_cut_texts(shell)
+    if 'preferences' not in sys.argv:
+        menu(shell)
+    else:
+        shell.start_engine()
     shell.setting('remembered-tvs',
                   "{'living': ('Living Room TV', 'desktop'), 'silent': ('Bedroom TV', 'mirror')}")
-    shell.setting('protocol', 'airplay')
-    subprocess.Popen(driver.preferences('show'))
-    shell.wait(lambda: shell.js(
-        'global.get_window_actors().some(a => a.meta_window.title === "Screenlob")'), 'preferences')
-    time.sleep(1.5)
-    shell.screenshot('17-preferences')
+    shell.setting('protocol', 'web')
+    pretend_installed()
+    for number, screen in enumerate(
+            ('top', 'bottom', 'connection', 'tv', 'about', 'details', 'legal', 'licences', 'remove'), 17):
+        show_preferences(shell, screen, f'{number}-preferences-{screen}')
     shell.engine.kill()
     shell.kill()
 

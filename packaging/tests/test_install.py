@@ -34,7 +34,7 @@ def test_says_what_is_missing(shell):
     (poor / 'gnome-shell').chmod(0o755)
     result = run(HOME / 'unpacked/install.sh', env={**os.environ, 'PATH': str(poor)})
     assert result.returncode == 1
-    for text in ('potrzebny jest GNOME 50, a tu jest: 48', 'gst-inspect-1.0', 'pw-cli',
+    for text in ('potrzebny jest GNOME 50 albo 51, a tu jest: 48', 'gst-inspect-1.0', 'pw-cli',
                  'sudo eopkg install gstreamer pipewire'):
         assert text in result.stdout, text
     assert not SERVICE.exists() and not EXTENSION.exists()
@@ -45,6 +45,25 @@ def test_install_next_to_others(shell):
     package.install(shell)
     assert enabled(shell) == OTHERS[:-1] + f", '{driver.UUID}']"
     assert oct((package.ENGINE / 'screenlob').stat().st_mode)[-3:] == '755'
+
+
+def test_receiver(shell):
+    """An empty one by default; a package made with one passes it to the engine."""
+    assert 'Exec=' + str(package.ENGINE) in SERVICE.read_text()
+    note = HOME / 'unpacked/RECEIVER'
+    assert note.read_text() == '\n'
+    package.stop_first_engine(shell)
+    note.write_text('0123ABCD\n')
+    run(HOME / 'unpacked/install.sh')
+    shell.bus.call_sync(
+        'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+        'StartServiceByName', driver.GLib.Variant('(su)', ('org.screenlob.Engine1', 0)),
+        None, 0, 5000, None)
+    pid = package.engine_pid(shell)
+    environment = open(f'/proc/{pid}/environ').read().split('\0')
+    assert 'SCREENLOB_RECEIVER=0123ABCD' in environment
+    note.write_text('\n')
+    run(HOME / 'unpacked/install.sh')
 
 
 def test_clean_environment(shell):
@@ -108,6 +127,36 @@ def test_uninstall_after_a_crash(shell):
     result = run(package.ENGINE / 'uninstall.sh')
     assert 'włączyłem je z powrotem' in result.stdout
     assert shell.banners() is True
+
+
+def test_remove_in_the_preferences(shell):
+    # Once with systemd's helper, which only this computer's real session has.
+    helpers = HOME / 'helpers'
+    helpers.mkdir()
+    called = HOME / 'systemd-run.log'
+    (helpers / 'systemd-run').write_text(
+        '#!/bin/bash\n'
+        f'printf "%s\\n" "$@" >{called}\n'
+        'while [[ $1 == --* ]]; do shift; done\n'
+        'exec "$@"\n')
+    (helpers / 'systemd-run').chmod(0o755)
+    socket = HOME / 'run/systemd/private'
+    run(HOME / 'unpacked/install.sh')
+    shell.start()
+    for systemd in (False, True):
+        run(HOME / 'unpacked/install.sh')
+        assert (package.ENGINE / 'credits.txt').stat().st_size > 10000
+        env = {**os.environ, 'PATH': f'{helpers}:{os.environ["PATH"]}'}
+        if systemd:
+            socket.parent.mkdir(exist_ok=True)
+            socket.touch()
+        result = run(*driver.preferences('remove'), env=env, timeout=30)
+        assert 'fine' in result.stdout, result.stderr
+        assert called.exists() == systemd
+        left = {f for f in files() if 'dconf' not in f and '/ibus/' not in f}
+        assert not left - {'systemd-run.log'}, left
+        assert driver.UUID not in enabled(shell)
+    assert '--wait' in called.read_text()
 
 
 def test_log(shell):

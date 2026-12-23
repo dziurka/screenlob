@@ -51,6 +51,19 @@ export function endingText(reason, tvName, mode) {
     }
 }
 
+/** @param {?object} quality - see parseQuality() */
+export function qualityText(quality) {
+    if (!quality)
+        return _('Measuring the picture…');
+    const {fps, delay} = quality;
+    // Few frames are no fault: a still screen has nothing new to send.
+    const still = _('A still screen needs only a few frames.');
+    if (delay === null)
+        return `${_('Frames per second: %d').format(fps)}\n${still}`;
+    return `${_('Frames per second: %d, delay: about %d ms').format(fps, delay)}\n` +
+        `${_('The delay is without the network.')} ${still}`;
+}
+
 /** What to say, and what to do about it, when there is no working engine. */
 export function healthText(health) {
     switch (health) {

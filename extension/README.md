@@ -1,7 +1,7 @@
 # Screenlob for GNOME
 
 A Quick Settings tile that puts an extra desktop, a copy of the screen or one
-window on a TV. For GNOME 50.
+window on a TV. For GNOME 50 and 51.
 
 The extension only shows buttons and asks the casting engine to do the work,
 over D-Bus: `org.screenlob.Engine1` on `/org/screenlob/Engine1`. The interface
@@ -37,7 +37,9 @@ Nothing is captured or sent.
 They run in a hidden GNOME Shell with its own settings and D-Bus, so your
 desktop does not notice. To look at every screen:
 
-    LANG=pl_PL.UTF-8 tests/hidden-shell.sh /tmp/screenlob python3 tests/pictures.py light
+    LANG=pl_PL.UTF-8 tests/hidden-shell.sh /tmp/screenlob python3 tests/pictures.py light large
+
+It also names every text that does not fit.
 
 ## Translating
 
