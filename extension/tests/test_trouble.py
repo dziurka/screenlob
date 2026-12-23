@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""PIN, lost connections, and every way a cast can end."""
+import time
+
+import driver
+
+LIVING = {'device': 'living', 'mode': 'desktop', 'sound': 'tv', 'protocol': 'web'}
+
+ENDINGS = {
+    'tv_unreachable': 'Could not connect to Living Room TV. '
+                      'Your windows are on the computer screen.',
+    'wrong_pin': 'Living Room TV did not accept the PIN.',
+    'refused': 'Living Room TV refused the connection.',
+    'no_encoder': 'This computer cannot prepare the picture for Living Room TV.',
+    'capture_denied': 'GNOME did not allow the screen to be captured.',
+    'window_closed': 'The window you were showing has been closed.',
+    'ended_on_tv': 'Casting was ended on Living Room TV.',
+    'failed': 'The picture could not be sent to Living Room TV.',
+    'something_new': 'Something went wrong while casting to Living Room TV.',
+}
+
+
+def test_pin(shell):
+    shell.start_engine()
+    shell.open_menu()
+    shell.click('Apple TV (PIN 1234)')
+    shell.click('Extra desktop')
+    shell.see('Enter the PIN')
+    shell.js('T.type("99x99")')
+    shell.see('That is not the right PIN')
+    assert shell.calls('SubmitPin') == [['9999']]
+    shell.js('T.type("1234")')
+    shell.see('Stop Casting')
+    assert shell.calls('SubmitPin')[-1] == ['1234']
+    shell.click('Stop Casting')
+
+
+def test_pin_cancelled(shell):
+    shell.click('Apple TV (PIN 1234)')
+    shell.see('Enter the PIN')
+    shell.click('Cancel')
+    shell.see('Cast to a TV')
+    assert shell.js('T.notifications()') == []
+
+
+def test_reconnecting(shell):
+    shell.set_state('reconnecting', deadline=int(time.time()) + 20, **LIVING)
+    shell.see('Connection lost')
+    shell.see('Your windows are safe')
+    first = [t for t in shell.menu() if 'seconds left' in t]
+    time.sleep(2.2)
+    second = [t for t in shell.menu() if 'seconds left' in t]
+    assert first and second and first != second, 'the countdown stands still'
+    assert shell.js('T.indicator()') == ['screenlob-connecting-symbolic.svg', 'Reconnecting…']
+
+
+def test_try_now_repeats_the_same(shell):
+    # The last real cast was the Apple TV; "Try Now" sends the same Start.
+    before = shell.calls('Start')
+    shell.click('Try Now')
+    shell.see('Enter the PIN')
+    after = shell.calls('Start')
+    assert len(after) == len(before) + 1 and after[-1] == before[-1]
+    shell.click('Cancel')
+
+
+def test_stop_while_reconnecting(shell):
+    shell.set_state('reconnecting', deadline=int(time.time()) + 20, **LIVING)
+    shell.click('Stop')
+    shell.see('Cast to a TV')
+    assert shell.js('T.notifications()') == []
+
+
+def test_endings(shell):
+    for reason, text in ENDINGS.items():
+        shell.set_state('casting', **LIVING)
+        shell.set_state('stopped', reason=reason, detail='only for the log', **LIVING)
+        assert shell.js('T.notifications()') == [text], reason
+        shell.see(text)
+        assert not any('only for the log' in line for line in shell.menu())
+        # Saying it twice must not make a second notification.
+        shell.set_state('stopped', reason=reason, **LIVING)
+        assert shell.js('T.notifications()') == [text], reason
+
+
+def test_connect_again(shell):
+    before = len(shell.calls('Start'))
+    shell.js('T.press_action("Connect Again")')
+    shell.see('Enter the PIN')
+    assert len(shell.calls('Start')) == before + 1
+    shell.click('Cancel')
+
+
+def test_switched_off_tv(shell):
+    shell.click('Garage TV (switched off)')
+    shell.click('Copy of the screen')
+    shell.see('Could not connect to Garage TV (switched off).')
+    assert len(shell.js('T.notifications()')) == 1
+
+
+def test_refused_start(shell):
+    shell.fake('FailNextCall')
+    shell.click('Living Room TV')
+    shell.click('Extra desktop')
+    shell.see('Casting could not start')
+    shell.close_menu()
+    shell.open_menu()
+    assert 'Casting could not start. Try again.' not in shell.menu()
+
+
+def test_window_gone_cannot_repeat(shell):
+    window = driver.window('Holiday photos')
+    shell.wait(lambda: shell.js('global.get_window_actors().length') > 0, 'the window')
+    shell.setting('remembered-tvs', '{}')
+    shell.click('Living Room TV')
+    shell.click('One window')
+    shell.click('Holiday photos')
+    shell.see('Stop Casting')
+    window.kill()
+    window.wait()
+    time.sleep(0.5)
+    shell.set_state('stopped', reason='window_closed', device='living', mode='window')
+    assert shell.js('T.notifications()') == [ENDINGS['window_closed']]
+    assert shell.js('T.press_action("Connect Again")') is False
+
+
+def test_unreadable_engine(shell):
+    # Anything the contract does not have must not break the menu.
+    shell.set_state('dancing', device='nobody')
+    shell.see('Cast to a TV')
+    shell.set_state('casting', device='gone', mode='hologram')
+    shell.see('Stop Casting')
+    shell.click('Stop Casting')
+
+
+def test_log(shell):
+    complaints = shell.complaints('Start failed: ', 'only for the log', 'fake: ')
+    assert not complaints, '\n'.join(complaints)
+
+
+driver.main(globals())

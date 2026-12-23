@@ -1,0 +1,295 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Starts the hidden Shell and the fake engine, and clicks like a user would."""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+from gi.repository import Gio, GLib
+
+ROOT = Path(__file__).resolve().parent.parent
+DIR = Path(os.environ['TEST_DIR'])
+UUID = 'screenlob@screenlob.org'
+SCHEMA = 'org.gnome.shell.extensions.screenlob'
+SCHEMAS = DIR / '.local/share/gnome-shell/extensions' / UUID / 'schemas'
+
+# The hidden Shell has an empty system bus, and says so.
+NOT_OURS = ('Could not get a proxy for user', 'Using Wayland display name')
+
+# Helpers that live inside the hidden Shell.
+HELPERS = '''(async () => {
+const {default: Clutter} = await import('gi://Clutter');
+const pointer = global.stage.context.get_backend().get_default_seat()
+    .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+const keyboard = global.stage.context.get_backend().get_default_seat()
+    .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+const walk = (actor, out = []) => {
+    if (!actor.mapped) return out;
+    out.push(actor);
+    actor.get_children().forEach(child => walk(child, out));
+    return out;
+};
+globalThis.T = {
+    get qs() { return Main.panel.statusArea.quickSettings; },
+    get ext() { return Main.extensionManager.lookup('%s').stateObj; },
+    texts(root) {
+        return walk(root).map(a => a.constructor.name === 'St_Button' ? a.label
+            : a.constructor.name.includes('Label') ? a.text : '').filter(text => text);
+    },
+    menu() { return T.ext._tile.menu.isOpen ? T.texts(T.ext._tile.menu.actor) : []; },
+    find(text, root = global.stage) {
+        return walk(root).find(a => a !== global.stage &&
+            ([a.text, a.accessible_name].includes(text) ||
+             a.constructor.name === 'St_Button' && a.label === text));
+    },
+    point(text) {
+        const actor = T.find(text, T.ext._tile.menu.actor) ??
+            T.find(text, T.qs.menu.actor) ?? T.find(text);
+        if (!actor) return false;
+        const [x, y] = actor.get_transformed_position();
+        const [w, h] = actor.get_transformed_size();
+        // Twice, as the very first one leaves the pointer at the top.
+        for (let i = 0; i < 2; i++)
+            pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + w / 2, y + h / 2);
+        return true;
+    },
+    press() {
+        for (const state of [Clutter.ButtonState.PRESSED, Clutter.ButtonState.RELEASED])
+            pointer.notify_button(GLib.get_monotonic_time(), 1, state);
+        return true;
+    },
+    type(text) {
+        for (const c of text) T.key(Clutter[`KEY_${c}`]);
+        return true;
+    },
+    key(symbol) {
+        for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
+            keyboard.notify_keyval(GLib.get_monotonic_time(), symbol, state);
+        return true;
+    },
+    wiggle(x) {
+        pointer.notify_absolute_motion(GLib.get_monotonic_time(), 100 + x * 10, 500);
+        return true;
+    },
+    press_key(name) { return T.key(Clutter[`KEY_${name}`]); },
+    notifications() {
+        return Main.messageTray.getSources().filter(s => s.title === 'Screenlob')
+            .flatMap(s => s.notifications.map(n => n.body));
+    },
+    press_action(label) {
+        const actions = Main.messageTray.getSources().filter(s => s.title === 'Screenlob')
+            .flatMap(s => s.notifications.flatMap(n => n.actions));
+        const action = actions.find(a => a.label === label);
+        action?.activate();
+        return !!action;
+    },
+    indicator() {
+        const i = T.ext._indicator;
+        return i.visible ? [i._icon.gicon.file.get_basename(), i._label.text] : null;
+    },
+    tile() {
+        const t = T.ext._tile;
+        return [t.gicon.file.get_basename(), t.subtitle, t.checked];
+    },
+};
+return true;
+})()''' % UUID
+
+
+class Shell:
+    def __init__(self):
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        self.log_path = DIR / 'shell.log'
+        self.engine = None
+        self.process = None
+
+    def start(self):
+        self.process = subprocess.Popen(
+            ['gnome-shell', '--headless', '--unsafe-mode', '--wayland-display',
+             'screenlob-test', '--virtual-monitor', '1280x900'],
+            stdout=self.log_path.open('a'), stderr=subprocess.STDOUT)
+        self.wait(self.is_up, 'the Shell to start', 30)
+        self.js(HELPERS)
+        # What the user's own processes would inherit when they are started on demand.
+        self.bus.call_sync(
+            'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+            'UpdateActivationEnvironment',
+            GLib.Variant('(a{ss})', ({'WAYLAND_DISPLAY': 'screenlob-test'},)), None, 0, 5000, None)
+        self.js('Main.overview.hide()')
+        time.sleep(0.5)
+
+    def is_up(self):
+        try:
+            return self.js('Main.layoutManager._startingUp === false && '
+                           f'Main.extensionManager.lookup("{UUID}")?.state === 1')
+        except GLib.Error:
+            return False
+
+    def kill(self):
+        self.process.kill()
+        self.process.wait()
+
+    def js(self, code):
+        ok, result = self.bus.call_sync(
+            'org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell', 'Eval',
+            GLib.Variant('(s)', (code,)), None, 0, 20000, None).unpack()
+        if not ok:
+            raise RuntimeError(f'{code}\n  {result}')
+        return json.loads(result) if result else None
+
+    def wait(self, check, what, seconds=8):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if check():
+                return
+            time.sleep(0.1)
+        raise AssertionError(f'waited in vain for {what}\n  menu: {self.menu()}')
+
+    def menu(self):
+        try:
+            return self.js('T.menu()')
+        except (GLib.Error, RuntimeError):
+            return '?'
+
+    def see(self, text, seconds=8):
+        self.wait(lambda: any(text in line for line in self.menu()), repr(text), seconds)
+
+    def click(self, text):
+        self.wait(lambda: self.js(f'!!T.find({json.dumps(text)})'), f'{text!r} to click')
+        time.sleep(0.25)
+        assert self.js(f'T.point({json.dumps(text)})'), text
+        time.sleep(0.1)  # the Shell has to notice where the pointer is
+        self.js('T.press()')
+        time.sleep(0.25)
+
+    def open_menu(self):
+        # In two steps, as by hand: GNOME warns when a tile has no place yet.
+        self.js('T.qs.menu.open()')
+        time.sleep(0.2)
+        self.js('T.ext._tile.menu.open()')
+        time.sleep(0.4)
+
+    def close_menu(self):
+        self.js('T.qs.menu.close()')
+        time.sleep(0.4)
+
+    def screenshot(self, name):
+        time.sleep(0.4)
+        folder = DIR / 'screenshots'
+        folder.mkdir(exist_ok=True)
+        self.bus.call_sync(
+            'org.gnome.Shell.Screenshot', '/org/gnome/Shell/Screenshot',
+            'org.gnome.Shell.Screenshot', 'Screenshot',
+            GLib.Variant('(bbs)', (False, False, str(folder / f'{name}.png'))),
+            None, 0, 10000, None)
+
+    # The fake engine
+
+    def start_engine(self):
+        self.calls_path = DIR / 'engine.log'
+        self.engine = subprocess.Popen(
+            [sys.executable, '-W', 'ignore', ROOT / 'tools/fake-engine.py'],
+            stdout=self.calls_path.open('w'))
+        self.wait(lambda: 'ready' in self.calls_path.read_text(), 'the engine')
+
+    def stop_engine(self):
+        self.engine.kill()
+        self.engine.wait()
+        time.sleep(0.3)
+
+    def calls(self, method):
+        lines = map(json.loads, self.calls_path.read_text().splitlines())
+        return [c[1:] for c in lines if isinstance(c, list) and c[0] == method]
+
+    def start_options(self):
+        return self.calls('Start')[-1][1]
+
+    def fake(self, method, args=None):
+        self.bus.call_sync('org.screenlob.Engine1', '/org/screenlob/Engine1',
+                           'org.screenlob.Fake1', method, args, None, 0, 5000, None)
+        time.sleep(0.3)
+
+    def set_state(self, state, **extra):
+        kind = {str: 's', int: 'x'}
+        self.fake('SetState', GLib.Variant('(a{sv})', ({
+            k: GLib.Variant(kind[type(v)], v)
+            for k, v in {'state': state, **extra}.items()},)))
+
+    # Settings
+
+    def gsettings(self, *args):
+        return subprocess.run(['gsettings', *args], check=True, text=True,
+                              capture_output=True).stdout.strip()
+
+    def setting(self, key, value=None):
+        where = ['--schemadir', str(SCHEMAS)]
+        if value is None:
+            return self.gsettings(*where, 'get', SCHEMA, key)
+        return self.gsettings(*where, 'set', SCHEMA, key, value)
+
+    def banners(self, value=None):
+        where = ['org.gnome.desktop.notifications', 'show-banners']
+        if value is None:
+            return self.gsettings('get', *where) == 'true'
+        self.gsettings('set', *where, value)
+        time.sleep(0.5)
+
+    def extension(self, action):
+        subprocess.run(['gnome-extensions', action, UUID], check=True)
+        time.sleep(0.6)
+
+    def complaints(self, *expected):
+        """Lines of the log that are about us, or script errors of any kind."""
+        bad = re.compile(r'screenlob|JS ERROR|CRITICAL|already disposed|'
+                         r'St-WARNING|Clutter-WARNING', re.I)
+        return [line for line in self.log_path.read_text().splitlines()
+                if bad.search(line) and
+                not any(text in line for text in (*NOT_OURS, *expected))]
+
+
+def preferences(*args):
+    """The command that opens the preferences on their own."""
+    lib = '/usr/lib64/gnome-shell'
+    return ['env', f'GI_TYPELIB_PATH={lib}/girepository-1.0', f'LD_LIBRARY_PATH={lib}',
+            'gjs', '-m', str(ROOT / 'tests/preferences.js'), *args]
+
+
+def window(title):
+    """Opens a real window in the hidden Shell."""
+    code = (f"import gi; gi.require_version('Gtk', '4.0')\n"
+            f"from gi.repository import Gtk, GLib\n"
+            f"Gtk.init(); w = Gtk.Window(title={title!r}, default_width=300)\n"
+            f"w.present(); GLib.MainLoop().run()")
+    return subprocess.Popen([sys.executable, '-c', code])
+
+
+def main(tests):
+    """Runs functions that take a Shell, in order, and ends the program."""
+    shell = Shell()
+    failed = 0
+    try:
+        if 'BARE' not in os.environ:
+            shell.start()
+        for name, test in list(tests.items()):
+            if not name.startswith('test_'):
+                continue
+            try:
+                test(shell)
+                print(f'ok    {name[5:]}  {time.strftime("%T")}', flush=True)
+            except Exception as error:
+                failed += 1
+                print(f'FAIL  {name[5:]}: {error!r}', flush=True)
+                traceback.print_exc()
+                if shell.process:
+                    shell.screenshot(f'failed-{name}')
+                break
+    finally:
+        if shell.engine:
+            shell.engine.kill()
+        if shell.process:
+            shell.kill()
+    sys.exit(1 if failed else 0)

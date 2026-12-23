@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Installs the archive into the throwaway home, the way a user does."""
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'extension/tests'))
+import driver  # noqa: E402
+
+HOME = driver.DIR
+assert str(HOME) == os.environ['HOME'], 'only in the hidden Shell'
+FOLDER = HOME / 'unpacked'
+ENGINE = HOME / '.local/lib/screenlob'
+SERVICE = HOME / '.local/share/dbus-1/services/org.screenlob.Engine1.service'
+EXTENSION = driver.SCHEMAS.parent
+STATE = HOME / '.local/state/screenlob'
+
+
+def unpack():
+    FOLDER.mkdir(exist_ok=True)
+    subprocess.run(['tar', '-xzf', os.environ['ARCHIVE'], '-C', FOLDER,
+                    '--strip-components=1'], check=True)
+
+
+def run(script, *args, **more):
+    result = subprocess.run([script, *args], text=True, capture_output=True, **more)
+    print(result.stdout, result.stderr, flush=True)
+    return result
+
+
+def install(shell):
+    """And starts the Shell, which stands for logging out and in."""
+    unpack()
+    result = run(FOLDER / 'install.sh')
+    assert result.returncode == 0 and 'Zainstalowane' in result.stdout
+    shell.start()
+
+
+def state(shell):
+    """What the engine says, without starting it."""
+    if not engine_runs(shell):
+        return None
+    return shell.bus.call_sync(
+        'org.screenlob.Engine1', '/org/screenlob/Engine1',
+        'org.freedesktop.DBus.Properties', 'Get',
+        driver.GLib.Variant('(ss)', ('org.screenlob.Engine1', 'State')),
+        None, 0, 5000, None).unpack()[0]
+
+
+def engine_runs(shell):
+    return shell.bus.call_sync(
+        'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+        'NameHasOwner', driver.GLib.Variant('(s)', ('org.screenlob.Engine1',)),
+        None, 0, 5000, None).unpack()[0]
+
+
+def wait_state(shell, wanted, seconds=10, **more):
+    def check():
+        now = state(shell) or {}
+        return now.get('state') == wanted and all(now.get(k) == v for k, v in more.items())
+    try:
+        shell.wait(check, wanted, seconds)
+    except AssertionError as error:
+        raise AssertionError(f'{error}\n  engine: {state(shell)}') from None
+    time.sleep(0.3)
+
+
+def monitors(shell):
+    return shell.js('Main.layoutManager.monitors.length')
+
+
+def chosen_output():
+    """The sound output picked in the settings, None for GNOME's own choice."""
+    listing = subprocess.run(['pw-metadata', '0', 'default.configured.audio.sink'],
+                             text=True, capture_output=True).stdout
+    return listing.split('"name":"')[1].split('"')[0] if '"name":"' in listing else None
+
+
+def engine_owner(shell):
+    return shell.bus.call_sync(
+        'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+        'GetNameOwner', driver.GLib.Variant('(s)', ('org.screenlob.Engine1',)),
+        None, 0, 5000, None).unpack()[0]
+
+
+def browser_profile(folder):
+    folder.mkdir()
+    (folder / 'user.js').write_text(
+        'user_pref("media.peerconnection.ice.obfuscate_host_addresses", false);\n'
+        'user_pref("media.autoplay.default", 0);\n'
+        'user_pref("datareporting.policy.dataSubmissionEnabled", false);\n')

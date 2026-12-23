@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Install, update, uninstall: also in the middle of a cast, and on a bad computer."""
+import os
+import subprocess
+import time
+
+import package
+from package import EXTENSION, HOME, SERVICE, driver, run, wait_state
+from tvs import Tv
+
+tv = Tv('Pretend TV')
+OTHERS = "['other@example.org', 'another@example.org']"
+
+
+def files():
+    skip = ('unpacked', 'run', 'screenshots', '.cache', 'shell.log', 'tv.log')
+    return {str(p.relative_to(HOME)) for p in HOME.rglob('*')
+            if p.relative_to(HOME).parts[0] not in skip and 'screenlob' in str(p).lower()}
+
+
+def enabled(shell):
+    return shell.gsettings('get', 'org.gnome.shell', 'enabled-extensions')
+
+
+def test_says_what_is_missing(shell):
+    package.unpack()
+    # A computer with an older GNOME and without GStreamer.
+    poor = HOME / 'unpacked/poor'
+    poor.mkdir()
+    for name in ('bash', 'id', 'uname', 'grep', 'head', 'ldd', 'sort', 'tr', 'cat',
+                 'dirname', 'readlink'):
+        (poor / name).symlink_to(f'/usr/bin/{name}')
+    (poor / 'gnome-shell').write_text('#!/bin/sh\necho GNOME Shell 48.2\n')
+    (poor / 'gnome-shell').chmod(0o755)
+    result = run(HOME / 'unpacked/install.sh', env={**os.environ, 'PATH': str(poor)})
+    assert result.returncode == 1
+    for text in ('potrzebny jest GNOME 50, a tu jest: 48', 'gst-inspect-1.0', 'pw-cli',
+                 'sudo eopkg install gstreamer pipewire'):
+        assert text in result.stdout, text
+    assert not SERVICE.exists() and not EXTENSION.exists()
+
+
+def test_install_next_to_others(shell):
+    shell.gsettings('set', 'org.gnome.shell', 'enabled-extensions', OTHERS)
+    package.install(shell)
+    assert enabled(shell) == OTHERS[:-1] + f", '{driver.UUID}']"
+    assert oct((package.ENGINE / 'screenlob').stat().st_mode)[-3:] == '755'
+
+
+def test_clean_environment(shell):
+    # As a service would start it: nothing from anybody's shell.
+    env = {k: os.environ[k] for k in ('HOME', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS')}
+    engine = subprocess.Popen([package.ENGINE / 'screenlob', 'serve'], env=env,
+                              stderr=subprocess.PIPE, text=True)
+    shell.wait(lambda: package.engine_runs(shell), 'the engine')
+    engine.terminate()
+    assert engine.wait(5) == 0
+    log = engine.stderr.read()
+    assert 'WARN' not in log and 'ERROR' not in log, log
+
+
+def test_update_while_casting(shell):
+    shell.setting('protocol', 'cast')
+    time.sleep(0.5)     # the running Shell has to notice
+    tv.switch_on()
+    shell.open_menu()
+    shell.click('Pretend TV')
+    shell.click('Copy of the screen')
+    wait_state(shell, 'casting')
+    (EXTENSION / 'left-from-an-old-version.js').touch()
+    result = run(HOME / 'unpacked/install.sh')
+    assert result.returncode == 0 and 'Zaktualizowane' in result.stdout
+    assert 'Trwa rzucanie' in result.stdout
+    assert not (EXTENSION / 'left-from-an-old-version.js').exists()
+    assert not package.engine_runs(shell)
+    assert shell.banners() is True
+    assert enabled(shell).count(driver.UUID) == 1
+    assert 'living' not in shell.setting('remembered-tvs')
+    assert 'cast-1' in shell.setting('remembered-tvs'), 'an update must not forget'
+    shell.close_menu()
+
+
+def test_new_engine_starts_by_itself(shell):
+    shell.open_menu()
+    shell.see('Remembered: Copy of the screen')   # the tile has the name too
+    shell.click('Pretend TV')
+    wait_state(shell, 'casting')
+    assert shell.banners() is False
+
+
+def test_uninstall_while_casting(shell):
+    result = run(package.ENGINE / 'uninstall.sh')
+    assert result.returncode == 0, result.stderr
+    assert shell.banners() is True
+    assert not package.engine_runs(shell)
+    assert enabled(shell) == OTHERS
+    left = {f for f in files() if 'dconf' not in f and '/ibus/' not in f}
+    assert not left, left
+    assert 'screenlob' not in subprocess.check_output(['dconf', 'dump', '/'], text=True)
+
+
+def test_uninstall_after_a_crash(shell):
+    # The Shell died during a cast, and Screenlob is removed before it is back.
+    shell.kill()
+    run(HOME / 'unpacked/install.sh')
+    shell.setting('banners-hidden-by-us', 'true')
+    shell.banners('false')
+    result = run(package.ENGINE / 'uninstall.sh')
+    assert 'włączyłem je z powrotem' in result.stdout
+    assert shell.banners() is True
+
+
+def test_log(shell):
+    complaints = shell.complaints()
+    assert not complaints, '\n'.join(complaints)
+
+
+try:
+    driver.main(globals())
+finally:
+    tv.switch_off()

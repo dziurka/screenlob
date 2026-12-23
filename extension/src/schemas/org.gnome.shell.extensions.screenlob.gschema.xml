@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.screenlob"
+          path="/org/gnome/shell/extensions/screenlob/">
+
+    <!-- What the user chooses -->
+    <key name="remembered-tvs" type="a{s(ss)}">
+      <default>{}</default>
+      <summary>Remembered TVs</summary>
+      <description>TV id, then its name and what to show: desktop, mirror, window or ask.</description>
+    </key>
+    <key name="position" type="s">
+      <choices>
+        <choice value="above"/>
+        <choice value="below"/>
+        <choice value="left"/>
+        <choice value="right"/>
+      </choices>
+      <default>'above'</default>
+      <summary>Where the extra desktop is, seen from the computer screen</summary>
+    </key>
+    <key name="sound" type="s">
+      <choices>
+        <choice value="tv"/>
+        <choice value="computer"/>
+      </choices>
+      <default>'tv'</default>
+      <summary>Where the sound plays when casting starts</summary>
+    </key>
+    <key name="mute-notifications" type="b">
+      <default>true</default>
+      <summary>Hide notifications while a copy of the screen is on the TV</summary>
+    </key>
+    <key name="protocol" type="s">
+      <choices>
+        <choice value=""/>
+        <choice value="web"/>
+        <choice value="cast"/>
+        <choice value="airplay"/>
+      </choices>
+      <default>''</default>
+      <summary>Preferred protocol, empty for automatic</summary>
+    </key>
+    <key name="resolution" type="s">
+      <choices>
+        <choice value=""/>
+        <choice value="1920x1080"/>
+        <choice value="1280x720"/>
+      </choices>
+      <default>''</default>
+      <summary>Picture size, empty for automatic</summary>
+    </key>
+    <key name="bitrate" type="u">
+      <default>0</default>
+      <summary>Bitrate in kbit/s, 0 for automatic</summary>
+    </key>
+
+    <!-- What the extension notes down for itself -->
+    <key name="last-cast" type="a{sv}">
+      <default>{}</default>
+      <summary>The TV and the options of the last cast, to start it again</summary>
+    </key>
+    <key name="banners-hidden-by-us" type="b">
+      <default>false</default>
+      <summary>Notification banners were on and we have turned them off</summary>
+      <description>Kept on disk, so the banners come back even after a crash.</description>
+    </key>
+  </schema>
+</schemalist>

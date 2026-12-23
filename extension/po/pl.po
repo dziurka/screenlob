@@ -1,0 +1,454 @@
+# Polish translation of Screenlob.
+# This file is distributed under GPL-3.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: screenlob\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-23 03:10+0100\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 "
+"|| n%100>=20) ? 1 : 2);\n"
+
+#: src/extension.js:73
+msgid "The casting engine has stopped working."
+msgstr "Program do rzucania przestał działać."
+
+#: src/lib/notifier.js:34
+msgid "Casting has ended"
+msgstr "Rzucanie zakończone"
+
+#: src/lib/notifier.js:38
+msgid "Connect Again"
+msgstr "Połącz ponownie"
+
+#: src/prefs/advanced.js:13
+msgid "For the Curious"
+msgstr "Dla dociekliwych"
+
+#: src/prefs/advanced.js:14
+msgid "Everything here is automatic. Changes apply to the next cast."
+msgstr ""
+"Tu wszystko dobiera się samo. Zmiany zadziałają przy następnym rzucaniu."
+
+#: src/prefs/advanced.js:19
+msgid "Resolution"
+msgstr "Rozdzielczość"
+
+#: src/prefs/advanced.js:20
+msgid "A higher one can add delay"
+msgstr "Wyższa może zwiększyć opóźnienie"
+
+#: src/prefs/advanced.js:22 src/prefs/advanced.js:33 src/prefs/connection.js:17
+msgid "Automatic"
+msgstr "Automatycznie"
+
+#: src/prefs/advanced.js:30
+msgid "Bitrate"
+msgstr "Szybkość transmisji"
+
+#: src/prefs/advanced.js:31
+msgid "A lower one helps when the picture stutters"
+msgstr "Niższa pomaga, gdy obraz się zacina"
+
+#: src/prefs/advanced.js:34 src/prefs/advanced.js:35 src/prefs/advanced.js:36
+#, javascript-format
+msgid "%d Mbit/s"
+msgstr "%d Mbit/s"
+
+#: src/prefs/connection.js:15
+msgid "Connection"
+msgstr "Sposób połączenia"
+
+#: src/prefs/connection.js:18
+msgid "Smallest delay (TV web browser)"
+msgstr "Najmniejsze opóźnienie (przeglądarka TV)"
+
+#: src/prefs/connection.js:19
+msgid "Smoother picture (AirPlay)"
+msgstr "Płynniejszy obraz (AirPlay)"
+
+#: src/prefs/connection.js:20
+msgid "Works with most TVs (Google Cast)"
+msgstr "Najszersza zgodność (Google Cast)"
+
+#: src/prefs/connection.js:33
+#, javascript-format
+msgid "Picture only, no sound: %s"
+msgstr "Tylko obraz, bez dźwięku: %s"
+
+#: src/prefs/connection.js:35
+msgid "From the next cast on, if the TV supports it"
+msgstr "Od następnego rzucania, jeśli telewizor to obsługuje"
+
+#: src/prefs/connection.js:37
+msgid "Automatic aims for the smallest delay"
+msgstr "Automat dąży do najmniejszego opóźnienia"
+
+#: src/prefs/desktop.js:11
+msgid "Position of the TV"
+msgstr "Położenie telewizora"
+
+#: src/prefs/desktop.js:12
+msgid ""
+"Drag windows over this edge of the computer screen to move them to the TV"
+msgstr "Tą krawędzią ekranu komputera przeciągasz okna na telewizor"
+
+#: src/prefs/desktop.js:16
+msgid "Extra Desktop"
+msgstr "Dodatkowy pulpit"
+
+#: src/prefs/desktop.js:31 src/prefs/privacy.js:30
+msgid "Computer"
+msgstr "Komputer"
+
+#: src/prefs/desktop.js:38
+msgid "Above"
+msgstr "Nad"
+
+#: src/prefs/desktop.js:39
+msgid "Left"
+msgstr "Z lewej"
+
+#: src/prefs/desktop.js:40
+msgid "Right"
+msgstr "Z prawej"
+
+#: src/prefs/desktop.js:41
+msgid "Below"
+msgstr "Pod"
+
+#: src/prefs/privacy.js:13
+msgid "Sound and Privacy"
+msgstr "Dźwięk i prywatność"
+
+#: src/prefs/privacy.js:26
+msgid "Play sound on"
+msgstr "Dźwięk leci z"
+
+#: src/prefs/privacy.js:27
+msgid "You can switch while casting"
+msgstr "Można zmienić w trakcie rzucania"
+
+#: src/prefs/privacy.js:29
+msgid "TV"
+msgstr "Telewizora"
+
+#: src/prefs/privacy.js:45
+msgid "Mute notifications during a copy of the screen"
+msgstr "Wyciszaj powiadomienia przy kopii ekranu"
+
+#: src/prefs/privacy.js:46
+msgid "So nobody reads your messages on the TV"
+msgstr "Żeby nikt nie czytał Twoich wiadomości na telewizorze"
+
+#: src/prefs/tvs.js:20
+msgid "Remembered TVs"
+msgstr "Zapamiętane telewizory"
+
+#: src/prefs/tvs.js:21
+msgid "What one click on the TV shows"
+msgstr "Co pokazać po kliknięciu"
+
+#: src/prefs/tvs.js:24
+msgid "None yet"
+msgstr "Jeszcze żadnego"
+
+#: src/prefs/tvs.js:25
+msgid "A TV appears here when you cast to it with “Remember my choice” on"
+msgstr ""
+"Telewizor pojawi się tutaj, gdy zaczniesz na niego rzucać z zaznaczonym "
+"„Zapamiętaj wybór”"
+
+#: src/prefs/tvs.js:61 src/ui/texts.js:12
+msgid "Extra desktop"
+msgstr "Dodatkowy pulpit"
+
+#: src/prefs/tvs.js:62 src/ui/texts.js:14
+msgid "Copy of the screen"
+msgstr "Kopia ekranu"
+
+#: src/prefs/tvs.js:63 src/ui/texts.js:16
+msgid "One window"
+msgstr "Jedno okno"
+
+#: src/prefs/tvs.js:64
+msgid "Ask every time"
+msgstr "Pytaj za każdym razem"
+
+#: src/prefs/tvs.js:76
+msgid "Forget This TV"
+msgstr "Zapomnij ten telewizor"
+
+#: src/ui/menu.js:185 src/ui/tile.js:32 src/ui/tile.js:86
+msgid "Connecting…"
+msgstr "Łączę…"
+
+#: src/ui/menu.js:186 src/ui/tile.js:33 src/ui/tile.js:87
+msgid "Enter the PIN"
+msgstr "Podaj PIN"
+
+#: src/ui/menu.js:187
+msgid "Connection lost"
+msgstr "Brak połączenia"
+
+#: src/ui/menu.js:190
+msgid "What to show?"
+msgstr "Co pokazać?"
+
+#: src/ui/menu.js:191
+msgid "Which window?"
+msgstr "Które okno?"
+
+#: src/ui/menu.js:192
+msgid "Cast to a TV"
+msgstr "Rzuć na telewizor"
+
+#: src/ui/menu.js:200
+msgid "Casting could not start. Try again."
+msgstr "Nie udało się zacząć rzucania. Spróbuj jeszcze raz."
+
+#: src/ui/texts.js:33
+#, javascript-format
+msgid "Could not connect to %s. Your windows are on the computer screen."
+msgstr "Nie udało się połączyć z %s. Okna są na ekranie komputera."
+
+#: src/ui/texts.js:34
+#, javascript-format
+msgid "Could not connect to %s."
+msgstr "Nie udało się połączyć z %s."
+
+#: src/ui/texts.js:36
+#, javascript-format
+msgid "%s did not accept the PIN."
+msgstr "%s: telewizor nie przyjął PIN-u."
+
+#: src/ui/texts.js:38
+#, javascript-format
+msgid "%s refused the connection."
+msgstr "%s: telewizor odrzucił połączenie."
+
+#: src/ui/texts.js:40
+#, javascript-format
+msgid "This computer cannot prepare the picture for %s."
+msgstr "Ten komputer nie potrafi przygotować obrazu dla %s."
+
+#: src/ui/texts.js:42
+msgid "GNOME did not allow the screen to be captured."
+msgstr "GNOME nie pozwolił przechwycić ekranu."
+
+#: src/ui/texts.js:44
+#, javascript-format
+msgid "Casting was ended on %s."
+msgstr "%s: rzucanie zakończono na telewizorze."
+
+#: src/ui/texts.js:46
+#, javascript-format
+msgid "The picture could not be sent to %s."
+msgstr "Nie udało się wysłać obrazu na %s."
+
+#: src/ui/texts.js:48
+msgid "The window you were showing has been closed."
+msgstr "Pokazywane okno zostało zamknięte."
+
+#: src/ui/texts.js:50
+#, javascript-format
+msgid "Something went wrong while casting to %s."
+msgstr "Coś poszło nie tak podczas rzucania na %s."
+
+#: src/ui/texts.js:59
+msgid "No casting engine"
+msgstr "Brak silnika rzucania"
+
+#: src/ui/texts.js:60
+msgid ""
+"It is a separate program that finds TVs and sends the picture. Install it "
+"and try again."
+msgstr ""
+"To osobny program, który szuka telewizorów i wysyła obraz. Zainstaluj go i "
+"spróbuj jeszcze raz."
+
+#: src/ui/texts.js:64
+msgid "Versions do not match"
+msgstr "Wersje nie pasują"
+
+#: src/ui/texts.js:65
+msgid "Update both this extension and the casting engine, then try again."
+msgstr ""
+"Zaktualizuj rozszerzenie i program do rzucania, a potem spróbuj jeszcze raz."
+
+#: src/ui/texts.js:69
+msgid "Casting engine stopped"
+msgstr "Silnik przestał działać"
+
+#: src/ui/texts.js:70
+msgid "Your windows and settings are safe. Try again to start it."
+msgstr ""
+"Okna i ustawienia są bezpieczne. Spróbuj jeszcze raz, żeby go uruchomić."
+
+#: src/ui/tile.js:20
+msgid "Cast"
+msgstr "Rzucanie"
+
+#: src/ui/tile.js:21
+msgid "Choose a TV"
+msgstr "Wybierz telewizor"
+
+#: src/ui/tile.js:34 src/ui/tile.js:88
+msgid "Reconnecting…"
+msgstr "Łączę ponownie…"
+
+#: src/ui/tile.js:41
+msgid "Off"
+msgstr "Wyłączone"
+
+#: src/ui/views/casting.js:22
+msgid "Desktop"
+msgstr "Pulpit"
+
+#: src/ui/views/casting.js:23
+msgid "Copy"
+msgstr "Kopia"
+
+#: src/ui/views/casting.js:24
+msgid "Window"
+msgstr "Okno"
+
+#: src/ui/views/casting.js:31
+msgid "That did not work. Try again."
+msgstr "Nie udało się. Spróbuj jeszcze raz."
+
+#: src/ui/views/casting.js:38
+msgid "Stop Casting"
+msgstr "Zakończ rzucanie"
+
+#: src/ui/views/casting.js:86 src/ui/views/casting.js:113
+msgid "Click to switch"
+msgstr "Kliknij, żeby przełączyć"
+
+#: src/ui/views/casting.js:88
+msgid "This way of connecting sends the picture only"
+msgstr "To połączenie przesyła tylko obraz"
+
+#: src/ui/views/casting.js:90
+msgid "The TV refused it. Click to try again"
+msgstr "Telewizor odmówił. Kliknij, by ponowić"
+
+#: src/ui/views/casting.js:94
+msgid "Sound: computer"
+msgstr "Dźwięk: komputer"
+
+#: src/ui/views/casting.js:94
+msgid "Sound: TV"
+msgstr "Dźwięk: telewizor"
+
+#: src/ui/views/casting.js:110
+msgid "Notifications: muted"
+msgstr "Powiadomienia: wyciszone"
+
+#: src/ui/views/casting.js:110
+msgid "Notifications: on"
+msgstr "Powiadomienia: włączone"
+
+#: src/ui/views/casting.js:112
+msgid "Do Not Disturb is on"
+msgstr "Masz włączony tryb „Nie przeszkadzać”"
+
+#: src/ui/views/choose.js:22
+msgid "An empty screen to drag windows to"
+msgstr "Pusty ekran, na który przeciągasz okna"
+
+#: src/ui/views/choose.js:23
+msgid "The same as on the computer"
+msgstr "To samo, co na komputerze"
+
+#: src/ui/views/choose.js:24
+msgid "Everything else stays private"
+msgstr "Reszta zostaje prywatna"
+
+#: src/ui/views/choose.js:35
+msgid "Remember my choice"
+msgstr "Zapamiętaj wybór"
+
+#: src/ui/views/choose.js:39 src/ui/views/choose.js:64
+msgid "Back"
+msgstr "Wstecz"
+
+#: src/ui/views/choose.js:50
+msgid "No windows are open. Open one and come back here."
+msgstr "Żadne okno nie jest otwarte. Otwórz jakieś i wróć tutaj."
+
+#: src/ui/views/connect.js:22
+msgid "This usually takes a few seconds."
+msgstr "Zwykle trwa to kilka sekund."
+
+#: src/ui/views/connect.js:23 src/ui/views/connect.js:50
+msgid "Cancel"
+msgstr "Anuluj"
+
+#: src/ui/views/connect.js:33
+msgid "The TV is showing four digits. You only have to type them once."
+msgstr "Telewizor pokazuje teraz cztery cyfry. Wpisujesz je tylko raz."
+
+#: src/ui/views/connect.js:40
+msgid "PIN from the TV"
+msgstr "PIN z telewizora"
+
+#: src/ui/views/connect.js:68
+msgid "That is not the right PIN. Try again."
+msgstr "To nie ten PIN. Spróbuj jeszcze raz."
+
+#: src/ui/views/connect.js:108
+msgid "Time left"
+msgstr "Pozostały czas"
+
+#: src/ui/views/connect.js:111
+msgid "Try Now"
+msgstr "Spróbuj teraz"
+
+#: src/ui/views/connect.js:112
+msgid "Stop"
+msgstr "Zakończ"
+
+#: src/ui/views/connect.js:123
+#, javascript-format
+msgid "Connecting again, %d second left."
+msgid_plural "Connecting again, %d seconds left."
+msgstr[0] "Łączę ponownie, została %d sekunda."
+msgstr[1] "Łączę ponownie, zostały %d sekundy."
+msgstr[2] "Łączę ponownie, zostało %d sekund."
+
+#: src/ui/views/connect.js:126
+msgid "Your windows are safe."
+msgstr "Twoje okna są bezpieczne."
+
+#: src/ui/views/connect.js:137
+msgid "Try Again"
+msgstr "Spróbuj jeszcze raz"
+
+#: src/ui/views/list.js:20
+msgid ""
+"Looking for TVs… Make sure the TV is on and in the same network as this "
+"computer."
+msgstr ""
+"Szukam telewizorów… Sprawdź, czy telewizor jest włączony i w tej samej sieci "
+"co komputer."
+
+#: src/ui/views/list.js:25
+msgid "Casting Settings"
+msgstr "Ustawienia rzucania"
+
+#: src/ui/views/list.js:60
+#, javascript-format
+msgid "Remembered: %s"
+msgstr "Zapamiętane: %s"
+
+#: src/ui/views/list.js:63
+msgid "Will ask for a PIN the first time"
+msgstr "Za pierwszym razem poprosi o PIN"
+
+#: src/ui/views/list.js:64
+msgid "Ready"
+msgstr "Gotowy"

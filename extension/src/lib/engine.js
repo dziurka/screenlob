@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The only file that talks to the casting engine over D-Bus.
+
+import Gio from 'gi://Gio';
+
+import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
+
+import {ENGINE_NAME, ENGINE_PATH, ENGINE_VERSION} from './constants.js';
+import {isActive, parseDevices, parseState} from './state.js';
+
+const EngineProxy = Gio.DBusProxy.makeProxyWrapper(`
+<node>
+  <interface name="${ENGINE_NAME}">
+    <property name="Version" type="u" access="read"/>
+    <property name="Devices" type="aa{sv}" access="read"/>
+    <property name="State" type="a{sv}" access="read"/>
+    <method name="StartDiscovery"/>
+    <method name="StopDiscovery"/>
+    <method name="Start">
+      <arg name="device" type="s" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+    </method>
+    <method name="SetMode">
+      <arg name="options" type="a{sv}" direction="in"/>
+    </method>
+    <method name="SetSound">
+      <arg name="sound" type="s" direction="in"/>
+    </method>
+    <method name="SubmitPin">
+      <arg name="pin" type="s" direction="in"/>
+    </method>
+    <method name="Stop"/>
+  </interface>
+</node>`);
+
+/** How the engine is doing, apart from what it is casting. */
+export const Health = {
+    // Running, or not needed yet. The bus starts it on the first call.
+    OK: 'ok',
+    MISSING: 'missing',
+    CRASHED: 'crashed',
+    INCOMPATIBLE: 'incompatible',
+};
+
+/**
+ * Signals:
+ * - changed: TVs, the state or the health may be different now
+ * - ended (state, previous): a cast is over, whoever ended it
+ */
+export class Engine extends EventEmitter {
+    constructor(logger) {
+        super();
+        this._logger = logger;
+        this._cancellable = new Gio.Cancellable();
+        this._proxy = null;
+        // The menu is open and wants TVs / this engine has been told so.
+        this._discovering = false;
+        this._asked = false;
+        this._wasRunning = false;
+        this.health = Health.OK;
+        this.devices = [];
+        this.state = parseState(null);
+    }
+
+    /** Connects without starting the engine: nothing should run at login. */
+    async open() {
+        try {
+            const proxy = await EngineProxy.newAsync(
+                Gio.DBus.session, ENGINE_NAME, ENGINE_PATH, this._cancellable,
+                Gio.DBusProxyFlags.DO_NOT_AUTO_START_AT_CONSTRUCTION);
+            if (this._cancellable.is_cancelled())
+                return;
+            this._proxy = proxy;
+        } catch (e) {
+            if (this._cancellable.is_cancelled())
+                return;
+            this._logger.warn(`No connection to the engine: ${e.message}`);
+            this.health = Health.MISSING;
+            this.emit('changed');
+            return;
+        }
+
+        this._proxy.connectObject(
+            'g-properties-changed', () => this._read(),
+            'notify::g-name-owner', () => this._onOwnerChanged(),
+            this);
+        this._read();
+        // The menu may have been opened before the connection was ready.
+        if (this._discovering)
+            this.startDiscovery();
+    }
+
+    close() {
+        if (this._discovering)
+            this.stopDiscovery();
+        this._proxy?.disconnectObject(this);
+        this._cancellable.cancel();
+        this._proxy = null;
+    }
+
+    async startDiscovery() {
+        this._discovering = true;
+        this._asked = true;
+        this._asked = await this._call('StartDiscovery');
+    }
+
+    stopDiscovery() {
+        this._discovering = false;
+        this._asked = false;
+        // Do not wake up an engine only to tell it to stop looking.
+        return this._running ? this._call('StopDiscovery') : true;
+    }
+
+    start(device, options) {
+        return this._call('Start', device, options);
+    }
+
+    setMode(options) {
+        return this._call('SetMode', options);
+    }
+
+    setSound(sound) {
+        return this._call('SetSound', sound);
+    }
+
+    submitPin(pin) {
+        return this._call('SubmitPin', pin);
+    }
+
+    stop() {
+        return this._running ? this._call('Stop') : true;
+    }
+
+    get _running() {
+        return !!this._proxy?.g_name_owner;
+    }
+
+    /** Resolves to true when the engine accepted the call. */
+    async _call(method, ...args) {
+        if (!this._proxy)
+            return false;
+
+        try {
+            await this._proxy[`${method}Async`](...args);
+            this._setHealth(this._versionHealth());
+            return true;
+        } catch (e) {
+            if (this._cancellable.is_cancelled())
+                return false;
+            this._logger.warn(`${method} failed: ${e.message}`);
+            this._setHealth(this._healthAfter(e));
+            return false;
+        }
+    }
+
+    _healthAfter(error) {
+        if (error.matches?.(Gio.DBusError, Gio.DBusError.SERVICE_UNKNOWN) ||
+            error.matches?.(Gio.DBusError, Gio.DBusError.NAME_HAS_NO_OWNER))
+            return Health.MISSING;
+        // It answered, so it is alive and only refused this one call.
+        if (this._running && !error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.TIMED_OUT))
+            return this._versionHealth();
+        return Health.CRASHED;
+    }
+
+    _versionHealth() {
+        const version = this._proxy.get_cached_property('Version')?.unpack();
+        return version === undefined || version === ENGINE_VERSION
+            ? Health.OK : Health.INCOMPATIBLE;
+    }
+
+    _setHealth(health) {
+        if (this.health === health)
+            return;
+        this.health = health;
+        this.emit('changed');
+    }
+
+    _onOwnerChanged() {
+        if (!this._running) {
+            this._asked = false;
+        } else if (this._discovering && !this._asked) {
+            // It was installed or restarted while the menu was open.
+            this.startDiscovery();
+        }
+        this._read();
+    }
+
+    _read() {
+        const get = name => this._running
+            ? this._proxy.get_cached_property(name)?.recursiveUnpack() : null;
+
+        const previous = this.state;
+        // An idle engine may leave when it likes, but not in the middle of work.
+        // Checked here, as the properties vanish before the owner does.
+        if (this._wasRunning && !this._running && (isActive(previous) || this._discovering))
+            this.health = Health.CRASHED;
+        this._wasRunning = this._running;
+        this.devices = parseDevices(get('Devices'));
+        this.state = parseState(get('State'));
+        if (this._running)
+            this.health = this._versionHealth();
+        if (this.state.detail && this.state.detail !== previous.detail)
+            this._logger.log(`${this.state.reason}: ${this.state.detail}`);
+
+        this.emit('changed');
+        if (isActive(previous) && !isActive(this.state))
+            this.emit('ended', this.state, previous);
+    }
+}

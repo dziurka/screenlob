@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Sizes and spacing only. Colours come from the Shell, so the menu follows the
+ * light and the dark style by itself. The single exception is the stop button:
+ * the Shell has no class for a red button, so it uses GNOME's own red.
+ */
+
+.screenlob-list { max-height: 24em; }
+
+.screenlob-row { padding-top: 9px; padding-bottom: 9px; spacing: 12px; }
+
+.screenlob-subtitle { font-size: 0.9em; font-weight: normal; }
+
+.screenlob-text { padding: 6px 12px 12px; }
+.screenlob-problem { font-weight: bold; }
+
+.screenlob-remember { padding: 9px 12px 12px; }
+
+.screenlob-buttons { spacing: 9px; padding-bottom: 6px; }
+
+.screenlob-mode { padding: 9px 3px; }
+.screenlob-mode-content { spacing: 6px; }
+
+.screenlob-pin {
+    font-size: 1.8em;
+    font-weight: bold;
+    letter-spacing: 0.4em;
+    margin: 0 0 12px;
+}
+
+.screenlob-countdown { height: 6px; margin: 0 12px 15px; }
+
+.screenlob-stop { margin-top: 6px; background-color: #c01c28; color: #ffffff; }
+.screenlob-stop:hover { background-color: #d02c38; color: #ffffff; }
+.screenlob-stop:focus { background-color: #d02c38; color: #ffffff; }
+.screenlob-stop:active { background-color: #a51d2d; color: #ffffff; }
+
+.screenlob-indicator-label { max-width: 14em; }

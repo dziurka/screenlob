@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The TVs that were found, one row each.
+
+import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+import {tvIcon} from '../icons.js';
+import {modeName} from '../texts.js';
+import {paragraph, Row, ScrollingList, View} from '../widgets.js';
+
+export class ListView extends View {
+    constructor(caster, {onPick, onSettings}) {
+        super();
+        this._caster = caster;
+        this._onPick = onPick;
+        this._rows = new Map();
+
+        this._problem = this.add(paragraph('', 'screenlob-text screenlob-problem'));
+        this._empty = this.add(paragraph(
+            _('Looking for TVs… Make sure the TV is on and in the same network as this computer.')));
+
+        this._list = new ScrollingList();
+        this.addMenuItem(this._list);
+        this.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.addAction(_('Casting Settings'), onSettings);
+
+        this.update();
+    }
+
+    update({problem = ''} = {}) {
+        this._problem.text = problem;
+        this._problem.visible = problem !== '';
+
+        const {devices} = this._caster.engine;
+        this._empty.visible = devices.length === 0;
+        this._list.actor.visible = devices.length > 0;
+
+        // Rows are kept, so the one under the pointer does not blink.
+        const ids = new Set(devices.map(tv => tv.id));
+        for (const [id, row] of this._rows) {
+            if (!ids.has(id)) {
+                row.destroy();
+                this._rows.delete(id);
+            }
+        }
+        devices.forEach((tv, position) => {
+            let row = this._rows.get(tv.id);
+            if (!row) {
+                row = new Row({icon: tvIcon(), onClick: () => this._onPick(tv.id)});
+                this._list.addMenuItem(row, position);
+                this._rows.set(tv.id, row);
+            }
+            row.setTexts(tv.name, this._describe(tv));
+        });
+    }
+
+    _describe(tv) {
+        const mode = this._caster.modeFor(tv.id);
+        if (mode)
+            return _('Remembered: %s').format(modeName(mode));
+        const protocols = Object.values(tv.protocols);
+        if (protocols.length && protocols.every(protocol => protocol.needs_pairing))
+            return _('Will ask for a PIN the first time');
+        return _('Ready');
+    }
+}
