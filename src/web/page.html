@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
-<title>DziuraCast</title>
+<title>{{NAME}}</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none }
   video { width: 100vw; height: 100vh; object-fit: contain }
@@ -247,7 +247,7 @@ async function start() {
   await media()
 }
 start().catch(function (e) {
-  note.textContent = 'DziuraCast: ' + e.message
+  note.textContent = '{{NAME}}: ' + e.message
   say({ error: e.message })
   again()
 })

@@ -55,6 +55,6 @@ A millisecond clock on the laptop, photographed together with the TV. 1080p60 H.
 | 50 ms | 514 to 520 ms (5 photos over 10 s) |
 | 400 ms | 154 and 219 ms (2 photos, 3 s apart) |
 
-The TV echoes the asked delay but does not follow it, and never reports a picture as late, so `--auto-delay` cannot learn from it. Why is unknown. In a 90 s run at 400 ms the cursor felt no better than before, so the two low readings may not last. Vivaldi felt the same as we do; Sunshine with the Moonlight app on the same TV did not lag. Hence `dziuracast moonlight`.
+The TV echoes the asked delay but does not follow it, and never reports a picture as late, so `--auto-delay` cannot learn from it. Why is unknown. In a 90 s run at 400 ms the cursor felt no better than before, so the two low readings may not last. Vivaldi felt the same as we do; Sunshine with the Moonlight app on the same TV did not lag. Hence `screenlob moonlight`.
 
 One later run at 400 ms ended with nothing sent and 16 frames unanswered for at least two seconds, although the network was fine. Not explained yet.

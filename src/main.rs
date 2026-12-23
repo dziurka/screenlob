@@ -23,8 +23,11 @@ use delay::DelayControl;
 use media::{Codec, FrameSink, Kind, Pipeline, VideoSettings};
 use rate::RateControl;
 
-/// What people see.
-pub const NAME: &str = "DziuraCast";
+/// What people see. The names of the package in `Cargo.toml` and of the files in `data/`
+/// have to follow.
+pub const NAME: &str = "Screenlob";
+/// The same for machines.
+pub const ID: &str = env!("CARGO_PKG_NAME");
 
 #[derive(Parser)]
 #[command(version, about = "Cast the screen to a TV with low delay")]
@@ -56,7 +59,8 @@ enum Command {
 struct CastArgs {
     /// Part of the device name, or its IP address
     device: String,
-    #[arg(long, value_enum, default_value = "portal")]
+    /// `portal`, `virtual`, `virtual:left`, `monitor:eDP-1`, `window:123` or `test`
+    #[arg(long, default_value = "portal")]
     source: Source,
     /// Ask again which screen to show
     #[arg(long)]
@@ -91,13 +95,14 @@ struct CastArgs {
 
 #[derive(Args)]
 struct MoonlightArgs {
-    #[arg(long, value_enum, default_value = "portal")]
+    /// `portal`, `virtual`, `virtual:left`, `monitor:eDP-1`, `window:123` or `test`
+    #[arg(long, default_value = "portal")]
     source: Source,
     /// Ask again which screen to show
     #[arg(long)]
     choose: bool,
     /// The name Moonlight shows for this computer
-    #[arg(long, default_value = "DziuraCast")]
+    #[arg(long, default_value = NAME)]
     name: String,
     /// Stop after this many seconds
     #[arg(long)]
@@ -111,7 +116,8 @@ struct MoonlightArgs {
 struct AirplayArgs {
     /// Part of the device name, or its IP address
     device: String,
-    #[arg(long, value_enum, default_value = "portal")]
+    /// `portal`, `virtual`, `virtual:left`, `monitor:eDP-1`, `window:123` or `test`
+    #[arg(long, default_value = "portal")]
     source: Source,
     /// Ask again which screen to show
     #[arg(long)]
@@ -142,7 +148,8 @@ struct WebArgs {
     /// Cast device that should open the page: part of its name, or its IP address.
     /// Without one, open the address that is printed
     device: Option<String>,
-    #[arg(long, value_enum, default_value = "portal")]
+    /// `portal`, `virtual`, `virtual:left`, `monitor:eDP-1`, `window:123` or `test`
+    #[arg(long, default_value = "portal")]
     source: Source,
     /// Ask again which screen to show
     #[arg(long)]
@@ -192,7 +199,7 @@ fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "dziuracast=info".into()),
+                .unwrap_or_else(|_| format!("{ID}=info").into()),
         )
         .with_writer(std::io::stderr)
         .init();
@@ -277,7 +284,7 @@ fn cast(args: &CastArgs) -> Result<()> {
         bail!("this device cannot show a live screen");
     }
     // Settle what to show first, so the TV does not sit on an empty screen meanwhile.
-    let capture = Capture::open(args.source, args.choose)?;
+    let capture = Capture::open(&args.source, args.choose)?;
     let (session, agreed) = connection.start(&Offer {
         codecs: encoders.iter().map(|e| e.codec).collect(),
         width: args.size.0,
@@ -382,7 +389,7 @@ fn serve_moonlight(args: &MoonlightArgs) -> Result<()> {
         .first()
         .context("no working H.264 encoder; install the GStreamer VA or x264 plugin")?;
     // The first dialog comes before the client can be left waiting for a picture.
-    let mut capture = Some(Capture::open(args.source, args.choose)?);
+    let mut capture = Some(Capture::open(&args.source, args.choose)?);
     let host = Arc::new(moonlight::Host::start(&args.name)?);
     let mut stream: Option<(Pipeline, Arc<moonlight::VideoSender>)> = None;
     let started = Instant::now();
@@ -420,7 +427,7 @@ fn serve_moonlight(args: &MoonlightArgs) -> Result<()> {
                 };
                 let capture = match capture.take() {
                     Some(capture) => capture,
-                    None => Capture::open(args.source, false)?,
+                    None => Capture::open(&args.source, false)?,
                 };
                 let pipeline = Pipeline::start(capture, &settings, false, video.clone())?;
                 stream = Some((pipeline, video));
@@ -467,7 +474,7 @@ fn airplay(args: &AirplayArgs) -> Result<()> {
             pin => Ok(pin.to_owned()),
         }
     })?;
-    let capture = Capture::open(args.source, args.choose)?;
+    let capture = Capture::open(&args.source, args.choose)?;
     let settings = VideoSettings {
         encoder,
         width: args.size.0,
@@ -557,7 +564,7 @@ fn serve_web(args: &WebArgs) -> Result<()> {
         bail!("no working video encoder; install the GStreamer VA, x264 or VPX plugin");
     }
     let device = args.device.as_deref().map(find).transpose()?;
-    let mut capture = Some(Capture::open(args.source, args.choose)?);
+    let mut capture = Some(Capture::open(&args.source, args.choose)?);
     let server = web::Server::start(web::Settings {
         port: args.port,
         through: args.through,
@@ -603,7 +610,7 @@ fn serve_web(args: &WebArgs) -> Result<()> {
             drop(pipeline.take());
             let capture = match capture.take() {
                 Some(capture) => capture,
-                None => Capture::open(args.source, false)?,
+                None => Capture::open(&args.source, false)?,
             };
             // Devices that take only VP8 decode it without help from the hardware. The S90F
             // falls behind above some 10 Mbit/s, and encoders overshoot.

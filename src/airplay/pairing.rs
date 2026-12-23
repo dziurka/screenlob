@@ -13,9 +13,8 @@ use aws_lc_rs::signature::{self, Ed25519KeyPair, KeyPair};
 use num_bigint::BigUint;
 use serde::{Deserialize, Serialize};
 
+use crate::NAME;
 use crate::moonlight::{hex, unhex};
-
-const NAME: &str = "DziuraCast";
 
 mod tag {
     pub const METHOD: u8 = 0;

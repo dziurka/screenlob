@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 use tracing::warn;
 
 /// The name PipeWire knows our output by.
-pub const OUTPUT: &str = "dziuracast";
+pub const OUTPUT: &str = crate::ID;
 const CHOSEN: &str = "default.configured.audio.sink";
 
 /// While this exists, sound goes to our output.

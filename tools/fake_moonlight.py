@@ -293,8 +293,8 @@ sdp = "v=0\r\no=android 0 14 IN IPv4 0.0.0.0\r\ns=NVIDIA Streaming Client\r\n" +
         "x-nv-video[0].maxFPS": FPS, "x-nv-video[0].packetSize": PACKET,
         "x-ml-video.configuredBitrateKbps": o.kbps,
         "x-nv-vqos[0].fec.minRequiredFecPackets": 2}.items())
-rtsp("ANNOUNCE", "streamid=control/13/0", sdp, Session="DziuraCast")
-rtsp("PLAY", "/", Session="DziuraCast")
+rtsp("ANNOUNCE", "streamid=control/13/0", sdp, Session="Screenlob")
+rtsp("PLAY", "/", Session="Screenlob")
 say(agreed=True)
 
 control = Control(control_port, aes)

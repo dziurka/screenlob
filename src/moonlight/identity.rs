@@ -66,7 +66,7 @@ impl Identity {
     fn create() -> Result<Self> {
         let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_RSA_SHA256)?;
         let certificate =
-            rcgen::CertificateParams::new(vec!["dziuracast".into()])?.self_signed(&key)?;
+            rcgen::CertificateParams::new(vec![crate::ID.into()])?.self_signed(&key)?;
         Ok(Self {
             id: hex(&rand::random::<[u8; 8]>()).to_uppercase(),
             certificate: certificate.pem(),

@@ -1,23 +1,23 @@
-# dziuracast
+# Screenlob
 
 Casts a GNOME screen to Google Cast devices with low delay. A Rust engine with a command line for now; a GNOME extension and AirPlay are meant to be built on top.
 
 ## Use
 
 ```
-dziuracast list                       # devices on the network
-dziuracast probe "Living room"             # can it show a live screen? starts nothing on the TV
-dziuracast cast "Living room" --stats      # asks which screen to show, Ctrl+C stops
-dziuracast cast "Living room" --source virtual --size 3840x2160   # extra monitor, no dialog
+screenlob list                       # devices on the network
+screenlob probe "Living room"             # can it show a live screen? starts nothing on the TV
+screenlob cast "Living room" --stats      # asks which screen to show, Ctrl+C stops
+screenlob cast "Living room" --source virtual --size 3840x2160   # extra monitor, no dialog
 ```
 
-`--delay` is the capture-to-display delay asked of the TV (120 ms by default). If the picture stutters, raise it; if it is smooth, lower it. `--auto-delay` does that by itself, but has not been tried on a real TV; see [docs/latency.md](docs/latency.md). `--audio` adds sound. `RUST_LOG=dziuracast=debug` logs the whole conversation with the TV.
+`--delay` is the capture-to-display delay asked of the TV (120 ms by default). If the picture stutters, raise it; if it is smooth, lower it. `--auto-delay` does that by itself, but has not been tried on a real TV; see [docs/latency.md](docs/latency.md). `--audio` adds sound. `RUST_LOG=screenlob=debug` logs the whole conversation with the TV.
 
 ### Through a web page
 
 ```
-dziuracast web "Living room" --stats       # the TV opens the page by itself
-dziuracast web --stats                # prints an address to open in any browser
+screenlob web "Living room" --stats       # the TV opens the page by itself
+screenlob web --stats                # prints an address to open in any browser
 ```
 
 The picture goes over WebRTC, as in video calls, which browsers show without a reserve of seconds. Nothing has to be installed on the TV. The first of H.264, VP9 and VP8 that the browser takes is used, those the GPU can encode before others. If WebRTC fails, or with `--through media`, the page plays H.264 in its media player as an endless MP4. In desktop Chrome the picture is on the screen 3 to 37 ms after it arrives over WebRTC, and about 50 ms behind in the media player (2026-12-23). With `--stats` the page reports what the browser can do. No sound yet, one viewer at a time.
@@ -33,15 +33,15 @@ Both `cast --audio` and `web` (unless `--no-sound`) play the sound on the TV ins
 ### Through AirPlay
 
 ```
-dziuracast airplay "Living room" --stats   # the first time, type the code that the TV shows
+screenlob airplay "Living room" --stats   # the first time, type the code that the TV shows
 ```
 
-The TV shows each picture `--delay` milliseconds (40 by default) after it was captured, going by our clock, which it asks for over UDP. Pairing is remembered in `~/.local/state/dziuracast/airplay.json`. If the TV drops the connection or stops taking the picture, a new session starts by itself. Picture only, no sound yet. Works on a Samsung S90F (2026-12-23): the delay can be felt, about the same with `--delay` 40 and 100, so the TV seems to add its own. Apple TV may want FairPlay, which is not there.
+The TV shows each picture `--delay` milliseconds (40 by default) after it was captured, going by our clock, which it asks for over UDP. Pairing is remembered in `~/.local/state/screenlob/airplay.json`. If the TV drops the connection or stops taking the picture, a new session starts by itself. Picture only, no sound yet. Works on a Samsung S90F (2026-12-23): the delay can be felt, about the same with `--delay` 40 and 100, so the TV seems to add its own. Apple TV may want FairPlay, which is not there.
 
 ### Through Moonlight
 
 ```
-dziuracast moonlight --stats          # then open Moonlight on the TV and start "Desktop"
+screenlob moonlight --stats          # then open Moonlight on the TV and start "Desktop"
 ```
 
 Serves the screen to the [Moonlight](https://moonlight-stream.org) app, the way Sunshine does. The first time, Moonlight shows a PIN to type in the terminal. Quit Sunshine first: both use ports 47984 to 48010. Picture only, 8-bit H.264; no sound, keyboard or mouse yet. Tested with `tools/fake_moonlight.py`, not yet with the real app.
@@ -73,15 +73,15 @@ GStreamer. ffmpeg 9.0 has no way to capture a GNOME Wayland screen, which arrive
 
 ```
 tools/fake_tv.py --loss 3 --out /tmp/video.h264
-dziuracast cast 127.0.0.1:18009 --source test --stats
+screenlob cast 127.0.0.1:18009 --source test --stats
 ```
 
-With `--address` (an address of this computer other than 127.0.0.1) and `--browser "some-browser --options"` it also opens the page `dziuracast web` tells it to.
+With `--address` (an address of this computer other than 127.0.0.1) and `--browser "some-browser --options"` it also opens the page `screenlob web` tells it to.
 
 `tools/fake_moonlight.py` is a pretend Moonlight client. It pairs, checks and saves the video, and can lose packets. Where Sunshine is running, give both a network of their own:
 
 ```
 mkfifo /tmp/pin; unshare -Urnm sh -c 'ip link set lo up; exec 9<>/tmp/pin
-  XDG_STATE_HOME=/tmp/host dziuracast moonlight --source test </tmp/pin & sleep 1
+  XDG_STATE_HOME=/tmp/host screenlob moonlight --source test </tmp/pin & sleep 1
   tools/fake_moonlight.py --state /tmp/client --pin-to /tmp/pin --loss 3 --size 1280x720x60; kill %1'
 ```

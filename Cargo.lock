@@ -763,38 +763,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 
 [[package]]
-name = "dziuracast"
-version = "0.1.0"
-dependencies = [
- "aes 0.8.4",
- "anyhow",
- "aws-lc-rs",
- "clap",
- "ctr 0.9.2",
- "ctrlc",
- "fec-rs",
- "gstreamer",
- "gstreamer-app",
- "gstreamer-video",
- "libc",
- "mdns-sd",
- "num-bigint",
- "plist",
- "prost",
- "rand 0.9.5",
- "rcgen",
- "rustls",
- "rusty_enet",
- "serde",
- "serde_json",
- "str0m",
- "tracing",
- "tracing-subscriber",
- "x509-parser",
- "zbus",
-]
-
-[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1935,6 +1903,38 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
+name = "screenlob"
+version = "0.1.0"
+dependencies = [
+ "aes 0.8.4",
+ "anyhow",
+ "aws-lc-rs",
+ "clap",
+ "ctr 0.9.2",
+ "ctrlc",
+ "fec-rs",
+ "gstreamer",
+ "gstreamer-app",
+ "gstreamer-video",
+ "libc",
+ "mdns-sd",
+ "num-bigint",
+ "plist",
+ "prost",
+ "rand 0.9.5",
+ "rcgen",
+ "rustls",
+ "rusty_enet",
+ "serde",
+ "serde_json",
+ "str0m",
+ "tracing",
+ "tracing-subscriber",
+ "x509-parser",
+ "zbus",
+]
 
 [[package]]
 name = "sctp-proto"

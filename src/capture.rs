@@ -1,5 +1,7 @@
 //! Screen capture sources. All of them end up as a GStreamer source element.
 
+mod shell;
+
 use std::collections::HashMap;
 use std::io::Write;
 use std::os::fd::AsRawFd;
@@ -12,54 +14,132 @@ use zbus::zvariant::{ObjectPath, OwnedFd, OwnedObjectPath, OwnedValue, Value};
 
 type Options<'a> = HashMap<&'a str, Value<'a>>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+/// Where an extra monitor goes, seen from the built-in one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Place {
+    #[default]
+    Above,
+    Below,
+    Left,
+    Right,
+}
+
+impl std::str::FromStr for Place {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self> {
+        Ok(match s {
+            "above" => Self::Above,
+            "below" => Self::Below,
+            "left" => Self::Left,
+            "right" => Self::Right,
+            _ => bail!("no such place: {s}"),
+        })
+    }
+}
+
+/// What to show. All but the portal are set up directly with GNOME Shell, without a dialog.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
     /// Ask with the system dialog which monitor to show. The answer is remembered.
     Portal,
-    /// An extra virtual monitor, set up directly with GNOME Shell, without a dialog.
-    Virtual,
+    /// An extra virtual monitor.
+    Virtual(Place),
+    /// A monitor by the name of its connector, such as `eDP-1`.
+    Monitor(String),
+    /// A window by the number GNOME Shell has for it.
+    Window(u64),
     /// A moving test picture.
     Test,
 }
 
-pub enum Capture {
+impl std::str::FromStr for Source {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self> {
+        Ok(match s.split_once(':') {
+            None => match s {
+                "portal" => Self::Portal,
+                "virtual" => Self::Virtual(Place::default()),
+                "test" => Self::Test,
+                _ => bail!("no such source"),
+            },
+            Some(("virtual", place)) => Self::Virtual(place.parse()?),
+            Some(("monitor", connector)) => Self::Monitor(connector.to_owned()),
+            Some(("window", id)) => Self::Window(id.parse()?),
+            Some(_) => bail!("no such source"),
+        })
+    }
+}
+
+/// Why a picture source ended without us asking for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ended {
+    /// The window we were showing is gone.
+    WindowClosed,
+    /// Somebody clicked the sharing icon in the top bar, or the like.
+    ByUser,
+}
+
+pub struct Capture {
+    input: Input,
+    source: Source,
+}
+
+enum Input {
     Portal {
         node: u32,
         fd: OwnedFd,
         /// The capture lasts as long as this connection.
         _connection: Connection,
     },
-    Virtual {
-        node: u32,
-        _connection: Connection,
-    },
+    Shell(shell::Stream),
     Test,
 }
 
 impl Capture {
-    pub fn open(source: Source, forget: bool) -> Result<Self> {
-        match source {
-            Source::Portal => portal(forget),
-            Source::Virtual => virtual_monitor(),
-            Source::Test => Ok(Self::Test),
+    pub fn open(source: &Source, forget: bool) -> Result<Self> {
+        Ok(Self {
+            input: match source {
+                Source::Portal => portal(forget)?,
+                Source::Test => Input::Test,
+                _ => Input::Shell(shell::Stream::open(source)?),
+            },
+            source: source.clone(),
+        })
+    }
+
+    pub fn ended(&self) -> Option<Ended> {
+        match &self.input {
+            Input::Shell(stream) if stream.closed() => Some(match self.source {
+                Source::Window(id) if !shell::has_window(id) => Ended::WindowClosed,
+                _ => Ended::ByUser,
+            }),
+            _ => None,
         }
+    }
+
+    pub fn is_window(&self) -> bool {
+        matches!(self.source, Source::Window(_))
     }
 
     pub fn source_element(&self, width: u32, height: u32, fps: u32) -> String {
         // The compositor sends a picture only when something changes. Repeating the last
         // one lets a still picture sharpen up, and replaces one the gate has dropped.
         const PIPEWIRE: &str = "pipewiresrc do-timestamp=true keepalive-time=100";
-        match self {
-            Self::Portal { node, fd, .. } => {
+        match (&self.input, &self.source) {
+            (Input::Portal { node, fd, .. }, _) => {
                 format!("{PIPEWIRE} fd={} path={node}", fd.as_raw_fd())
             }
             // A virtual monitor takes the size the consumer asks for.
-            Self::Virtual { node, .. } => format!(
-                "{PIPEWIRE} path={node} ! capsfilter caps=\"\
+            (Input::Shell(stream), Source::Virtual(_)) => format!(
+                "{PIPEWIRE} path={} ! capsfilter caps=\"\
                  video/x-raw(memory:DMABuf),width={width},height={height},max-framerate={fps}/1;\
-                 video/x-raw,width={width},height={height},max-framerate={fps}/1\""
+                 video/x-raw,width={width},height={height},max-framerate={fps}/1\"",
+                stream.node()
             ),
-            Self::Test => format!(
+            (Input::Shell(stream), _) => format!("{PIPEWIRE} path={}", stream.node()),
+            (Input::Test, _) => format!(
                 "videotestsrc is-live=true do-timestamp=true pattern=ball \
                  ! video/x-raw,format=NV12,width={width},height={height},framerate={fps}/1 \
                  ! timeoverlay font-desc=\"Sans 48\""
@@ -71,7 +151,7 @@ impl Capture {
 const PORTAL: &str = "org.freedesktop.portal.Desktop";
 const PORTAL_PATH: &str = "/org/freedesktop/portal/desktop";
 
-fn portal(forget: bool) -> Result<Capture> {
+fn portal(forget: bool) -> Result<Input> {
     let connection = Connection::session().context("no session bus")?;
     let portal = Proxy::new(
         &connection,
@@ -81,7 +161,7 @@ fn portal(forget: bool) -> Result<Capture> {
     )?;
 
     let session = portal_request(&connection, |options| {
-        options.insert("session_handle_token", "dziuracast".into());
+        options.insert("session_handle_token", crate::ID.into());
         portal.call::<_, _, OwnedObjectPath>("CreateSession", &(options,))
     })?;
     let session: String = session
@@ -128,7 +208,7 @@ fn portal(forget: bool) -> Result<Capture> {
         .try_into()?;
     let (node, _) = streams.first().context("no screen was chosen")?;
     let fd: OwnedFd = portal.call("OpenPipeWireRemote", &(&session, Options::new()))?;
-    Ok(Capture::Portal {
+    Ok(Input::Portal {
         node: *node,
         fd,
         _connection: connection.clone(),
@@ -144,7 +224,7 @@ pub fn state_dir() -> Option<PathBuf> {
     let state = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))?;
-    Some(state.join("dziuracast"))
+    Some(state.join(crate::ID))
 }
 
 /// Writes a file that only the user can read.
@@ -168,7 +248,7 @@ fn portal_request(
     connection: &Connection,
     call: impl FnOnce(&mut Options) -> zbus::Result<OwnedObjectPath>,
 ) -> Result<HashMap<String, OwnedValue>> {
-    let token = format!("dziuracast{}", rand::random::<u32>());
+    let token = format!("{}{}", crate::ID, rand::random::<u32>());
     let sender = connection
         .unique_name()
         .context("not connected to the session bus")?
@@ -192,40 +272,4 @@ fn portal_request(
         1 => bail!("screen sharing was declined"),
         _ => bail!("the screen sharing dialog failed"),
     }
-}
-
-fn virtual_monitor() -> Result<Capture> {
-    const NAME: &str = "org.gnome.Mutter.ScreenCast";
-    const CURSOR_IN_PICTURE: u32 = 1;
-    let connection = Connection::session().context("no session bus")?;
-    let screencast = Proxy::new(&connection, NAME, "/org/gnome/Mutter/ScreenCast", NAME)?;
-    let session: OwnedObjectPath = screencast.call("CreateSession", &(Options::new(),))?;
-    let session = Proxy::new(
-        &connection,
-        NAME,
-        session,
-        "org.gnome.Mutter.ScreenCast.Session",
-    )?;
-    let options = Options::from([
-        ("cursor-mode", CURSOR_IN_PICTURE.into()),
-        ("is-platform", true.into()),
-    ]);
-    let stream: OwnedObjectPath = session.call("RecordVirtual", &(options,))?;
-    let stream = Proxy::new(
-        &connection,
-        NAME,
-        stream,
-        "org.gnome.Mutter.ScreenCast.Stream",
-    )?;
-    let mut added = stream.receive_signal("PipeWireStreamAdded")?;
-    session.call::<_, _, ()>("Start", &())?;
-    let node: u32 = added
-        .next()
-        .context("GNOME Shell went away")?
-        .body()
-        .deserialize()?;
-    Ok(Capture::Virtual {
-        node,
-        _connection: connection.clone(),
-    })
 }

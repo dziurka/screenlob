@@ -248,7 +248,7 @@ impl Session {
                 ("timingPort", u64::from(time_port).into()),
                 ("osBuildVersion", "13F69".into()),
                 ("model", "Linux".into()),
-                ("name", "DziuraCast".into()),
+                ("name", crate::NAME.into()),
                 ("updateSessionRequest", false.into()),
                 ("combinedGetInfoWithControlSetup", true.into()),
             ]),

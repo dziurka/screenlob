@@ -185,7 +185,7 @@ impl Server {
         Ok(match (request.method.as_str(), path) {
             ("GET", "" | "/") => {
                 self.opened.store(true, Ordering::Relaxed);
-                Some(("text/html", PAGE.into()))
+                Some(("text/html", PAGE.replace("{{NAME}}", crate::NAME)))
             }
             ("POST", "/offer") => {
                 let answer = self.answer(&request.body, local)?;

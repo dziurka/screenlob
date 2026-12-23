@@ -104,8 +104,10 @@ fn answer(request: &Message, shared: &Shared) -> Result<(String, &'static str)> 
                 t if t.contains("audio") => AUDIO,
                 _ => CONTROL,
             };
-            let headers =
-                format!("Session: DziuraCast;timeout = 90\r\nTransport: server_port={port}\r\n");
+            let headers = format!(
+                "Session: {};timeout = 90\r\nTransport: server_port={port}\r\n",
+                crate::NAME
+            );
             (headers, "")
         }
         "ANNOUNCE" => {

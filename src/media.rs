@@ -233,8 +233,13 @@ impl Pipeline {
         // One frame of slack at most: an old picture is worth less than a new one.
         let mut description = format!(
             "{} ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 \
-             ! {} ! appsink name=video sync=false ",
+             {}! {} ! appsink name=video sync=false ",
             capture.source_element(video.width, video.height, video.fps),
+            match (capture.is_window(), video.encoder.kind) {
+                (false, _) => "",
+                (true, Encoder::Va) => WINDOW_ON_GPU,
+                (true, _) => WINDOW,
+            },
             encode_branch(video)
         );
         // A silent picture is better than none.
@@ -261,6 +266,9 @@ impl Pipeline {
             sink.clone(),
             skipped.clone(),
         )?;
+        if capture.is_window() {
+            follow_window(&pipeline, (video.width, video.height))?;
+        }
         deliver(&pipeline, "video", Kind::Video, sink.clone())?;
         if audio {
             deliver(&pipeline, "audio", Kind::Audio, sink)?;
@@ -381,6 +389,63 @@ fn encode_branch(video: &VideoSettings) -> String {
     format!("{encode} ! {output}")
 }
 
+/// The picture of a window is as large as the monitor, and says which part the window
+/// covers. What scales the picture to the size of the TV cannot tell, and would stretch it.
+/// Without a word about the shape of the pixels, PipeWire makes one up.
+const WINDOW_ON_GPU: &str = "! video/x-raw(ANY),pixel-aspect-ratio=1/1 ! vapostproc name=window ! capsfilter name=fit \
+     caps=\"video/x-raw(memory:VAMemory)\" ";
+const WINDOW: &str = "! video/x-raw ! videocrop name=window ";
+
+/// Keeps cutting out the window while its size changes.
+fn follow_window(pipeline: &gst::Pipeline, screen: (u32, u32)) -> Result<()> {
+    let cut = pipeline.by_name("window").context("no window")?;
+    let fit = pipeline.by_name("fit");
+    let pad = cut.static_pad("sink").context("no pad")?;
+    let last = AtomicU64::new(0);
+    pad.add_probe(gst::PadProbeType::BUFFER, move |pad, info| {
+        let area = info
+            .buffer()
+            .and_then(|b| b.meta::<gst_video::VideoCropMeta>())
+            .map(|m| m.rect());
+        let Some((x, y, width, height)) = area.filter(|a| a.2 > 1 && a.3 > 1) else {
+            return gst::PadProbeReturn::Ok;
+        };
+        let size = u64::from(width) << 32 | u64::from(height);
+        if last.swap(size, Ordering::Relaxed) == size {
+            return gst::PadProbeReturn::Ok;
+        }
+        if let Some(fit) = &fit {
+            let (width, height) = fill((width, height), screen);
+            let caps = gst::Caps::builder("video/x-raw")
+                .features(["memory:VAMemory"])
+                .field("width", width as i32)
+                .field("height", height as i32)
+                .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
+                .build();
+            fit.set_property("caps", caps);
+        } else if let Some(whole) = pad
+            .current_caps()
+            .and_then(|c| gst_video::VideoInfo::from_caps(&c).ok())
+        {
+            let rest = |all: u32, start: u32, size: u32| all.saturating_sub(start + size) as i32;
+            cut.set_property("left", x as i32);
+            cut.set_property("top", y as i32);
+            cut.set_property("right", rest(whole.width(), x, width));
+            cut.set_property("bottom", rest(whole.height(), y, height));
+        }
+        gst::PadProbeReturn::Ok
+    });
+    Ok(())
+}
+
+/// The largest size that fits in `screen` and has the shape of `size`.
+fn fill(size: (u32, u32), screen: (u32, u32)) -> (u32, u32) {
+    let scale =
+        (f64::from(screen.0) / f64::from(size.0)).min(f64::from(screen.1) / f64::from(size.1));
+    let side = |n: u32, max: u32| ((f64::from(n) * scale / 2.0).round() as u32 * 2).clamp(16, max);
+    (side(size.0, screen.0), side(size.1, screen.1))
+}
+
 /// Records what is played to our own sound output. 10 ms Opus frames keep the delay low.
 fn audio_branch() -> String {
     format!(
@@ -490,6 +555,13 @@ fn deliver(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_keep_their_shape() {
+        assert_eq!(fill((750, 550), (1920, 1080)), (1472, 1080));
+        assert_eq!(fill((1000, 100), (1920, 1080)), (1920, 192));
+        assert_eq!(fill((3000, 2), (1920, 1080)), (1920, 16));
+    }
 
     #[test]
     fn units_are_found() {

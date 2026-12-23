@@ -1,8 +1,8 @@
 [package]
-name = "dziuracast"
+name = "screenlob"
 version = "0.1.0"
 edition = "2024"
-description = "Low-latency GNOME screen casting to Google Cast devices"
+description = "Low-latency GNOME screen casting to TVs"
 
 [dependencies]
 aes = "0.8"
