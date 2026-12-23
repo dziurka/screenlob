@@ -22,7 +22,9 @@ dziuracast web --stats                # prints an address to open in any browser
 
 The picture goes over WebRTC, as in video calls, which browsers show without a reserve of seconds. Nothing has to be installed on the TV. The first of H.264, VP9 and VP8 that the browser takes is used, those the GPU can encode before others. If WebRTC fails, or with `--through media`, the page plays H.264 in its media player as an endless MP4. In desktop Chrome the picture is on the screen 3 to 37 ms after it arrives over WebRTC, and about 50 ms behind in the media player (2026-12-23). With `--stats` the page reports what the browser can do. No sound yet, one viewer at a time.
 
-On the S90F the page opens (2026-12-23), in a browser that says it is Chrome 138, but the first version, which had only H.264 over WebRTC, showed nothing. A browser without H.264 behaves just like that.
+On the S90F (2026-12-23) the page opens and takes only VP8 over WebRTC. The cursor is nearly live there. The media player stutters badly, so it is only a last resort. The TV takes about 10 ms to decode a small 1080p picture and 30 ms for a big one, so at 20 Mbit/s animations piled up over a second of delay. At 6 Mbit/s they do not, which is why that is the default for VP8.
+
+The page also reports every picture that is on the screen. If they come 45 ms later than at best, new ones are skipped before encoding. With a browser that was paused for 14 of every 24 ms, the delay stayed near 80 ms, where it had grown to 3.9 s in 7 s.
 
 To open the page, the TV runs [DashCast](https://github.com/madmod/dashcast), a public Cast app kept by volunteers. It learns the address of our page, whose random code is all that keeps others on the network from watching. If that is not acceptable, open the address by hand.
 
@@ -32,7 +34,7 @@ To open the page, the TV runs [DashCast](https://github.com/madmod/dashcast), a 
 dziuracast airplay "Living room" --stats   # the first time, type the code that the TV shows
 ```
 
-The TV shows each picture `--delay` milliseconds (40 by default) after it was captured, going by our clock, which it asks for over UDP. Pairing is remembered in `~/.local/state/dziuracast/airplay.json`. If the TV drops the connection or stops taking the picture, a new session starts by itself. Picture only, no sound yet. Tested with `tools/fake_airplay.py` (2026-12-23), not yet with a real TV. Apple TV may want FairPlay, which is not there.
+The TV shows each picture `--delay` milliseconds (40 by default) after it was captured, going by our clock, which it asks for over UDP. Pairing is remembered in `~/.local/state/dziuracast/airplay.json`. If the TV drops the connection or stops taking the picture, a new session starts by itself. Picture only, no sound yet. Works on a Samsung S90F (2026-12-23): the delay can be felt, about the same with `--delay` 40 and 100, so the TV seems to add its own. Apple TV may want FairPlay, which is not there.
 
 ### Through Moonlight
 

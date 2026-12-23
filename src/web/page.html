@@ -74,6 +74,18 @@ function play() {
   if (playing) playing.catch(function (e) { say({ error: 'play: ' + e.message }) })
 }
 
+// Asks the computer for fewer pictures while they are shown later and later. A browser does
+// not skip those, since the next ones build on them, so it could only get further behind.
+// Says nothing while all is well: every request takes time from a slow TV.
+var best = Infinity, asked = 0
+function late(took) {
+  // Let the best rise slowly, in case the path itself got slower.
+  best = Math.min(took, best + .02)
+  if (took < best + 100 || performance.now() - asked < 200) return
+  asked = performance.now()
+  post('/late', '').catch(function () {})
+}
+
 function measure(pc) {
   // From the last packet of a picture arriving to the picture being on the screen.
   // Gaps are times between pictures on the screen that make motion look rough. A still
@@ -84,7 +96,10 @@ function measure(pc) {
       var gap = frame.expectedDisplayTime - last
       if (gap > 25 && gap < 95) gaps.push(Math.round(gap))
       last = frame.expectedDisplayTime
-      if (frame.receiveTime) shown.push(frame.expectedDisplayTime - frame.receiveTime)
+      if (frame.receiveTime) {
+        shown.push(frame.expectedDisplayTime - frame.receiveTime)
+        late(shown[shown.length - 1])
+      }
       video.requestVideoFrameCallback(seen)
     }
     video.requestVideoFrameCallback(seen)
@@ -191,12 +206,16 @@ var working = false
 async function start() {
   say({ browser: navigator.userAgent, screen: innerWidth + 'x' + innerHeight + '@' + devicePixelRatio })
   say(abilities())
-  try {
-    await webrtc()
-  } catch (e) {
-    say({ webrtc: e.message })
-    await media()
+  // The film is much slower, so do not give up at once.
+  for (var left = 1; ; left--) {
+    try {
+      return await webrtc()
+    } catch (e) {
+      say({ webrtc_failed: e.message })
+      if (!left) break
+    }
   }
+  await media()
 }
 start().catch(function (e) {
   note.textContent = 'DziuraCast: ' + e.message

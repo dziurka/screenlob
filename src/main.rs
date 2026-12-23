@@ -147,9 +147,9 @@ struct WebArgs {
     size: (u32, u32),
     #[arg(long, default_value_t = 60)]
     fps: u32,
-    /// Highest video bitrate in Mbit/s
-    #[arg(long, default_value_t = 20)]
-    bitrate: u32,
+    /// Highest video bitrate in Mbit/s [default: 6 for VP8, otherwise 20]
+    #[arg(long)]
+    bitrate: Option<u32>,
     /// How the picture gets to the page
     #[arg(long, value_enum, default_value = "auto")]
     through: web::Through,
@@ -597,12 +597,18 @@ fn serve_web(args: &WebArgs) -> Result<()> {
                 Some(capture) => capture,
                 None => Capture::open(args.source, false)?,
             };
+            // Devices that take only VP8 decode it without help from the hardware. The S90F
+            // falls behind above some 10 Mbit/s, and encoders overshoot.
+            let bitrate = args.bitrate.unwrap_or(match encoder.codec {
+                Codec::Vp8 => 6,
+                _ => 20,
+            });
             let settings = VideoSettings {
                 encoder,
                 width: args.size.0,
                 height: args.size.1,
                 fps: args.fps,
-                bitrate_kbps: args.bitrate * 1000,
+                bitrate_kbps: bitrate * 1000,
             };
             let feed = server.feed(encoder.codec);
             let started = Pipeline::start(capture, &settings, false, feed)?;
@@ -625,7 +631,7 @@ fn serve_web(args: &WebArgs) -> Result<()> {
             reported = Instant::now();
             let stats = server.take_stats();
             println!(
-                "fps {:3}  key {}  {:6} kbit/s  encode {}  gaps {} (max {} ms)  skipped {}",
+                "fps {:3}  key {}  {:6} kbit/s  encode {}  gaps {} (max {} ms)  skipped {}  late {}",
                 stats.frames,
                 stats.key_frames,
                 stats.bytes * 8 / 1000,
@@ -633,6 +639,7 @@ fn serve_web(args: &WebArgs) -> Result<()> {
                 stats.gaps.len(),
                 stats.gaps.iter().max().unwrap_or(&0),
                 pipeline.as_ref().map_or(0, |(p, _)| p.take_skipped()),
+                stats.late,
             );
         }
     }

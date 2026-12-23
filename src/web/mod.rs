@@ -71,6 +71,8 @@ pub struct Stats {
     /// Times between pictures that make motion look rough, in milliseconds. A still
     /// screen is repeated every 100 ms, which does not count.
     pub gaps: Vec<u32>,
+    /// How often the page said that it is behind.
+    pub late: u32,
     last: u64,
 }
 
@@ -132,35 +134,37 @@ impl Server {
     }
 
     pub fn take_stats(&self) -> Stats {
-        std::mem::take(&mut lock(&self.stats))
+        std::mem::take(&mut *lock(&self.stats))
     }
 
     fn connection(self: &Arc<Self>, mut stream: TcpStream) -> Result<()> {
         stream.set_read_timeout(Some(Duration::from_secs(10)))?;
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
-        let request = read_request(&mut stream)?;
-        debug!("{} {}", request.method, request.path);
-        if request.method == "GET" && request.path == format!("/{}/media", self.code) {
-            return self.media(stream);
+        // One after another, since the page tells us about every picture it shows.
+        while let Some(request) = read_request(&mut stream)? {
+            debug!("{} {}", request.method, request.path);
+            if request.method == "GET" && request.path == format!("/{}/media", self.code) {
+                return self.media(stream);
+            }
+            let (status, kind, body) = match self.route(&request, stream.local_addr()?.ip()) {
+                Ok(Some((kind, body))) => ("200 OK", kind, body),
+                Ok(None) => {
+                    // Makes guessing the code hopeless.
+                    std::thread::sleep(Duration::from_millis(500));
+                    ("404 Not Found", "text/plain", String::new())
+                }
+                Err(e) => {
+                    warn!("{} {}: {e:#}", request.method, request.path);
+                    ("500 Error", "text/plain", format!("{e:#}"))
+                }
+            };
+            write!(
+                stream,
+                "HTTP/1.1 {status}\r\nContent-Type: {kind}; charset=utf-8\r\nContent-Length: {}\r\n\
+             Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: keep-alive\r\n\r\n{body}",
+                body.len()
+            )?;
         }
-        let (status, kind, body) = match self.route(&request, stream.local_addr()?.ip()) {
-            Ok(Some((kind, body))) => ("200 OK", kind, body),
-            Ok(None) => {
-                // Makes guessing the code hopeless.
-                std::thread::sleep(Duration::from_millis(500));
-                ("404 Not Found", "text/plain", String::new())
-            }
-            Err(e) => {
-                warn!("{} {}: {e:#}", request.method, request.path);
-                ("500 Error", "text/plain", format!("{e:#}"))
-            }
-        };
-        write!(
-            stream,
-            "HTTP/1.1 {status}\r\nContent-Type: {kind}; charset=utf-8\r\nContent-Length: {}\r\n\
-             Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        )?;
         Ok(())
     }
 
@@ -185,9 +189,19 @@ impl Server {
                 let answer = self.answer(&request.body, local)?;
                 Some(("application/json", answer))
             }
+            ("POST", "/late") => {
+                if let Some(Way::Rtc(rtp)) = lock(&self.viewer).as_deref().map(|v| &v.way) {
+                    lock(&rtp.brake).until = Some(Instant::now() + Brake::HOLD);
+                    lock(&self.stats).late += 1;
+                }
+                Some(("text/plain", String::new()))
+            }
             ("POST", "/log") => {
                 let text: String = request.body.chars().filter(|c| !c.is_control()).collect();
-                if self.settings.print || text.contains("\"error\"") {
+                if self.settings.print
+                    || text.contains("\"error\"")
+                    || text.contains("\"webrtc_failed\"")
+                {
                     println!("  page: {text}");
                 } else {
                     debug!("page: {text}");
@@ -235,6 +249,7 @@ impl Server {
         let text = answer.to_sdp_string();
         let mid = text
             .lines()
+            .skip_while(|l| !l.starts_with("m=video"))
             .find_map(|l| l.strip_prefix("a=mid:"))
             .context("the browser asked for no video")?;
         let (pt, codec) = self.choose(&mut rtc, Mid::from(mid.trim()))?;
@@ -249,6 +264,7 @@ impl Server {
                 mid: Mid::from(mid.trim()),
                 pt,
                 rtc: Mutex::new(rtc),
+                brake: Mutex::default(),
             })),
         ));
         self.admit(&viewer);
@@ -302,7 +318,7 @@ impl Server {
             )?;
             return Ok(());
         }
-        info!("the page plays the picture as a film");
+        warn!("SLOW ROUTE: the page plays the picture as a film, about a second late");
         let (frames, incoming) = sync_channel(8);
         let viewer = Arc::new(Viewer::new(
             Codec::H264,
@@ -430,6 +446,25 @@ struct Rtp {
     mid: Mid,
     pt: Pt,
     rtc: Mutex<Rtc>,
+    brake: Mutex<Brake>,
+}
+
+/// Halves the picture rate for a while after the page says that it is behind. It never stops
+/// the picture, whatever the page says or fails to say.
+#[derive(Default)]
+struct Brake {
+    until: Option<Instant>,
+    sent: Option<Instant>,
+}
+
+impl Brake {
+    const HOLD: Duration = Duration::from_millis(400);
+    /// Between one and two pictures at 60 per second.
+    const APART: Duration = Duration::from_millis(25);
+
+    fn skip(&self, now: Instant) -> bool {
+        self.until.is_some_and(|u| now < u) && self.sent.is_some_and(|s| now < s + Self::APART)
+    }
 }
 
 struct Film {
@@ -454,7 +489,10 @@ impl Viewer {
 
     fn congested(&self) -> bool {
         !self.connected.load(Ordering::Relaxed)
-            || matches!(&self.way, Way::Media(f) if f.waiting.load(Ordering::Relaxed) > 2)
+            || match &self.way {
+                Way::Rtc(rtp) => lock(&rtp.brake).skip(Instant::now()),
+                Way::Media(film) => film.waiting.load(Ordering::Relaxed) > 2,
+            }
     }
 
     fn needs_key_frame(&self) -> bool {
@@ -480,6 +518,7 @@ impl Viewer {
                     .context("no video agreed")?
                     .playout_delay(MediaTime::from_millis(0), max)
                     .write(rtp.pt, now, time, frame.data)?;
+                lock(&rtp.brake).sent = Some(now);
                 rtc.handle_input(Input::Timeout(now))?;
                 self.drain(rtp, &mut rtc)?;
             }
@@ -594,14 +633,18 @@ struct Request {
     body: String,
 }
 
-fn read_request(stream: &mut impl Read) -> Result<Request> {
+/// Returns nothing if the other side has no more to ask.
+fn read_request(stream: &mut impl Read) -> Result<Option<Request>> {
     let mut data = Vec::new();
     let mut chunk = [0; 8192];
     loop {
         if let Some(request) = parse_request(&data)? {
-            return Ok(request);
+            return Ok(Some(request));
         }
         let n = stream.read(&mut chunk)?;
+        if n == 0 && data.is_empty() {
+            return Ok(None);
+        }
         ensure!(n > 0 && data.len() < MAX_REQUEST, "bad request");
         data.extend_from_slice(&chunk[..n]);
     }
@@ -635,6 +678,22 @@ fn parse_request(data: &[u8]) -> Result<Option<Request>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn brake_halves_the_rate_and_lets_go() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut brake = Brake {
+            until: None,
+            sent: Some(at(0)),
+        };
+        assert!(!brake.skip(at(16)));
+        brake.until = Some(at(400));
+        assert!(brake.skip(at(16)) && !brake.skip(at(33)));
+        assert!(!brake.skip(at(400)));
+        brake.sent = None;
+        assert!(!brake.skip(at(1)));
+    }
 
     #[test]
     fn requests_arrive_in_pieces() {
