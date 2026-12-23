@@ -11,9 +11,10 @@ use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_app as gst_app;
 use gstreamer_video as gst_video;
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 
 use crate::capture::Capture;
+use crate::sound::{OUTPUT, Speaker};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -217,6 +218,8 @@ pub struct Pipeline {
     /// Keeps the screen capture session open.
     _capture: Capture,
     skipped: Arc<AtomicU64>,
+    /// Dropped last, so that recording ends before the output goes.
+    _speaker: Option<Speaker>,
 }
 
 impl Pipeline {
@@ -234,8 +237,14 @@ impl Pipeline {
             capture.source_element(video.width, video.height, video.fps),
             encode_branch(video)
         );
+        // A silent picture is better than none.
+        let speaker = audio.then(Speaker::start).and_then(|s| {
+            s.inspect_err(|e| warn!("the sound stays on this computer: {e:#}"))
+                .ok()
+        });
+        let audio = speaker.is_some();
         if audio {
-            description.push_str(AUDIO_BRANCH);
+            description.push_str(&audio_branch());
         }
         let pipeline = gst::parse::launch(&description)?
             .downcast::<gst::Pipeline>()
@@ -258,6 +267,7 @@ impl Pipeline {
         }
         let this = Self {
             pipeline,
+            _speaker: speaker,
             encoder,
             _capture: capture,
             skipped,
@@ -371,11 +381,15 @@ fn encode_branch(video: &VideoSettings) -> String {
     format!("{encode} ! {output}")
 }
 
-/// Records what the computer is playing. 10 ms Opus frames keep the delay low.
-const AUDIO_BRANCH: &str = "pulsesrc device=@DEFAULT_MONITOR@ buffer-time=40000 latency-time=10000 \
-     ! queue ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 \
-     ! opusenc bitrate=128000 frame-size=10 audio-type=restricted-lowdelay \
-     ! appsink name=audio sync=false ";
+/// Records what is played to our own sound output. 10 ms Opus frames keep the delay low.
+fn audio_branch() -> String {
+    format!(
+        "pulsesrc device={OUTPUT}.monitor buffer-time=40000 latency-time=10000 \
+         ! queue ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 \
+         ! opusenc bitrate=128000 frame-size=10 audio-type=restricted-lowdelay \
+         ! appsink name=audio sync=false "
+    )
+}
 
 /// Drops pictures ahead of the encoder: those above the frame rate, and all of them
 /// while the network is behind. Later is too late, since each encoded frame is needed

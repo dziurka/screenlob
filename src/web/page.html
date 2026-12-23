@@ -7,10 +7,12 @@
   p { position: fixed; left: 2vw; bottom: 2vh; color: #aaa; font: 3vh sans-serif }
 </style>
 <video autoplay muted playsinline disablepictureinpicture></video>
+<audio autoplay></audio>
 <p></p>
 <script>
 // Old syntax on purpose: TVs keep the browser they were sold with.
-var video = document.querySelector('video'), note = document.querySelector('p')
+var video = document.querySelector('video'), sound = document.querySelector('audio')
+var note = document.querySelector('p')
 var here = location.pathname.replace(/\/$/, '')
 function post(path, body) { return fetch(here + path, { method: 'POST', body: body }) }
 function say(what) { post('/log', JSON.stringify(what)).catch(function () {}) }
@@ -38,10 +40,17 @@ async function webrtc() {
   var receiver = pc.addTransceiver('video', { direction: 'recvonly' }).receiver
   if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = 0
   if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 0
+  pc.addTransceiver('audio', { direction: 'recvonly' })
   var candidates = 0, connected
   pc.onicecandidate = function (e) { if (e.candidate && e.candidate.candidate) candidates++ }
   pc.onicecandidateerror = function (e) { say({ candidate_error: e.errorText || e.errorCode }) }
   pc.ontrack = function (e) {
+    // Two players on purpose: one would hold the picture back until the sound is there.
+    if (e.track.kind === 'audio') {
+      sound.srcObject = new MediaStream([e.track])
+      hear()
+      return
+    }
     video.srcObject = new MediaStream([e.track])
     play()
   }
@@ -67,6 +76,16 @@ async function webrtc() {
   }
   working = true
   measure(pc)
+}
+
+// Most browsers stay silent until somebody clicks. TVs do not mind.
+function hear() {
+  var playing = sound.play()
+  if (!playing) return
+  playing.catch(function (e) {
+    say({ silent: e.message })
+    window.onclick = window.onkeydown = function () { sound.play() }
+  })
 }
 
 function play() {
@@ -106,8 +125,12 @@ function measure(pc) {
   }
   var old = {}
   setInterval(async function () {
-    var all = await pc.getStats(), now = null
-    all.forEach(function (s) { if (s.type === 'inbound-rtp' && s.kind === 'video') now = s })
+    var all = await pc.getStats(), now = null, heard = {}
+    all.forEach(function (s) {
+      if (s.type !== 'inbound-rtp') return
+      if (s.kind === 'video') now = s
+      if (s.kind === 'audio') heard = s
+    })
     if (!now) return
     var since = function (k) { return (now[k] || 0) - (old[k] || 0) }
     var each = function (k, n) { return n ? Math.round(since(k) / n * 10000) / 10 : null }
@@ -120,7 +143,13 @@ function measure(pc) {
       shown_ms: shown.length ? Math.round(shown[shown.length >> 1]) : null,
       shown_max_ms: shown.length ? Math.round(shown[shown.length - 1]) : null,
       lost: since('packetsLost'), dropped: since('framesDropped'), freezes: since('freezeCount'),
-      gaps: gaps.length, gap_max_ms: Math.max.apply(null, gaps.concat(0))
+      gaps: gaps.length, gap_max_ms: Math.max.apply(null, gaps.concat(0)),
+      sound: {
+        on: !sound.paused, packets: heard.packetsReceived, level: heard.audioLevel,
+        made_up: heard.concealedSamples, played: heard.totalSamplesReceived,
+        buffer_ms: heard.jitterBufferEmittedCount
+          ? Math.round(heard.jitterBufferDelay / heard.jitterBufferEmittedCount * 1000) : null
+      }
     })
     shown = []
     gaps = []

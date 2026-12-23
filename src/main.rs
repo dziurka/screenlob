@@ -5,6 +5,7 @@ mod delay;
 mod media;
 mod moonlight;
 mod rate;
+mod sound;
 mod web;
 
 use std::net::{IpAddr, SocketAddr, UdpSocket};
@@ -21,6 +22,9 @@ use cast::{Connection, Device, Offer};
 use delay::DelayControl;
 use media::{Codec, FrameSink, Kind, Pipeline, VideoSettings};
 use rate::RateControl;
+
+/// What people see.
+pub const NAME: &str = "DziuraCast";
 
 #[derive(Parser)]
 #[command(version, about = "Cast the screen to a TV with low delay")]
@@ -156,6 +160,9 @@ struct WebArgs {
     /// Use only this codec
     #[arg(long, value_enum)]
     codec: Option<Codec>,
+    /// Leave the sound on this computer
+    #[arg(long)]
+    no_sound: bool,
     /// The longest the browser may keep a picture back to smooth out motion, in milliseconds
     #[arg(long, default_value_t = 0)]
     smooth: u16,
@@ -557,6 +564,7 @@ fn serve_web(args: &WebArgs) -> Result<()> {
         codecs: encoders.iter().map(|e| e.codec).collect(),
         size: args.size,
         max_playout_delay: Duration::from_millis(args.smooth.into()),
+        sound: !args.no_sound,
         print: args.stats,
     })?;
 
@@ -611,7 +619,7 @@ fn serve_web(args: &WebArgs) -> Result<()> {
                 bitrate_kbps: bitrate * 1000,
             };
             let feed = server.feed(encoder.codec);
-            let started = Pipeline::start(capture, &settings, false, feed)?;
+            let started = Pipeline::start(capture, &settings, !args.no_sound, feed)?;
             pipeline = Some((started, encoder.codec));
         }
         if let Some((pipeline, _)) = &pipeline {

@@ -8,7 +8,7 @@ mod mp4;
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail, ensure};
 use str0m::change::SdpOffer;
 use str0m::format::Codec as RtcCodec;
-use str0m::media::{MediaTime, Mid, Pt};
+use str0m::media::{Frequency, MediaTime, Mid, Pt};
 use str0m::net::{Protocol, Receive};
 use str0m::rtp::Extension;
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
@@ -48,6 +48,8 @@ pub struct Settings {
     pub size: (u32, u32),
     /// The longest a browser may keep a picture back to smooth out motion.
     pub max_playout_delay: Duration,
+    /// Whether to offer sound.
+    pub sound: bool,
     /// Print what the page measures.
     pub print: bool,
 }
@@ -239,20 +241,39 @@ impl Server {
             .enable_h264(has(Codec::H264))
             .enable_vp9(has(Codec::Vp9))
             .enable_vp8(has(Codec::Vp8))
+            .enable_opus(self.settings.sound, false)
             .set_extension(12, Extension::PlayoutDelay)
             .build(Instant::now());
         let socket = UdpSocket::bind((local, 0))?;
         let address = socket.local_addr()?;
         rtc.add_local_candidate(Candidate::host(address, "udp")?);
         let answer = rtc.sdp_api().accept_offer(offer)?;
-        // The page asks for one stream only.
+        // The page asks for one picture and maybe sound.
         let text = answer.to_sdp_string();
-        let mid = text
-            .lines()
-            .skip_while(|l| !l.starts_with("m=video"))
-            .find_map(|l| l.strip_prefix("a=mid:"))
-            .context("the browser asked for no video")?;
-        let (pt, codec) = self.choose(&mut rtc, Mid::from(mid.trim()))?;
+        let mid = |kind: &str| {
+            let mid = text
+                .lines()
+                .skip_while(|l| !l.starts_with(kind))
+                .find_map(|l| l.strip_prefix("a=mid:"))?;
+            Some(Mid::from(mid.trim()))
+        };
+        let video = mid("m=video").context("the browser asked for no video")?;
+        let (pt, codec) = self.choose(&mut rtc, video)?;
+        let sound = mid("m=audio").and_then(|mid| {
+            let writer = rtc.writer(mid)?;
+            let pt = writer
+                .payload_params()
+                .find(|p| p.spec().codec == RtcCodec::Opus)?
+                .pt();
+            Some(Sound {
+                mid,
+                pt,
+                time: AtomicU64::new(0),
+            })
+        });
+        if self.settings.sound && sound.is_none() {
+            warn!("this browser takes no sound over WebRTC");
+        }
         let answer = serde_json::to_string(&answer)?;
         info!("the page takes {} over WebRTC", codec.name());
         let viewer = Arc::new(Viewer::new(
@@ -261,8 +282,9 @@ impl Server {
                 socket,
                 address,
                 max_playout_delay: self.settings.max_playout_delay,
-                mid: Mid::from(mid.trim()),
+                mid: video,
                 pt,
+                sound,
                 rtc: Mutex::new(rtc),
                 brake: Mutex::default(),
             })),
@@ -388,7 +410,12 @@ impl Feed {
 
 impl FrameSink for Feed {
     fn push(&self, frame: EncodedFrame) {
-        if frame.kind != Kind::Video {
+        if frame.kind == Kind::Audio {
+            if let Some(viewer) = self.viewer()
+                && let Err(e) = viewer.send_sound(frame)
+            {
+                debug!("sound not sent: {e:#}");
+            }
             return;
         }
         let encoded = now_ns();
@@ -447,6 +474,31 @@ struct Rtp {
     pt: Pt,
     rtc: Mutex<Rtc>,
     brake: Mutex<Brake>,
+    sound: Option<Sound>,
+}
+
+struct Sound {
+    mid: Mid,
+    pt: Pt,
+    /// Of the next frame, in samples.
+    time: AtomicU64,
+}
+
+impl Sound {
+    /// Frames follow each other without a gap, whatever the capture times say, unless the
+    /// two are far apart.
+    fn next_time(&self, captured: u64) -> u64 {
+        const FRAME: u64 = 480;
+        let real = captured / 1000 * 48 / 1000;
+        let next = self.time.load(Ordering::Relaxed);
+        let time = if next.abs_diff(real) > 4 * FRAME {
+            real
+        } else {
+            next
+        };
+        self.time.store(time + FRAME, Ordering::Relaxed);
+        time
+    }
 }
 
 /// Halves the picture rate for a while after the page says that it is behind. It never stops
@@ -498,6 +550,30 @@ impl Viewer {
     fn needs_key_frame(&self) -> bool {
         self.key_frame.load(Ordering::Relaxed)
             || matches!(&self.way, Way::Media(f) if lock(&f.last_key).elapsed() > FILM_KEY_INTERVAL)
+    }
+
+    fn send_sound(&self, frame: EncodedFrame) -> Result<()> {
+        let Way::Rtc(rtp) = &self.way else {
+            return Ok(());
+        };
+        let Some(sound) = &rtp.sound else {
+            return Ok(());
+        };
+        if !self.connected.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        let time = sound.next_time(frame.captured);
+        let mut rtc = lock(&rtp.rtc);
+        let now = Instant::now();
+        rtc.writer(sound.mid).context("no sound agreed")?.write(
+            sound.pt,
+            now,
+            MediaTime::new(time, Frequency::FORTY_EIGHT_KHZ),
+            frame.data,
+        )?;
+        rtc.handle_input(Input::Timeout(now))?;
+        self.drain(rtp, &mut rtc)?;
+        Ok(())
     }
 
     /// Returns whether the picture went out.
@@ -680,6 +756,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn sound_has_even_times() {
+        let sound = Sound {
+            mid: "0".into(),
+            pt: 1.into(),
+            time: AtomicU64::new(0),
+        };
+        let ms = 1_000_000;
+        assert_eq!(sound.next_time(1000 * ms), 48_000);
+        assert_eq!(sound.next_time(1013 * ms), 48_480);
+        assert_eq!(sound.next_time(1019 * ms), 48_960);
+        assert_eq!(sound.next_time(1500 * ms), 72_000, "after a pause");
+    }
+
+    #[test]
     fn brake_halves_the_rate_and_lets_go() {
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
@@ -716,6 +806,7 @@ mod tests {
             through: Through::Auto,
             codecs: vec![Codec::H264],
             size: (64, 64),
+            sound: true,
             max_playout_delay: Duration::ZERO,
             print: false,
         })

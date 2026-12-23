@@ -28,6 +28,8 @@ The page also reports every picture that is on the screen. If they come 45 ms la
 
 To open the page, the TV runs [DashCast](https://github.com/madmod/dashcast), a public Cast app kept by volunteers. It learns the address of our page, whose random code is all that keeps others on the network from watching. If that is not acceptable, open the address by hand.
 
+Both `cast --audio` and `web` (unless `--no-sound`) play the sound on the TV instead of the computer. For that they add an output to the sound settings and choose it; the previous choice comes back at the end, also after a crash.
+
 ### Through AirPlay
 
 ```
