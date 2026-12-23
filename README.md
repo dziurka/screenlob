@@ -20,7 +20,9 @@ dziuracast web "Living room" --stats       # the TV opens the page by itself
 dziuracast web --stats                # prints an address to open in any browser
 ```
 
-The picture goes over WebRTC, as in video calls, which browsers show without a reserve of seconds. Nothing has to be installed on the TV. In desktop Chrome a picture is on the screen 20 to 35 ms after it arrives (2026-12-22); not yet tried on a TV. Picture only, H.264, one viewer at a time.
+The picture goes over WebRTC, as in video calls, which browsers show without a reserve of seconds. Nothing has to be installed on the TV. The first of H.264, VP9 and VP8 that the browser takes is used, those the GPU can encode before others. If WebRTC fails, or with `--through media`, the page plays H.264 in its media player as an endless MP4. In desktop Chrome the picture is on the screen 3 to 37 ms after it arrives over WebRTC, and about 50 ms behind in the media player (2026-12-23). With `--stats` the page reports what the browser can do. No sound yet, one viewer at a time.
+
+On the S90F the page opens (2026-12-23), in a browser that says it is Chrome 138, but the first version, which had only H.264 over WebRTC, showed nothing. A browser without H.264 behaves just like that.
 
 To open the page, the TV runs [DashCast](https://github.com/madmod/dashcast), a public Cast app kept by volunteers. It learns the address of our page, whose random code is all that keeps others on the network from watching. If that is not acceptable, open the address by hand.
 

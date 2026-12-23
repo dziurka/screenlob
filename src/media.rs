@@ -25,6 +25,8 @@ pub enum Kind {
 pub enum Codec {
     H264,
     Hevc,
+    Vp9,
+    Vp8,
 }
 
 impl Codec {
@@ -32,6 +34,8 @@ impl Codec {
         match self {
             Codec::H264 => "h264",
             Codec::Hevc => "hevc",
+            Codec::Vp9 => "vp9",
+            Codec::Vp8 => "vp8",
         }
     }
 
@@ -39,6 +43,7 @@ impl Codec {
         match self {
             Codec::H264 => "high",
             Codec::Hevc => "main",
+            Codec::Vp9 | Codec::Vp8 => "",
         }
     }
 }
@@ -90,6 +95,11 @@ impl Encoder {
             (Encoder::Software, Codec::H264) => &["x264enc"],
             // Software HEVC is too slow for live use.
             (Encoder::Software, Codec::Hevc) => &[],
+            (Encoder::Va, Codec::Vp9) => &["vavp9enc", "vavp9lpenc"],
+            (Encoder::Va, Codec::Vp8) => &["vavp8enc"],
+            (Encoder::Nvidia, Codec::Vp9 | Codec::Vp8) => &[],
+            (Encoder::Software, Codec::Vp9) => &["vp9enc"],
+            (Encoder::Software, Codec::Vp8) => &["vp8enc"],
         }
     }
 }
@@ -102,12 +112,11 @@ pub struct EncoderChoice {
     element: &'static str,
 }
 
-/// Finds the best working encoder for each codec, preferred codec first.
-pub fn find_encoders(only: Option<Codec>) -> Vec<EncoderChoice> {
-    [Codec::H264, Codec::Hevc]
-        .into_iter()
-        .filter(|&codec| only.is_none_or(|o| o == codec))
-        .filter_map(|codec| {
+/// Finds the best working encoder for each of the codecs, in the same order.
+pub fn find_encoders(codecs: &[Codec]) -> Vec<EncoderChoice> {
+    codecs
+        .iter()
+        .filter_map(|&codec| {
             [Encoder::Va, Encoder::Nvidia, Encoder::Software]
                 .into_iter()
                 .flat_map(|kind| {
@@ -125,6 +134,10 @@ pub fn find_encoders(only: Option<Codec>) -> Vec<EncoderChoice> {
 }
 
 impl EncoderChoice {
+    pub fn uses_gpu(&self) -> bool {
+        self.kind != Encoder::Software
+    }
+
     /// Encodes a few frames, since drivers can list an encoder that then fails.
     fn works(&self) -> bool {
         if gst::ElementFactory::find(self.element).is_none() {
@@ -226,7 +239,12 @@ impl Pipeline {
     }
 
     pub fn set_bitrate(&self, kbps: u32) {
-        self.encoder.set_property("bitrate", kbps);
+        if self.encoder.has_property("bitrate") {
+            self.encoder.set_property("bitrate", kbps);
+        } else {
+            self.encoder
+                .set_property("target-bitrate", kbps as i32 * 1000);
+        }
     }
 
     /// Pictures skipped because the network was behind, since the last call.
@@ -279,10 +297,23 @@ fn encode_branch(video: &VideoSettings) -> String {
     // pad every frame to full size.
     // Intel's HEVC encoder fails with a single reference frame at the faster setting.
     let usage = match codec {
-        Codec::H264 => 6,
         Codec::Hevc => 4,
+        _ => 6,
     };
     let encode = match kind {
+        Encoder::Va if matches!(codec, Codec::Vp9 | Codec::Vp8) => format!(
+            "vapostproc name=gate add-borders=true \
+             ! video/x-raw(memory:VAMemory),format=NV12,{size} \
+             ! {element} name=encoder rate-control=vbr target-percentage=100 bitrate={rate} cpb-size={cpb} \
+               target-usage={usage} key-int-max=1024"
+        ),
+        Encoder::Software if matches!(codec, Codec::Vp9 | Codec::Vp8) => format!(
+            "videoconvertscale name=gate add-borders=true ! video/x-raw,format=I420,{size} \
+             ! {element} name=encoder target-bitrate={bits} end-usage=vbr deadline=1 cpu-used=8 \
+               lag-in-frames=0 threads=8 buffer-size=250 buffer-initial-size=125 \
+               buffer-optimal-size=125 keyframe-max-dist=100000",
+            bits = rate * 1000
+        ),
         Encoder::Va => format!(
             "vapostproc name=gate add-borders=true \
              ! video/x-raw(memory:VAMemory),format=NV12,{size} \
@@ -303,6 +334,8 @@ fn encode_branch(video: &VideoSettings) -> String {
     let output = match codec {
         Codec::H264 => "video/x-h264,stream-format=byte-stream,alignment=au",
         Codec::Hevc => "video/x-h265,stream-format=byte-stream,alignment=au",
+        Codec::Vp9 => "video/x-vp9",
+        Codec::Vp8 => "video/x-vp8",
     };
     format!("{encode} ! {output}")
 }

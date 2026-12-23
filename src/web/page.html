@@ -17,30 +17,73 @@ function say(what) { post('/log', JSON.stringify(what)).catch(function () {}) }
 function again() { setTimeout(function () { location.reload() }, 1000) }
 window.onerror = function (message) { say({ error: String(message) }) }
 
-async function start() {
+// What this browser can do. TVs differ a lot, and nobody can look inside them.
+function abilities() {
+  var found = { secure: window.isSecureContext, webcodecs: 'VideoDecoder' in window }
+  try {
+    found.webrtc = RTCRtpReceiver.getCapabilities('video').codecs.map(function (c) {
+      return c.mimeType.slice(6) + (c.sdpFmtpLine ? ' ' + c.sdpFmtpLine : '')
+    }).filter(function (c) { return !/^(rtx|red|ulpfec|flexfec)/i.test(c) })
+  } catch (e) { found.webrtc = String(e) }
+  found.media = ['avc1.64002a', 'avc1.640033', 'hvc1.1.6.L123.B0', 'vp09.00.41.08', 'av01.0.09M.08']
+    .filter(function (c) {
+      return window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="' + c + '"')
+    })
+  return found
+}
+
+async function webrtc() {
   if (!window.RTCPeerConnection) throw new Error('no WebRTC in this browser')
   var pc = new RTCPeerConnection()
   var receiver = pc.addTransceiver('video', { direction: 'recvonly' }).receiver
   if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = 0
   if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 0
+  var candidates = 0, connected
+  pc.onicecandidate = function (e) { if (e.candidate && e.candidate.candidate) candidates++ }
+  pc.onicecandidateerror = function (e) { say({ candidate_error: e.errorText || e.errorCode }) }
   pc.ontrack = function (e) {
     video.srcObject = new MediaStream([e.track])
-    var playing = video.play()
-    if (playing) playing.catch(function (e) { say({ error: 'play: ' + e.message }) })
+    play()
   }
+  var done = new Promise(function (resolve) { connected = resolve })
   pc.onconnectionstatechange = function () {
     say({ state: pc.connectionState })
-    if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') again()
+    if (pc.connectionState === 'connected') connected(true)
+    if (pc.connectionState === 'failed') connected(false)
+    if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+      if (working) again()
+    }
   }
   await pc.setLocalDescription(await pc.createOffer())
   var reply = await post('/offer', JSON.stringify(pc.localDescription))
-  if (!reply.ok) throw new Error(await reply.text())
+  if (!reply.ok) { pc.close(); throw new Error(await reply.text()) }
   await pc.setRemoteDescription(await reply.json())
+  setTimeout(connected, 8000, false)
+  if (!await done) {
+    var state = { ice: pc.iceConnectionState, gathering: pc.iceGatheringState, candidates: candidates }
+    pc.close()
+    video.srcObject = null
+    throw new Error('not connected ' + JSON.stringify(state))
+  }
+  working = true
+  measure(pc)
+}
 
+function play() {
+  var playing = video.play()
+  if (playing) playing.catch(function (e) { say({ error: 'play: ' + e.message }) })
+}
+
+function measure(pc) {
   // From the last packet of a picture arriving to the picture being on the screen.
-  var shown = []
+  // Gaps are times between pictures on the screen that make motion look rough. A still
+  // screen is repeated every 100 ms, which does not count.
+  var shown = [], gaps = [], last = 0
   if (video.requestVideoFrameCallback) {
     var seen = function (now, frame) {
+      var gap = frame.expectedDisplayTime - last
+      if (gap > 25 && gap < 95) gaps.push(Math.round(gap))
+      last = frame.expectedDisplayTime
       if (frame.receiveTime) shown.push(frame.expectedDisplayTime - frame.receiveTime)
       video.requestVideoFrameCallback(seen)
     }
@@ -61,13 +104,100 @@ async function start() {
       decode_ms: each('totalDecodeTime', frames),
       shown_ms: shown.length ? Math.round(shown[shown.length >> 1]) : null,
       shown_max_ms: shown.length ? Math.round(shown[shown.length - 1]) : null,
-      lost: since('packetsLost'), dropped: since('framesDropped'), freezes: since('freezeCount')
+      lost: since('packetsLost'), dropped: since('framesDropped'), freezes: since('freezeCount'),
+      gaps: gaps.length, gap_max_ms: Math.max.apply(null, gaps.concat(0))
     })
     shown = []
+    gaps = []
     old = now
   }, 1000)
 }
-say({ browser: navigator.userAgent, screen: innerWidth + 'x' + innerHeight + '@' + devicePixelRatio })
+// The picture as a film that never ends. The player has to be kept close to its end.
+async function media() {
+  if (!window.MediaSource) throw new Error('no media player')
+  var reply = await fetch(here + '/media')
+  if (!reply.ok) throw new Error('the media player is turned off')
+  var source = new MediaSource(), type = reply.headers.get('content-type')
+  var opened = new Promise(function (resolve) { source.onsourceopen = resolve })
+  video.src = URL.createObjectURL(source)
+  await opened
+  var buffer = source.addSourceBuffer(type), reader = reply.body.getReader(), LAST = 2
+  say({ playing: type })
+  working = true
+  video.onerror = function () {
+    say({ error: 'player: ' + (video.error && (video.error.code + ' ' + video.error.message)) })
+    again()
+  }
+  function append(data) {
+    return new Promise(function (resolve, reject) {
+      buffer.onupdateend = resolve
+      buffer.onerror = reject
+      buffer.appendBuffer(data)
+    })
+  }
+  // How far the player is behind the newest picture, in seconds. Between pictures it runs
+  // ahead, so what counts is the most it was behind lately.
+  var behind = [], newest = 0, waits = 0, shown = []
+  video.onwaiting = function () { waits++ }
+  if (video.requestVideoFrameCallback) {
+    var seen = function (now, frame) {
+      shown.push(newest - frame.mediaTime)
+      video.requestVideoFrameCallback(seen)
+    }
+    video.requestVideoFrameCallback(seen)
+  }
+  var frames = 0
+  setInterval(function () {
+    var most = behind.length ? Math.max.apply(null, behind) : 0
+    video.playbackRate = most > 1 ? 4 : most > .3 ? 2 : most > .06 ? 1.1 : most < -.1 ? .95 : 1
+    var quality = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : {}
+    say({
+      fps: quality.totalVideoFrames - frames, dropped: quality.droppedVideoFrames,
+      behind_ms: Math.round(most * 1000), rate: video.playbackRate, waits: waits,
+      old_when_shown_ms: shown.length ? Math.round(Math.max.apply(null, shown) * 1000) : null,
+      ready: video.readyState, size: video.videoWidth + 'x' + video.videoHeight
+    })
+    frames = quality.totalVideoFrames
+    behind = []
+    shown = []
+    waits = 0
+  }, 1000)
+  while (true) {
+    var part = await reader.read()
+    if (part.done) break
+    try {
+      await append(part.value)
+    } catch (e) {
+      if (e.name !== 'QuotaExceededError') throw e
+      // There is a key frame every 10 seconds.
+      await new Promise(function (resolve) {
+        buffer.onupdateend = resolve
+        buffer.remove(0, Math.max(.1, video.currentTime - 12))
+      })
+      await append(part.value)
+    }
+    if (!buffer.buffered.length) continue
+    newest = buffer.buffered.end(buffer.buffered.length - 1) - LAST
+    if (video.paused) {
+      video.currentTime = Math.max(0, newest)
+      play()
+    }
+    behind.push(newest - video.currentTime)
+  }
+  again()
+}
+
+var working = false
+async function start() {
+  say({ browser: navigator.userAgent, screen: innerWidth + 'x' + innerHeight + '@' + devicePixelRatio })
+  say(abilities())
+  try {
+    await webrtc()
+  } catch (e) {
+    say({ webrtc: e.message })
+    await media()
+  }
+}
 start().catch(function (e) {
   note.textContent = 'DziuraCast: ' + e.message
   say({ error: e.message })

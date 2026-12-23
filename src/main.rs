@@ -117,6 +117,12 @@ struct WebArgs {
     /// Highest video bitrate in Mbit/s
     #[arg(long, default_value_t = 20)]
     bitrate: u32,
+    /// How the picture gets to the page
+    #[arg(long, value_enum, default_value = "auto")]
+    through: web::Through,
+    /// Use only this codec
+    #[arg(long, value_enum)]
+    codec: Option<Codec>,
     /// The longest the browser may keep a picture back to smooth out motion, in milliseconds
     #[arg(long, default_value_t = 0)]
     smooth: u16,
@@ -209,7 +215,10 @@ fn probe(device: &str) -> Result<()> {
 fn cast(args: &CastArgs) -> Result<()> {
     gstreamer::init()?;
     let stop = stop_flag()?;
-    let encoders = media::find_encoders(args.codec);
+    let encoders = match args.codec {
+        Some(codec) => media::find_encoders(&[codec]),
+        None => media::find_encoders(&[Codec::H264, Codec::Hevc]),
+    };
     if encoders.is_empty() {
         bail!("no working video encoder; install the GStreamer VA or x264 plugin");
     }
@@ -319,7 +328,7 @@ fn stop_flag() -> Result<Arc<AtomicBool>> {
 fn serve_moonlight(args: &MoonlightArgs) -> Result<()> {
     gstreamer::init()?;
     let stop = stop_flag()?;
-    let encoder = *media::find_encoders(Some(Codec::H264))
+    let encoder = *media::find_encoders(&[Codec::H264])
         .first()
         .context("no working H.264 encoder; install the GStreamer VA or x264 plugin")?;
     // The first dialog comes before the client can be left waiting for a picture.
@@ -403,21 +412,25 @@ fn local_address() -> Option<IpAddr> {
 fn serve_web(args: &WebArgs) -> Result<()> {
     gstreamer::init()?;
     let stop = stop_flag()?;
-    let encoder = *media::find_encoders(Some(Codec::H264))
-        .first()
-        .context("no working H.264 encoder; install the GStreamer VA or x264 plugin")?;
-    let device = args.device.as_deref().map(find).transpose()?;
-    let capture = Capture::open(args.source, args.choose)?;
-    let smooth = Duration::from_millis(args.smooth.into());
-    let server = web::Server::start(args.port, smooth, args.stats)?;
-    let settings = VideoSettings {
-        encoder,
-        width: args.size.0,
-        height: args.size.1,
-        fps: args.fps,
-        bitrate_kbps: args.bitrate * 1000,
+    let mut encoders = match args.codec {
+        Some(codec) => media::find_encoders(&[codec]),
+        None => media::find_encoders(&[Codec::H264, Codec::Vp9, Codec::Vp8]),
     };
-    let pipeline = Pipeline::start(capture, &settings, false, server.clone())?;
+    // VP9 looks better than VP8, but not many GPUs encode it, and a CPU struggles with it.
+    encoders.sort_by_key(|e| !e.uses_gpu());
+    if encoders.is_empty() {
+        bail!("no working video encoder; install the GStreamer VA, x264 or VPX plugin");
+    }
+    let device = args.device.as_deref().map(find).transpose()?;
+    let mut capture = Some(Capture::open(args.source, args.choose)?);
+    let server = web::Server::start(web::Settings {
+        port: args.port,
+        through: args.through,
+        codecs: encoders.iter().map(|e| e.codec).collect(),
+        size: args.size,
+        max_playout_delay: Duration::from_millis(args.smooth.into()),
+        print: args.stats,
+    })?;
 
     let by_hand = |ip| println!("Open {} in the browser on the TV.", server.address(ip));
     let mut app = None;
@@ -437,13 +450,39 @@ fn serve_web(args: &WebArgs) -> Result<()> {
     let started = Instant::now();
     let mut reported = Instant::now();
     let mut warned = app.is_none();
+    let mut pipeline: Option<(Pipeline, Codec)> = None;
     while !stop.load(Ordering::Relaxed)
         && args
             .duration
             .is_none_or(|d| started.elapsed() < Duration::from_secs(d))
     {
-        std::thread::sleep(Duration::from_millis(100));
-        pipeline.check()?;
+        std::thread::sleep(Duration::from_millis(50));
+        let wanted = server
+            .wanted()
+            .and_then(|codec| encoders.iter().find(|e| e.codec == codec));
+        if let Some(&encoder) = wanted
+            && pipeline.as_ref().is_none_or(|(_, c)| *c != encoder.codec)
+        {
+            // Only the page can tell which codec it takes.
+            drop(pipeline.take());
+            let capture = match capture.take() {
+                Some(capture) => capture,
+                None => Capture::open(args.source, false)?,
+            };
+            let settings = VideoSettings {
+                encoder,
+                width: args.size.0,
+                height: args.size.1,
+                fps: args.fps,
+                bitrate_kbps: args.bitrate * 1000,
+            };
+            let feed = server.feed(encoder.codec);
+            let started = Pipeline::start(capture, &settings, false, feed)?;
+            pipeline = Some((started, encoder.codec));
+        }
+        if let Some((pipeline, _)) = &pipeline {
+            pipeline.check()?;
+        }
         if let Some(app) = &app {
             app.check()?;
         }
@@ -454,15 +493,18 @@ fn serve_web(args: &WebArgs) -> Result<()> {
                 args.port
             );
         }
-        if args.stats && server.watched() && reported.elapsed() >= Duration::from_secs(1) {
+        if args.stats && server.wanted().is_some() && reported.elapsed() >= Duration::from_secs(1) {
             reported = Instant::now();
             let stats = server.take_stats();
             println!(
-                "fps {:3}  key {}  {:6} kbit/s  encode {}",
+                "fps {:3}  key {}  {:6} kbit/s  encode {}  gaps {} (max {} ms)  skipped {}",
                 stats.frames,
                 stats.key_frames,
                 stats.bytes * 8 / 1000,
                 spread(stats.encode_us),
+                stats.gaps.len(),
+                stats.gaps.iter().max().unwrap_or(&0),
+                pipeline.as_ref().map_or(0, |(p, _)| p.take_skipped()),
             );
         }
     }

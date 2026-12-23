@@ -1,22 +1,28 @@
 //! Shows the screen on a web page, over WebRTC. Any browser can open it, and a Cast TV can
 //! be told to, so nothing has to be installed on the TV.
+//!
+//! A browser that cannot do that gets the picture through its media player instead, as an
+//! endless MP4 file. That has more delay, but plays H.264 wherever films play.
+
+mod mp4;
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use str0m::change::SdpOffer;
-use str0m::format::Codec;
+use str0m::format::Codec as RtcCodec;
 use str0m::media::{MediaTime, Mid, Pt};
 use str0m::net::{Protocol, Receive};
 use str0m::rtp::Extension;
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
 use tracing::{debug, info, warn};
 
-use crate::media::{EncodedFrame, FrameSink, Kind, now_ns};
+use crate::media::{Codec, EncodedFrame, FrameSink, Kind, now_ns};
 
 const PAGE: &str = include_str!("page.html");
 const MAX_REQUEST: usize = 256 * 1024;
@@ -25,13 +31,31 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// How the picture gets to the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Through {
+    /// WebRTC, or the media player if that does not work
+    Auto,
+    Webrtc,
+    Media,
+}
+
+pub struct Settings {
+    pub port: u16,
+    pub through: Through,
+    /// What we can encode, best first.
+    pub codecs: Vec<Codec>,
+    pub size: (u32, u32),
+    /// The longest a browser may keep a picture back to smooth out motion.
+    pub max_playout_delay: Duration,
+    /// Print what the page measures.
+    pub print: bool,
+}
+
 pub struct Server {
     /// Part of the address. Without it, anyone on the network could watch.
     code: String,
-    port: u16,
-    /// The longest a browser may keep a picture back to smooth out motion.
-    max_playout_delay: Duration,
-    print: bool,
+    settings: Settings,
     viewer: Mutex<Option<Arc<Viewer>>>,
     opened: AtomicBool,
     stats: Mutex<Stats>,
@@ -44,22 +68,25 @@ pub struct Stats {
     pub bytes: usize,
     /// Capture to encoded, in microseconds.
     pub encode_us: Vec<u32>,
+    /// Times between pictures that make motion look rough, in milliseconds. A still
+    /// screen is repeated every 100 ms, which does not count.
+    pub gaps: Vec<u32>,
+    last: u64,
 }
 
 impl Server {
-    /// `print` shows what the page measures.
-    pub fn start(port: u16, max_playout_delay: Duration, print: bool) -> Result<Arc<Self>> {
+    pub fn start(mut settings: Settings) -> Result<Arc<Self>> {
+        let port = settings.port;
         let listener =
             TcpListener::bind(("0.0.0.0", port)).with_context(|| format!("port {port}"))?;
+        settings.port = listener.local_addr()?.port();
         // No letters that look alike, since somebody may have to type it with a remote.
         let letters = b"abcdefghjkmnpqrstuvwxyz";
         let server = Arc::new(Self {
             code: (0..8)
                 .map(|_| char::from(letters[rand::random_range(0..letters.len())]))
                 .collect(),
-            port: listener.local_addr()?.port(),
-            max_playout_delay,
-            print,
+            settings,
             viewer: Mutex::new(None),
             opened: AtomicBool::new(false),
             stats: Mutex::default(),
@@ -79,7 +106,11 @@ impl Server {
     }
 
     pub fn address(&self, ip: IpAddr) -> String {
-        format!("http://{}/{}", SocketAddr::new(ip, self.port), self.code)
+        format!(
+            "http://{}/{}",
+            SocketAddr::new(ip, self.settings.port),
+            self.code
+        )
     }
 
     /// Whether anybody has opened the page yet.
@@ -87,8 +118,17 @@ impl Server {
         self.opened.load(Ordering::Relaxed)
     }
 
-    pub fn watched(&self) -> bool {
-        lock(&self.viewer).is_some()
+    /// The codec the open page needs, if there is one.
+    pub fn wanted(&self) -> Option<Codec> {
+        lock(&self.viewer).as_ref().map(|v| v.codec)
+    }
+
+    /// Where frames of this codec go.
+    pub fn feed(self: &Arc<Self>, codec: Codec) -> Arc<Feed> {
+        Arc::new(Feed {
+            server: self.clone(),
+            codec,
+        })
     }
 
     pub fn take_stats(&self) -> Stats {
@@ -99,6 +139,10 @@ impl Server {
         stream.set_read_timeout(Some(Duration::from_secs(10)))?;
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
         let request = read_request(&mut stream)?;
+        debug!("{} {}", request.method, request.path);
+        if request.method == "GET" && request.path == format!("/{}/media", self.code) {
+            return self.media(stream);
+        }
         let (status, kind, body) = match self.route(&request, stream.local_addr()?.ip()) {
             Ok(Some((kind, body))) => ("200 OK", kind, body),
             Ok(None) => {
@@ -143,7 +187,7 @@ impl Server {
             }
             ("POST", "/log") => {
                 let text: String = request.body.chars().filter(|c| !c.is_control()).collect();
-                if self.print || text.contains("\"error\"") {
+                if self.settings.print || text.contains("\"error\"") {
                     println!("  page: {text}");
                 } else {
                     debug!("page: {text}");
@@ -154,67 +198,199 @@ impl Server {
         })
     }
 
+    /// Makes `viewer` the one that gets the picture. The newest wins, for example after the
+    /// page was reloaded.
+    fn admit(&self, viewer: &Arc<Viewer>) {
+        if let Some(old) = lock(&self.viewer).replace(viewer.clone()) {
+            old.over.store(true, Ordering::Relaxed);
+        }
+    }
+
+    fn dismiss(&self, viewer: &Arc<Viewer>) {
+        let mut current = lock(&self.viewer);
+        if current.as_ref().is_some_and(|v| Arc::ptr_eq(v, viewer)) {
+            info!("the page has gone");
+            *current = None;
+        }
+    }
+
     fn answer(self: &Arc<Self>, offer: &str, local: IpAddr) -> Result<String> {
+        if self.settings.through == Through::Media {
+            bail!("WebRTC is turned off");
+        }
         let offer: SdpOffer = serde_json::from_str(offer).context("bad offer")?;
+        let has = |codec| self.settings.codecs.contains(&codec);
         let mut rtc = RtcConfig::new()
             .clear_codecs()
-            .enable_h264(true)
+            .enable_h264(has(Codec::H264))
+            .enable_vp9(has(Codec::Vp9))
+            .enable_vp8(has(Codec::Vp8))
             .set_extension(12, Extension::PlayoutDelay)
             .build(Instant::now());
         let socket = UdpSocket::bind((local, 0))?;
         let address = socket.local_addr()?;
         rtc.add_local_candidate(Candidate::host(address, "udp")?);
-        let answer = serde_json::to_string(&rtc.sdp_api().accept_offer(offer)?)?;
-        let viewer = Arc::new(Viewer {
-            socket,
-            address,
-            max_playout_delay: self.max_playout_delay,
-            connection: Mutex::new(Connection {
-                rtc,
-                video: None,
-                connected: false,
-            }),
-            key_frame: AtomicBool::new(true),
-            over: AtomicBool::new(false),
-        });
-        // One at a time: the newest wins, for example after the page was reloaded.
-        if let Some(old) = lock(&self.viewer).replace(viewer.clone()) {
-            old.over.store(true, Ordering::Relaxed);
-        }
+        let answer = rtc.sdp_api().accept_offer(offer)?;
+        // The page asks for one stream only.
+        let text = answer.to_sdp_string();
+        let mid = text
+            .lines()
+            .find_map(|l| l.strip_prefix("a=mid:"))
+            .context("the browser asked for no video")?;
+        let (pt, codec) = self.choose(&mut rtc, Mid::from(mid.trim()))?;
+        let answer = serde_json::to_string(&answer)?;
+        info!("the page takes {} over WebRTC", codec.name());
+        let viewer = Arc::new(Viewer::new(
+            codec,
+            Way::Rtc(Box::new(Rtp {
+                socket,
+                address,
+                max_playout_delay: self.settings.max_playout_delay,
+                mid: Mid::from(mid.trim()),
+                pt,
+                rtc: Mutex::new(rtc),
+            })),
+        ));
+        self.admit(&viewer);
         let server = self.clone();
         std::thread::spawn(move || {
             if let Err(e) = viewer.run() {
-                debug!("viewer: {e:#}");
+                warn!("WebRTC: {e:#}");
             }
-            let mut current = lock(&server.viewer);
-            if current.as_ref().is_some_and(|v| Arc::ptr_eq(v, &viewer)) {
-                info!("the page has gone");
-                *current = None;
-            }
+            server.dismiss(&viewer);
         });
         Ok(answer)
     }
+
+    /// Picks the first of our codecs that the browser takes too.
+    fn choose(&self, rtc: &mut Rtc, mid: Mid) -> Result<(Pt, Codec)> {
+        let writer = rtc
+            .writer(mid)
+            .context("the browser takes no video over WebRTC")?;
+        for &codec in &self.settings.codecs {
+            let best = writer
+                .payload_params()
+                .filter(|p| match codec {
+                    Codec::H264 => {
+                        p.spec().codec == RtcCodec::H264
+                            && p.spec().format.packetization_mode == Some(1)
+                    }
+                    Codec::Vp9 => {
+                        p.spec().codec == RtcCodec::Vp9
+                            && p.spec().format.profile_id.unwrap_or(0) == 0
+                    }
+                    Codec::Vp8 => p.spec().codec == RtcCodec::Vp8,
+                    Codec::Hevc => false,
+                })
+                // The H.264 profile is only a label here: browsers read the real one
+                // from the stream. The highest is the closest to what we encode.
+                .max_by_key(|p| p.spec().format.profile_level_id);
+            if let Some(params) = best {
+                return Ok((params.pt(), codec));
+            }
+        }
+        bail!("the browser takes none of our codecs over WebRTC")
+    }
+
+    /// Answers with a film that never ends.
+    fn media(self: &Arc<Self>, mut stream: TcpStream) -> Result<()> {
+        if self.settings.through == Through::Webrtc || !self.settings.codecs.contains(&Codec::H264)
+        {
+            write!(
+                stream,
+                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"
+            )?;
+            return Ok(());
+        }
+        info!("the page plays the picture as a film");
+        let (frames, incoming) = sync_channel(8);
+        let viewer = Arc::new(Viewer::new(
+            Codec::H264,
+            Way::Media(Film {
+                frames,
+                waiting: AtomicUsize::new(0),
+                last_key: Mutex::new(Instant::now()),
+            }),
+        ));
+        self.admit(&viewer);
+        let result = self.film(&mut stream, &viewer, &incoming);
+        self.dismiss(&viewer);
+        result
+    }
+
+    fn film(
+        &self,
+        stream: &mut TcpStream,
+        viewer: &Viewer,
+        incoming: &Receiver<EncodedFrame>,
+    ) -> Result<()> {
+        stream.set_nodelay(true)?;
+        let mut muxer: Option<mp4::Muxer> = None;
+        while !viewer.over.load(Ordering::Relaxed) {
+            let Ok(frame) = incoming.recv_timeout(Duration::from_millis(500)) else {
+                continue;
+            };
+            let mut out = Vec::new();
+            let muxer = match &mut muxer {
+                Some(muxer) => muxer,
+                None => {
+                    let new = mp4::Muxer::new(&frame.data, self.settings.size, frame.captured)?;
+                    write!(
+                        out,
+                        "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nCache-Control: no-store\r\n\
+                         Connection: close\r\n\r\n",
+                        new.content_type()
+                    )?;
+                    out.extend(new.header());
+                    muxer.insert(new)
+                }
+            };
+            out.extend(muxer.fragment(&frame.data, frame.key_frame, frame.captured));
+            stream.write_all(&out)?;
+            if let Way::Media(film) = &viewer.way {
+                film.waiting.fetch_sub(1, Ordering::Relaxed);
+            }
+        }
+        Ok(())
+    }
 }
 
-impl FrameSink for Server {
+/// Passes frames of one codec on to the open page.
+pub struct Feed {
+    server: Arc<Server>,
+    codec: Codec,
+}
+
+impl Feed {
+    /// Nobody, if the page has meanwhile asked for another codec.
+    fn viewer(&self) -> Option<Arc<Viewer>> {
+        lock(&self.server.viewer)
+            .clone()
+            .filter(|v| v.codec == self.codec)
+    }
+}
+
+impl FrameSink for Feed {
     fn push(&self, frame: EncodedFrame) {
         if frame.kind != Kind::Video {
             return;
         }
         let encoded = now_ns();
-        let Some(viewer) = lock(&self.viewer).clone() else {
-            return;
-        };
-        let (key, size) = (frame.key_frame, frame.data.len());
-        let captured = frame.captured;
+        let Some(viewer) = self.viewer() else { return };
+        let (key, size, captured) = (frame.key_frame, frame.data.len(), frame.captured);
         match viewer.send(frame) {
             Ok(true) => {
-                let mut stats = lock(&self.stats);
+                let mut stats = lock(&self.server.stats);
                 stats.frames += 1;
                 stats.key_frames += u32::from(key);
                 stats.bytes += size;
                 let us = encoded.saturating_sub(captured) / 1000;
                 stats.encode_us.push(us as u32);
+                let gap = captured.saturating_sub(stats.last) / 1_000_000;
+                if (25..95).contains(&gap) {
+                    stats.gaps.push(gap as u32);
+                }
+                stats.last = captured;
             }
             Ok(false) => {}
             Err(e) => debug!("picture not sent: {e:#}"),
@@ -223,147 +399,190 @@ impl FrameSink for Server {
 
     fn congested(&self) -> bool {
         // Nothing to encode for as long as nobody watches.
-        lock(&self.viewer)
-            .as_ref()
-            .is_none_or(|v| !lock(&v.connection).connected)
+        self.viewer().is_none_or(|v| v.congested())
     }
 
     fn needs_key_frame(&self) -> bool {
-        lock(&self.viewer)
-            .as_ref()
-            .is_some_and(|v| v.key_frame.load(Ordering::Relaxed))
+        self.viewer().is_some_and(|v| v.needs_key_frame())
     }
 }
 
 /// One browser that has the page open.
 struct Viewer {
+    codec: Codec,
+    /// Set until a key frame has gone out. Pictures build on each other, so there is no
+    /// use in sending others before.
+    key_frame: AtomicBool,
+    connected: AtomicBool,
+    over: AtomicBool,
+    way: Way,
+}
+
+enum Way {
+    Rtc(Box<Rtp>),
+    Media(Film),
+}
+
+struct Rtp {
     socket: UdpSocket,
     address: SocketAddr,
     max_playout_delay: Duration,
-    connection: Mutex<Connection>,
-    key_frame: AtomicBool,
-    over: AtomicBool,
+    mid: Mid,
+    pt: Pt,
+    rtc: Mutex<Rtc>,
 }
 
-struct Connection {
-    rtc: Rtc,
-    video: Option<(Mid, Pt)>,
-    connected: bool,
+struct Film {
+    frames: SyncSender<EncodedFrame>,
+    waiting: AtomicUsize,
+    last_key: Mutex<Instant>,
 }
+
+/// The player forgets old pictures only back to a key frame.
+const FILM_KEY_INTERVAL: Duration = Duration::from_secs(10);
 
 impl Viewer {
+    fn new(codec: Codec, way: Way) -> Self {
+        Self {
+            codec,
+            key_frame: AtomicBool::new(true),
+            connected: AtomicBool::new(matches!(way, Way::Media(_))),
+            over: AtomicBool::new(false),
+            way,
+        }
+    }
+
+    fn congested(&self) -> bool {
+        !self.connected.load(Ordering::Relaxed)
+            || matches!(&self.way, Way::Media(f) if f.waiting.load(Ordering::Relaxed) > 2)
+    }
+
+    fn needs_key_frame(&self) -> bool {
+        self.key_frame.load(Ordering::Relaxed)
+            || matches!(&self.way, Way::Media(f) if lock(&f.last_key).elapsed() > FILM_KEY_INTERVAL)
+    }
+
     /// Returns whether the picture went out.
     fn send(&self, frame: EncodedFrame) -> Result<bool> {
-        let mut connection = lock(&self.connection);
-        let (true, Some((mid, pt))) = (connection.connected, connection.video) else {
+        if !self.connected.load(Ordering::Relaxed) {
             return Ok(false);
-        };
-        // Pictures build on each other, so after a gap only a key frame makes sense.
-        if frame.key_frame {
-            self.key_frame.store(false, Ordering::Relaxed);
         }
-        let now = Instant::now();
-        let max = MediaTime::from_millis(self.max_playout_delay.as_millis() as u64);
-        let time = MediaTime::from_90khz(frame.captured / 1000 * 9 / 100);
-        connection
-            .rtc
-            .writer(mid)
-            .context("no video agreed")?
-            .playout_delay(MediaTime::from_millis(0), max)
-            .write(pt, now, time, frame.data)?;
-        connection.rtc.handle_input(Input::Timeout(now))?;
-        self.drain(&mut connection)?;
+        match &self.way {
+            Way::Rtc(rtp) => {
+                if frame.key_frame {
+                    self.key_frame.store(false, Ordering::Relaxed);
+                }
+                let mut rtc = lock(&rtp.rtc);
+                let now = Instant::now();
+                let max = MediaTime::from_millis(rtp.max_playout_delay.as_millis() as u64);
+                let time = MediaTime::from_90khz(frame.captured / 1000 * 9 / 100);
+                rtc.writer(rtp.mid)
+                    .context("no video agreed")?
+                    .playout_delay(MediaTime::from_millis(0), max)
+                    .write(rtp.pt, now, time, frame.data)?;
+                rtc.handle_input(Input::Timeout(now))?;
+                self.drain(rtp, &mut rtc)?;
+            }
+            Way::Media(film) => {
+                if frame.key_frame {
+                    self.key_frame.store(false, Ordering::Relaxed);
+                    *lock(&film.last_key) = Instant::now();
+                } else if self.key_frame.load(Ordering::Relaxed) {
+                    return Ok(false);
+                }
+                film.waiting.fetch_add(1, Ordering::Relaxed);
+                if film.frames.try_send(frame).is_err() {
+                    film.waiting.fetch_sub(1, Ordering::Relaxed);
+                    self.key_frame.store(true, Ordering::Relaxed);
+                    return Ok(false);
+                }
+            }
+        }
         Ok(true)
     }
 
     /// Sends what is due, and returns when there will be more.
-    fn drain(&self, connection: &mut Connection) -> Result<Instant> {
+    fn drain(&self, rtp: &Rtp, rtc: &mut Rtc) -> Result<Instant> {
         loop {
-            match connection.rtc.poll_output()? {
+            match rtc.poll_output()? {
                 Output::Timeout(at) => return Ok(at),
                 Output::Transmit(packet) => {
                     // Lost packets are asked for again.
-                    let _ = self.socket.send_to(&packet.contents, packet.destination);
+                    let _ = rtp.socket.send_to(&packet.contents, packet.destination);
                 }
-                Output::Event(event) => self.event(connection, event),
-            }
-        }
-    }
-
-    fn event(&self, connection: &mut Connection, event: Event) {
-        match event {
-            Event::Connected => {
-                info!("the page is connected");
-                connection.connected = true;
-                self.key_frame.store(true, Ordering::Relaxed);
-            }
-            Event::MediaAdded(media) => {
-                let Some(writer) = connection.rtc.writer(media.mid) else {
-                    return;
-                };
-                // The profile is only a label here: browsers read the real one from the
-                // stream. The highest one offered is the closest to what the encoder makes.
-                let best = writer
-                    .payload_params()
-                    .filter(|p| p.spec().codec == Codec::H264)
-                    .filter(|p| p.spec().format.packetization_mode == Some(1))
-                    .max_by_key(|p| p.spec().format.profile_level_id)
-                    .map(|p| p.pt());
-                match best {
-                    Some(pt) => connection.video = Some((media.mid, pt)),
-                    None => warn!("this browser cannot play H.264"),
+                Output::Event(Event::Connected) => {
+                    info!("the page is connected");
+                    self.connected.store(true, Ordering::Relaxed);
+                    self.key_frame.store(true, Ordering::Relaxed);
                 }
+                Output::Event(Event::KeyframeRequest(_)) => {
+                    self.key_frame.store(true, Ordering::Relaxed);
+                }
+                Output::Event(Event::IceConnectionStateChange(
+                    IceConnectionState::Disconnected,
+                )) => self.over.store(true, Ordering::Relaxed),
+                Output::Event(_) => {}
             }
-            Event::KeyframeRequest(_) => self.key_frame.store(true, Ordering::Relaxed),
-            Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
-                self.over.store(true, Ordering::Relaxed);
-            }
-            _ => {}
         }
     }
 
     fn run(&self) -> Result<()> {
+        let Way::Rtc(rtp) = &self.way else {
+            return Ok(());
+        };
         let started = Instant::now();
         let mut buffer = vec![0; 2048];
+        let mut heard = false;
         while !self.over.load(Ordering::Relaxed) {
-            let next = {
-                let mut connection = lock(&self.connection);
-                ensure!(
-                    connection.connected || started.elapsed() < Duration::from_secs(20),
-                    "the browser never connected"
+            if !self.connected.load(Ordering::Relaxed)
+                && started.elapsed() > Duration::from_secs(20)
+            {
+                bail!(
+                    "the browser never connected; {}",
+                    if heard {
+                        "it did send something"
+                    } else {
+                        "nothing came from it"
+                    }
                 );
-                connection
-                    .rtc
-                    .handle_input(Input::Timeout(Instant::now()))?;
-                self.drain(&mut connection)?
+            }
+            let next = {
+                let mut rtc = lock(&rtp.rtc);
+                rtc.handle_input(Input::Timeout(Instant::now()))?;
+                self.drain(rtp, &mut rtc)?
             };
             // Sending a picture can bring the next deadline forward, so do not sleep long.
             let wait = next
                 .saturating_duration_since(Instant::now())
                 .clamp(Duration::from_millis(1), Duration::from_millis(10));
-            self.socket.set_read_timeout(Some(wait))?;
-            let (n, source) = match self.socket.recv_from(&mut buffer) {
+            rtp.socket.set_read_timeout(Some(wait))?;
+            let (n, source) = match rtp.socket.recv_from(&mut buffer) {
                 Ok(got) => got,
-                Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::ConnectionRefused
+                    ) =>
+                {
                     continue;
                 }
-                Err(e) if e.kind() == ErrorKind::ConnectionRefused => continue,
                 Err(e) => return Err(e.into()),
             };
+            heard = true;
             let Ok(contents) = buffer[..n].try_into() else {
                 continue;
             };
-            let mut connection = lock(&self.connection);
-            connection.rtc.handle_input(Input::Receive(
+            let mut rtc = lock(&rtp.rtc);
+            rtc.handle_input(Input::Receive(
                 Instant::now(),
                 Receive {
                     proto: Protocol::Udp,
                     source,
-                    destination: self.address,
+                    destination: rtp.address,
                     contents,
                 },
             ))?;
-            self.drain(&mut connection)?;
+            self.drain(rtp, &mut rtc)?;
         }
         Ok(())
     }
@@ -433,7 +652,15 @@ mod tests {
 
     #[test]
     fn only_the_code_opens_the_page() {
-        let server = Server::start(0, Duration::ZERO, false).unwrap();
+        let server = Server::start(Settings {
+            port: 0,
+            through: Through::Auto,
+            codecs: vec![Codec::H264],
+            size: (64, 64),
+            max_playout_delay: Duration::ZERO,
+            print: false,
+        })
+        .unwrap();
         let ip = IpAddr::from([127, 0, 0, 1]);
         let ask = |method: &str, path: String| {
             let (method, body) = (method.into(), "{}".into());
@@ -445,6 +672,6 @@ mod tests {
             assert!(ask("POST", path.into()).unwrap().is_none());
         }
         assert!(ask("POST", format!("/{}/offer", server.code)).is_err());
-        assert!(server.congested() && !server.watched());
+        assert!(server.feed(Codec::H264).congested() && server.wanted().is_none());
     }
 }
