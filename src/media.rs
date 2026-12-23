@@ -137,7 +137,7 @@ impl Encoder {
 }
 
 /// An encoder that has proved to work on this computer.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EncoderChoice {
     pub codec: Codec,
     kind: Encoder,
@@ -204,6 +204,7 @@ impl EncoderChoice {
     }
 }
 
+#[derive(Clone, PartialEq)]
 pub struct VideoSettings {
     pub encoder: EncoderChoice,
     pub width: u32,
@@ -216,22 +217,59 @@ pub struct Pipeline {
     pipeline: gst::Pipeline,
     encoder: gst::Element,
     /// Keeps the screen capture session open.
-    _capture: Capture,
+    _capture: Arc<Capture>,
     skipped: Arc<AtomicU64>,
-    /// Dropped last, so that recording ends before the output goes.
-    _speaker: Option<Speaker>,
+    sink: Arc<dyn FrameSink>,
+    sound: Option<Sound>,
+}
+
+/// Records what the computer plays while it exists.
+struct Sound {
+    pipeline: gst::Pipeline,
+    /// Dropped after recording has ended.
+    _speaker: Speaker,
+}
+
+impl Sound {
+    fn start(sink: Arc<dyn FrameSink>) -> Result<Self> {
+        let speaker = Speaker::start()?;
+        let pipeline = parse(&audio_branch())?;
+        let this = Self {
+            pipeline,
+            _speaker: speaker,
+        };
+        deliver(&this.pipeline, "audio", Kind::Audio, sink)?;
+        this.pipeline.set_state(gst::State::Playing)?;
+        Ok(this)
+    }
+}
+
+impl Drop for Sound {
+    fn drop(&mut self) {
+        let _ = self.pipeline.set_state(gst::State::Null);
+    }
+}
+
+fn parse(description: &str) -> Result<gst::Pipeline> {
+    let pipeline = gst::parse::launch(description)?
+        .downcast::<gst::Pipeline>()
+        .map_err(|_| anyhow::anyhow!("not a pipeline"))?;
+    // Capture times must be on the clock `now_ns` reads.
+    pipeline.use_clock(Some(&gst::SystemClock::obtain()));
+    Ok(pipeline)
 }
 
 impl Pipeline {
     pub fn start(
-        capture: Capture,
+        capture: impl Into<Arc<Capture>>,
         video: &VideoSettings,
         audio: bool,
         sink: Arc<dyn FrameSink>,
     ) -> Result<Self> {
         info!(encoder = video.encoder.element, "encoding");
+        let capture = capture.into();
         // One frame of slack at most: an old picture is worth less than a new one.
-        let mut description = format!(
+        let description = format!(
             "{} ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 \
              {}! {} ! appsink name=video sync=false ",
             capture.source_element(video.width, video.height, video.fps),
@@ -242,20 +280,7 @@ impl Pipeline {
             },
             encode_branch(video)
         );
-        // A silent picture is better than none.
-        let speaker = audio.then(Speaker::start).and_then(|s| {
-            s.inspect_err(|e| warn!("the sound stays on this computer: {e:#}"))
-                .ok()
-        });
-        let audio = speaker.is_some();
-        if audio {
-            description.push_str(&audio_branch());
-        }
-        let pipeline = gst::parse::launch(&description)?
-            .downcast::<gst::Pipeline>()
-            .map_err(|_| anyhow::anyhow!("not a pipeline"))?;
-        // Capture times must be on the clock `now_ns` reads.
-        pipeline.use_clock(Some(&gst::SystemClock::obtain()));
+        let pipeline = parse(&description)?;
 
         let encoder = pipeline.by_name("encoder").context("no encoder")?;
         let skipped = Arc::new(AtomicU64::new(0));
@@ -270,12 +295,10 @@ impl Pipeline {
             follow_window(&pipeline, (video.width, video.height))?;
         }
         deliver(&pipeline, "video", Kind::Video, sink.clone())?;
-        if audio {
-            deliver(&pipeline, "audio", Kind::Audio, sink)?;
-        }
-        let this = Self {
+        let mut this = Self {
             pipeline,
-            _speaker: speaker,
+            sink,
+            sound: None,
             encoder,
             _capture: capture,
             skipped,
@@ -284,7 +307,27 @@ impl Pipeline {
             this.check()?;
             bail!("the video pipeline did not start");
         }
+        this.set_sound(audio);
         Ok(this)
+    }
+
+    /// Whether we record what the computer plays.
+    pub fn has_sound(&self) -> bool {
+        self.sound.is_some()
+    }
+
+    /// Whether the TV plays the sound, or this computer.
+    pub fn set_sound(&mut self, on_tv: bool) {
+        if on_tv == self.sound.is_some() {
+            return;
+        }
+        self.sound = None;
+        if on_tv {
+            // A silent picture is better than none.
+            self.sound = Sound::start(self.sink.clone())
+                .inspect_err(|e| warn!("the sound stays on this computer: {e:#}"))
+                .ok();
+        }
     }
 
     pub fn set_bitrate(&self, kbps: u32) {

@@ -118,10 +118,14 @@ class Channel:
 class Tv:
     def __init__(self, args):
         self.args = args
-        self.key = Ed25519PrivateKey.generate()
+        self.key = Ed25519PrivateKey.from_private_bytes(
+            hashlib.sha256(args.identity.encode()).digest()
+        ) if args.identity else Ed25519PrivateKey.generate()
         self.public = self.key.public_key().public_bytes(*RAW)
         self.id = b"AA:BB:CC:DD:EE:FF"
         self.known = {}
+        if args.known and os.path.exists(args.known):
+            self.known = {bytes.fromhex(k): bytes.fromhex(v) for k, v in json.load(open(args.known)).items()}
         self.sessions = 0
 
     def serve(self):
@@ -211,6 +215,8 @@ class Client:
         signed = hkdf(s["key"], "Pair-Setup-Controller-Sign-Salt", "Pair-Setup-Controller-Sign-Info") + them[1] + them[3]
         Ed25519PublicKey.from_public_bytes(them[3]).verify(them[10], signed)
         self.tv.known[them[1]] = them[3]
+        if self.tv.args.known:
+            json.dump({k.hex(): v.hex() for k, v in self.tv.known.items()}, open(self.tv.args.known, "w"))
         say(event="paired", name=them[17][7:].decode())
         signed = hkdf(s["key"], "Pair-Setup-Accessory-Sign-Salt", "Pair-Setup-Accessory-Sign-Info") + self.tv.id + self.tv.public
         us = tlv([(1, self.tv.id), (3, self.tv.public), (10, self.tv.key.sign(signed))])
@@ -347,6 +353,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--address", default="127.0.0.1")
 parser.add_argument("--port", type=int, default=7000)
 parser.add_argument("--pin", default="1234")
+parser.add_argument("--identity", help="any text; the same one gives the same keys")
+parser.add_argument("--known", help="remember who paired with us in this file")
 parser.add_argument("--save", help="write the received H.264 here")
 parser.add_argument("--stall", type=float, help="stop reading the picture after this many seconds")
 parser.add_argument("--drop", type=float, help="close everything after this many seconds")

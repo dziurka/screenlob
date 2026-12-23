@@ -23,7 +23,7 @@ use crate::media::{EncodedFrame, FrameSink, Kind, nal_kind, nal_units, now_ns};
 use control::Control;
 use pairing::{Credentials, cipher, derive};
 
-pub use pairing::Refused;
+pub use pairing::{Refused, Stranger};
 
 const PORT: u16 = 7000;
 const HEADER: usize = 128;
@@ -36,7 +36,10 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+#[derive(Debug, Clone)]
 pub struct Device {
+    /// Stays the same when the address changes.
+    pub id: String,
     pub name: String,
     pub model: String,
     pub addr: SocketAddr,
@@ -55,7 +58,20 @@ pub fn discover(wait: Duration) -> Result<Vec<Device>> {
             continue;
         };
         let name = service.get_fullname();
+        // Speakers take sound only.
+        const SCREEN: u64 = 1 << 7;
+        let features = service
+            .get_property_val_str("features")
+            .and_then(|f| f.split(',').next()?.strip_prefix("0x"))
+            .and_then(|f| u64::from_str_radix(f, 16).ok());
+        if features.is_some_and(|f| f & SCREEN == 0) {
+            continue;
+        }
         let device = Device {
+            id: service
+                .get_property_val_str("deviceid")
+                .unwrap_or(name)
+                .to_owned(),
             name: name.split("._airplay.").next().unwrap_or(name).to_owned(),
             model: service
                 .get_property_val_str("model")
@@ -113,6 +129,12 @@ fn paired() -> Result<BTreeMap<String, Credentials>> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
         Err(e) => Err(e.into()),
     }
+}
+
+/// Whether we have paired with this TV before.
+pub fn is_paired(id: &str, addr: SocketAddr) -> bool {
+    let ip = addr.ip().to_string();
+    paired().is_ok_and(|all| all.keys().any(|k| k.eq_ignore_ascii_case(id) || *k == ip))
 }
 
 /// A TV we are paired with.

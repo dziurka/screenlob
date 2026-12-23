@@ -20,6 +20,8 @@ pub struct Stream {
     node: u32,
     session: Proxy<'static>,
     closed: Arc<AtomicBool>,
+    /// The monitors there were before we added one.
+    before: Option<HashSet<String>>,
 }
 
 fn session(connection: &Connection) -> Result<Proxy<'static>> {
@@ -90,6 +92,7 @@ impl Stream {
             node: 0,
             session,
             closed,
+            before: before.clone(),
         };
         this.session.call::<_, _, ()>("Start", &())?;
         let node = added
@@ -129,10 +132,13 @@ type Mode = (
 );
 type Properties = std::collections::HashMap<String, OwnedValue>;
 
+/// Which one it is (first its connector), and what it can show.
+type Connected = ((String, String, String, String), Vec<Mode>, Properties);
+
 #[derive(Deserialize, Type)]
 struct State {
     serial: u32,
-    monitors: Vec<((String, String, String, String), Vec<Mode>, Properties)>,
+    monitors: Vec<Connected>,
     logical: Vec<Logical>,
     properties: Properties,
 }
@@ -309,6 +315,20 @@ impl Drop for Stream {
     fn drop(&mut self) {
         // Also ends the thread that waits for the end.
         let _ = self.session.call::<_, _, ()>("Stop", &());
+        // GNOME ends other recordings when it takes a monitor away, which it does a little
+        // later. Wait for that, since a new recording may come next.
+        let Some(before) = &self.before else { return };
+        let Ok(monitors) = Monitors::new(self.session.connection()) else {
+            return;
+        };
+        let until = Instant::now() + Duration::from_secs(1);
+        while Instant::now() < until
+            && monitors
+                .connectors()
+                .is_ok_and(|now| !now.is_subset(before))
+        {
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 # Screenlob
 
-Casts a GNOME screen to Google Cast devices with low delay. A Rust engine with a command line for now; a GNOME extension and AirPlay are meant to be built on top.
+Casts a GNOME screen to Google Cast devices with low delay. Also to AirPlay TVs. A Rust engine with a command line, and a service on the session bus that a GNOME extension controls.
 
 ## Use
 
@@ -46,10 +46,15 @@ screenlob moonlight --stats          # then open Moonlight on the TV and start "
 
 Serves the screen to the [Moonlight](https://moonlight-stream.org) app, the way Sunshine does. The first time, Moonlight shows a PIN to type in the terminal. Quit Sunshine first: both use ports 47984 to 48010. Picture only, 8-bit H.264; no sound, keyboard or mouse yet. Tested with `tools/fake_moonlight.py`, not yet with the real app.
 
+### As a service
+
+`screenlob serve` waits on the session bus as `org.screenlob.Engine1` and does what the desktop says: finds TVs, casts to one at a time, asks for the PIN, switches between an extra monitor, a mirrored monitor and a single window, and connects again for 30 seconds when the TV goes away, while the extra monitor stays. Try it with `busctl --user introspect org.screenlob.Engine1 /org/screenlob/Engine1`. With `data/org.screenlob.Engine1.service` in `/usr/share/dbus-1/services` it starts by itself when a program needs it, and it ends after a minute without work.
+
 ## How it works
 
 - `cast/`: control channel, session set-up and the Cast Streaming transport. This is the live mirroring protocol browsers use (app `0F5096E8`), ported from the documents and code of [Open Screen](https://chromium.googlesource.com/openscreen/+/HEAD/cast/). The default media receiver is not used, because it buffers for seconds.
 - `web/`: the page, a small web server for it, and WebRTC with [str0m](https://github.com/algesten/str0m).
+- `service.rs` is the bus interface, `engine.rs` one cast from start to stop over any protocol, `tv.rs` the TVs we know.
 - `airplay/`: pairing, encrypted control channel and the picture stream. Formats follow [omarchy-airplay](https://github.com/jonspinks/omarchy-airplay).
 - `moonlight/`: pairing, session set-up, control connection and video with parity packets. Formats follow [Moonshine](https://github.com/hgaiser/moonshine) and [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c).
 - `media.rs`: GStreamer pipeline, from capture to encoded frames. It delivers to the `FrameSink` trait and knows nothing about the protocols.

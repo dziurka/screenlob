@@ -10,7 +10,7 @@ anyhow = "1"
 aws-lc-rs = "1"
 clap = { version = "4", features = ["derive"] }
 ctr = "0.9"
-ctrlc = "3"
+ctrlc = { version = "3", features = ["termination"] }
 fec-rs = "0.1"
 gstreamer = { version = "0.24", features = ["v1_22"] }
 gstreamer-app = "0.24"

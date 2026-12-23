@@ -10,7 +10,7 @@ mod wire;
 use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tracing::{info, warn};
@@ -41,7 +41,7 @@ const VIDEO_PAYLOAD_TYPE: u8 = 96;
 #[derive(Debug, Clone)]
 pub struct Device {
     /// Stays the same whatever network interface the device was seen on.
-    id: String,
+    pub id: String,
     pub name: String,
     pub model: String,
     pub addr: SocketAddr,
@@ -59,6 +59,14 @@ pub fn discover(wait: Duration) -> Result<Vec<Device>> {
         let Some(ip) = service.get_addresses_v4().into_iter().next() else {
             continue;
         };
+        // Speakers take sound only.
+        const PICTURE: u32 = 1;
+        let abilities = service
+            .get_property_val_str("ca")
+            .and_then(|c| c.parse::<u32>().ok());
+        if abilities.is_some_and(|a| a & PICTURE == 0) {
+            continue;
+        }
         let device = Device {
             id: service
                 .get_property_val_str("id")
@@ -220,6 +228,16 @@ impl Connection {
     }
 }
 
+/// Somebody closed our app on the device, or started another.
+#[derive(Debug)]
+pub struct EndedOnTv;
+
+impl std::fmt::Display for EndedOnTv {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ended on the TV")
+    }
+}
+
 /// An app we started on the device. Dropping it stops the app.
 pub struct RunningApp {
     connection: Connection,
@@ -239,14 +257,14 @@ impl RunningApp {
                         && m.source == self.app.transport_id
                         && message_type(&m.body) == "CLOSE" =>
                 {
-                    bail!("the device ended the session")
+                    return Err(anyhow!("the device ended the session").context(EndedOnTv));
                 }
                 Ok(m)
                     if message_type(&m.body) == "RECEIVER_STATUS"
                         && running_app(&m.body, self.app_id)
                             .is_none_or(|a| a.session_id != self.app.session_id) =>
                 {
-                    bail!("the device switched to something else")
+                    return Err(anyhow!("the device switched to something else").context(EndedOnTv));
                 }
                 Ok(_) => {}
                 Err(TryRecvError::Empty) => return Ok(()),

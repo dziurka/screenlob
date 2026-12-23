@@ -22,7 +22,7 @@ use str0m::rtp::Extension;
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
 use tracing::{debug, info, warn};
 
-use crate::media::{Codec, EncodedFrame, FrameSink, Kind, now_ns};
+use crate::media::{self, Codec, EncodedFrame, EncoderChoice, FrameSink, Kind, now_ns};
 
 const PAGE: &str = include_str!("page.html");
 const MAX_REQUEST: usize = 256 * 1024;
@@ -78,6 +78,33 @@ pub struct Stats {
     last: u64,
 }
 
+/// Where the page is, unless that is taken.
+pub const PORT: u16 = 8770;
+
+/// Encoders for the page, best first.
+pub fn encoders(codec: Option<Codec>) -> Result<Vec<EncoderChoice>> {
+    let mut found = match codec {
+        Some(codec) => media::find_encoders(&[codec]),
+        None => media::find_encoders(&[Codec::H264, Codec::Vp9, Codec::Vp8]),
+    };
+    // VP9 looks better than VP8, but not many GPUs encode it, and a CPU struggles with it.
+    found.sort_by_key(|e| !e.uses_gpu());
+    ensure!(
+        !found.is_empty(),
+        "no working video encoder; install the GStreamer VA, x264 or VPX plugin"
+    );
+    Ok(found)
+}
+
+/// In kbit/s. Devices that take only VP8 decode it without help from the hardware. The S90F
+/// falls behind above some 10 Mbit/s, and encoders overshoot.
+pub fn bitrate(codec: Codec) -> u32 {
+    match codec {
+        Codec::Vp8 => 6_000,
+        _ => 20_000,
+    }
+}
+
 impl Server {
     pub fn start(mut settings: Settings) -> Result<Arc<Self>> {
         let port = settings.port;
@@ -120,6 +147,13 @@ impl Server {
     /// Whether anybody has opened the page yet.
     pub fn opened(&self) -> bool {
         self.opened.load(Ordering::Relaxed)
+    }
+
+    /// Whether a page is showing the picture now.
+    pub fn showing(&self) -> bool {
+        lock(&self.viewer)
+            .as_ref()
+            .is_some_and(|v| v.connected.load(Ordering::Relaxed))
     }
 
     /// The codec the open page needs, if there is one.

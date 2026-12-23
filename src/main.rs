@@ -2,10 +2,13 @@ mod airplay;
 mod capture;
 mod cast;
 mod delay;
+mod engine;
 mod media;
 mod moonlight;
 mod rate;
+mod service;
 mod sound;
+mod tv;
 mod web;
 
 use std::net::{IpAddr, SocketAddr, UdpSocket};
@@ -47,6 +50,8 @@ enum Command {
     },
     /// Show the screen on a device until Ctrl+C
     Cast(CastArgs),
+    /// Wait on the session bus for the desktop to say what to show where
+    Serve,
     /// Show the screen on an AirPlay TV until Ctrl+C
     Airplay(AirplayArgs),
     /// Serve the screen to the Moonlight app, which shows it with less delay than Cast
@@ -173,7 +178,7 @@ struct WebArgs {
     /// The longest the browser may keep a picture back to smooth out motion, in milliseconds
     #[arg(long, default_value_t = 0)]
     smooth: u16,
-    #[arg(long, default_value_t = 8770)]
+    #[arg(long, default_value_t = web::PORT)]
     port: u16,
     /// Stop after this many seconds
     #[arg(long)]
@@ -207,6 +212,7 @@ fn main() -> Result<()> {
         Command::List => list(),
         Command::Probe { device } => probe(&device),
         Command::Cast(args) => cast(&args),
+        Command::Serve => service::run(),
         Command::Airplay(args) => airplay(&args),
         Command::Moonlight(args) => serve_moonlight(&args),
         Command::Web(args) => serve_web(&args),
@@ -554,15 +560,7 @@ fn local_address() -> Option<IpAddr> {
 fn serve_web(args: &WebArgs) -> Result<()> {
     gstreamer::init()?;
     let stop = stop_flag()?;
-    let mut encoders = match args.codec {
-        Some(codec) => media::find_encoders(&[codec]),
-        None => media::find_encoders(&[Codec::H264, Codec::Vp9, Codec::Vp8]),
-    };
-    // VP9 looks better than VP8, but not many GPUs encode it, and a CPU struggles with it.
-    encoders.sort_by_key(|e| !e.uses_gpu());
-    if encoders.is_empty() {
-        bail!("no working video encoder; install the GStreamer VA, x264 or VPX plugin");
-    }
+    let encoders = web::encoders(args.codec)?;
     let device = args.device.as_deref().map(find).transpose()?;
     let mut capture = Some(Capture::open(&args.source, args.choose)?);
     let server = web::Server::start(web::Settings {
@@ -612,18 +610,14 @@ fn serve_web(args: &WebArgs) -> Result<()> {
                 Some(capture) => capture,
                 None => Capture::open(&args.source, false)?,
             };
-            // Devices that take only VP8 decode it without help from the hardware. The S90F
-            // falls behind above some 10 Mbit/s, and encoders overshoot.
-            let bitrate = args.bitrate.unwrap_or(match encoder.codec {
-                Codec::Vp8 => 6,
-                _ => 20,
-            });
             let settings = VideoSettings {
                 encoder,
                 width: args.size.0,
                 height: args.size.1,
                 fps: args.fps,
-                bitrate_kbps: bitrate * 1000,
+                bitrate_kbps: args
+                    .bitrate
+                    .map_or(web::bitrate(encoder.codec), |b| b * 1000),
             };
             let feed = server.feed(encoder.codec);
             let started = Pipeline::start(capture, &settings, !args.no_sound, feed)?;

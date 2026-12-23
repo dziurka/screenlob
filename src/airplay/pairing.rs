@@ -64,6 +64,16 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
+/// The TV has other keys than when we paired. It was reset, or it is another one.
+#[derive(Debug)]
+pub struct Stranger;
+
+impl std::fmt::Display for Stranger {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("this is not the TV we paired with")
+    }
+}
+
 fn encode(items: &[(u8, &[u8])]) -> Vec<u8> {
     let mut out = Vec::new();
     for (tag, value) in items {
@@ -145,7 +155,7 @@ fn verify(public: &[u8], message: &[u8], signature: &[u8]) -> Result<()> {
     signature::UnparsedPublicKey::new(&signature::ED25519, public)
         .verify(message, signature)
         .ok()
-        .context("this is not the TV we paired with")
+        .context(Stranger)
 }
 
 fn sha512(parts: &[&[u8]]) -> Vec<u8> {

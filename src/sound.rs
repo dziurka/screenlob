@@ -10,8 +10,9 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail, ensure};
 use tracing::warn;
 
-/// The name PipeWire knows our output by.
-pub const OUTPUT: &str = crate::ID;
+/// The name PipeWire knows our output by. Our own recording goes by the name of the program,
+/// so it has to be another one.
+pub const OUTPUT: &str = concat!(env!("CARGO_PKG_NAME"), "-output");
 const CHOSEN: &str = "default.configured.audio.sink";
 
 /// While this exists, sound goes to our output.

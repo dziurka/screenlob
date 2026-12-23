@@ -119,6 +119,10 @@ impl Capture {
         }
     }
 
+    pub fn window_exists(id: u64) -> bool {
+        shell::has_window(id)
+    }
+
     pub fn is_window(&self) -> bool {
         matches!(self.source, Source::Window(_))
     }
