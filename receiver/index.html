@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Screenlob</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none }
+  video { position: fixed; width: 100vw; height: 100vh; object-fit: contain }
+  h1 { position: fixed; width: 100vw; top: 42vh; margin: 0; text-align: center;
+    color: #eee; font: 500 9vh sans-serif }
+  .on h1, body:not(.on) video { visibility: hidden }
+</style>
+<h1>Screenlob</h1>
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<script src="player.js"></script>
+<script>
+// The page a TV opens for Screenlob. It loads nothing from the computer: the two talk over
+// the Cast connection, which is encrypted, and then the picture comes over WebRTC, which is
+// encrypted for this one page only.
+//
+// Everybody gets this page from the same place, whatever version of the engine they have.
+// So it has to keep working with every engine that says `start` with this version.
+var VERSION = 1
+var CHANNEL = 'urn:x-cast:org.screenlob'
+var context = cast.framework.CastReceiverContext.getInstance()
+// Who we talk to, the start we answered, and what waits for an answer to its offer.
+var sender, session, waiting, offers = 0, leaving
+
+function tell(message) {
+  if (sender) context.sendCustomMessage(CHANNEL, sender, message)
+}
+var link = {
+  say: function (what) { tell({ type: 'log', what: what }) },
+  late: function () { tell({ type: 'late' }) },
+  lost: function () { connect(session) },
+  offer: function (description) {
+    return new Promise(function (resolve, reject) {
+      waiting = { id: ++offers, resolve: resolve, reject: reject }
+      tell({ type: 'offer', id: offers, description: { type: description.type, sdp: description.sdp } })
+      setTimeout(reject, 8000, new Error('no answer'))
+    })
+  }
+}
+window.onerror = function (message) { link.say({ error: String(message) }) }
+
+async function connect(of) {
+  document.body.className = ''
+  while (of === session) {
+    try {
+      await webrtc(link)
+      if (of === session) document.body.className = 'on'
+      return
+    } catch (e) {
+      link.say({ webrtc_failed: e.message })
+      await new Promise(function (resolve) { setTimeout(resolve, 500) })
+    }
+  }
+}
+
+context.addCustomMessageListener(CHANNEL, function (event) {
+  var message = event.data
+  if (message.type === 'start') {
+    // The computer repeats it until it hears from us.
+    if (message.session === session) return
+    sender = event.senderId
+    session = message.session
+    clearTimeout(leaving)
+    if (message.version !== VERSION) return tell({ type: 'unsupported', version: VERSION })
+    link.say({ browser: navigator.userAgent, screen: innerWidth + 'x' + innerHeight + '@' + devicePixelRatio })
+    link.say(abilities())
+    connect(session)
+    return
+  }
+  // Others on the network can join a Cast app. They get no say here.
+  if (event.senderId !== sender || !waiting || message.id !== waiting.id) return
+  if (message.type === 'answer') waiting.resolve(message.description)
+  if (message.type === 'refused') waiting.reject(new Error(message.why))
+})
+
+// The computer may come back after a break in the network, so do not leave at once.
+context.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, function (event) {
+  if (event.senderId !== sender) return
+  clearTimeout(leaving)
+  leaving = setTimeout(function () { context.stop() }, 35000)
+})
+
+var namespaces = {}
+namespaces[CHANNEL] = cast.framework.system.MessageType.JSON
+context.start({ customNamespaces: namespaces, disableIdleTimeout: true, skipPlayersLoad: true })
+// Not before the start, or the Cast library would take them for its own player.
+document.body.appendChild(video)
+</script>

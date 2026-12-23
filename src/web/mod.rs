@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
+use serde_json::{Value, json};
 use str0m::change::SdpOffer;
 use str0m::format::Codec as RtcCodec;
 use str0m::media::{Frequency, MediaTime, Mid, Pt};
@@ -25,6 +26,8 @@ use tracing::{debug, info, warn};
 use crate::media::{self, Codec, EncodedFrame, EncoderChoice, FrameSink, Kind, now_ns};
 
 const PAGE: &str = include_str!("page.html");
+/// The part that our receiver page has too.
+const PLAYER: &str = include_str!("../../receiver/player.js");
 const MAX_REQUEST: usize = 256 * 1024;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -41,13 +44,16 @@ pub enum Through {
 }
 
 pub struct Settings {
-    pub port: u16,
+    /// Where the page is served. Nothing listens without it.
+    pub port: Option<u16>,
     pub through: Through,
     /// What we can encode, best first.
     pub codecs: Vec<Codec>,
     pub size: (u32, u32),
     /// The longest a browser may keep a picture back to smooth out motion.
     pub max_playout_delay: Duration,
+    /// The TV. Nobody else gets an answer, even with the right address.
+    pub only: Option<IpAddr>,
     /// Whether to offer sound.
     pub sound: bool,
     /// Print what the page measures.
@@ -119,10 +125,13 @@ pub fn bitrate(codec: Codec) -> u32 {
 
 impl Server {
     pub fn start(mut settings: Settings) -> Result<Arc<Self>> {
-        let port = settings.port;
-        let listener =
-            TcpListener::bind(("0.0.0.0", port)).with_context(|| format!("port {port}"))?;
-        settings.port = listener.local_addr()?.port();
+        let listener = settings
+            .port
+            .map(|p| TcpListener::bind(("0.0.0.0", p)).with_context(|| format!("port {p}")))
+            .transpose()?;
+        if let Some(listener) = &listener {
+            settings.port = Some(listener.local_addr()?.port());
+        }
         // No letters that look alike, since somebody may have to type it with a remote.
         let letters = b"abcdefghjkmnpqrstuvwxyz";
         let server = Arc::new(Self {
@@ -135,10 +144,23 @@ impl Server {
             stats: Mutex::default(),
             shown: Mutex::default(),
         });
-        let shared = server.clone();
+        let Some(listener) = listener else {
+            return Ok(server);
+        };
+        // The port closes when nobody uses the server any more.
+        let shared = Arc::downgrade(&server);
+        listener.set_nonblocking(true)?;
         std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                let server = shared.clone();
+            while let Some(server) = shared.upgrade() {
+                let Ok((stream, from)) = listener.accept() else {
+                    drop(server);
+                    std::thread::sleep(Duration::from_millis(20));
+                    continue;
+                };
+                if server.settings.only.is_some_and(|tv| tv != from.ip()) {
+                    warn!("turned away {}, which is not the TV", from.ip());
+                    continue;
+                }
                 std::thread::spawn(move || {
                     if let Err(e) = server.connection(stream) {
                         debug!("web request failed: {e:#}");
@@ -152,7 +174,7 @@ impl Server {
     pub fn address(&self, ip: IpAddr) -> String {
         format!(
             "http://{}/{}",
-            SocketAddr::new(ip, self.settings.port),
+            SocketAddr::new(ip, self.settings.port.unwrap_or_default()),
             self.code
         )
     }
@@ -238,36 +260,81 @@ impl Server {
         Ok(match (request.method.as_str(), path) {
             ("GET", "" | "/") => {
                 self.opened.store(true, Ordering::Relaxed);
-                Some(("text/html", PAGE.replace("{{NAME}}", crate::NAME)))
+                Some((
+                    "text/html",
+                    PAGE.replace("{{NAME}}", crate::NAME)
+                        .replace("{{PLAYER}}", PLAYER),
+                ))
             }
             ("POST", "/offer") => {
                 let answer = self.answer(&request.body, local)?;
                 Some(("application/json", answer))
             }
             ("POST", "/late") => {
-                if let Some(Way::Rtc(rtp)) = lock(&self.viewer).as_deref().map(|v| &v.way) {
-                    lock(&rtp.brake).until = Some(Instant::now() + Brake::HOLD);
-                    lock(&self.stats).late += 1;
-                }
+                self.slow_down();
                 Some(("text/plain", String::new()))
             }
             ("POST", "/log") => {
-                let text: String = request.body.chars().filter(|c| !c.is_control()).collect();
-                if let Some(shown) = shown(&text) {
-                    *lock(&self.shown) = Some(shown);
-                }
-                if self.settings.print
-                    || text.contains("\"error\"")
-                    || text.contains("\"webrtc_failed\"")
-                {
-                    println!("  page: {text}");
-                } else {
-                    debug!("page: {text}");
-                }
+                self.note(&request.body);
                 Some(("text/plain", String::new()))
             }
             _ => None,
         })
+    }
+
+    /// The page is behind.
+    fn slow_down(&self) {
+        if let Some(Way::Rtc(rtp)) = lock(&self.viewer).as_deref().map(|v| &v.way) {
+            lock(&rtp.brake).until = Some(Instant::now() + Brake::HOLD);
+            lock(&self.stats).late += 1;
+        }
+    }
+
+    /// Something for the log from the page.
+    fn note(&self, text: &str) {
+        let text: String = text.chars().filter(|c| !c.is_control()).collect();
+        if let Some(shown) = shown(&text) {
+            *lock(&self.shown) = Some(shown);
+        }
+        if self.settings.print || text.contains("\"error\"") || text.contains("\"webrtc_failed\"") {
+            println!("  page: {text}");
+        } else {
+            debug!("page: {text}");
+        }
+    }
+
+    /// Answers what the page of our own receiver app said over the Cast connection. There is
+    /// no other way to get at the picture then: nothing listens on the network, and only the
+    /// page that made the offer has the key to what goes out.
+    pub fn respond(self: &Arc<Self>, said: &Value, local: IpAddr) -> Option<Value> {
+        match said["type"].as_str()? {
+            "offer" => {
+                let id = &said["id"];
+                let answer = self.answer(&said["description"].to_string(), local);
+                let answer = answer.and_then(|a| Ok(serde_json::from_str::<Value>(&a)?));
+                Some(match answer {
+                    Ok(answer) => json!({"type": "answer", "id": id, "description": answer}),
+                    Err(e) => {
+                        warn!("offer from the page: {e:#}");
+                        json!({"type": "refused", "id": id, "why": format!("{e:#}")})
+                    }
+                })
+            }
+            "late" => {
+                self.slow_down();
+                None
+            }
+            "log" => {
+                self.opened.store(true, Ordering::Relaxed);
+                self.note(&said["what"].to_string());
+                None
+            }
+            "unsupported" => {
+                warn!("the receiver page does not know this version of the engine");
+                None
+            }
+            _ => None,
+        }
     }
 
     /// Makes `viewer` the one that gets the picture. The newest wins, for example after the
@@ -346,12 +413,14 @@ impl Server {
             })),
         ));
         self.admit(&viewer);
-        let server = self.clone();
+        let server = Arc::downgrade(self);
         std::thread::spawn(move || {
             if let Err(e) = viewer.run() {
                 warn!("WebRTC: {e:#}");
             }
-            server.dismiss(&viewer);
+            if let Some(server) = server.upgrade() {
+                server.dismiss(&viewer);
+            }
         });
         Ok(answer)
     }
@@ -446,6 +515,14 @@ impl Server {
             }
         }
         Ok(())
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        if let Some(viewer) = lock(&self.viewer).take() {
+            viewer.over.store(true, Ordering::Relaxed);
+        }
     }
 }
 
@@ -826,6 +903,37 @@ mod tests {
     }
 
     #[test]
+    fn answers_only_the_tv_and_closes_the_port() {
+        let start = |only: &str| {
+            Server::start(Settings {
+                port: Some(0),
+                through: Through::Auto,
+                codecs: vec![Codec::H264],
+                size: (1920, 1080),
+                max_playout_delay: Duration::ZERO,
+                only: Some(only.parse().unwrap()),
+                sound: false,
+                print: false,
+            })
+            .unwrap()
+        };
+        let ask = |server: &Server| {
+            let mut stream =
+                TcpStream::connect(("127.0.0.1", server.settings.port.unwrap())).unwrap();
+            let _ = write!(stream, "GET /{} HTTP/1.1\r\n\r\n", server.code);
+            let mut start = [0; 12];
+            stream.read_exact(&mut start).map(|()| start)
+        };
+        assert_eq!(&ask(&start("127.0.0.1")).unwrap(), b"HTTP/1.1 200");
+        let server = start("192.0.2.1");
+        assert!(ask(&server).is_err());
+        let port = server.settings.port.unwrap();
+        drop(server);
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    }
+
+    #[test]
     fn finds_how_well_it_goes() {
         assert_eq!(shown(r#"{"fps":58,"shown_ms":50}"#), Some((58, 50)));
         assert_eq!(shown(r#"{"fps":0,"shown_ms":null}"#), None);
@@ -866,12 +974,13 @@ mod tests {
     #[test]
     fn only_the_code_opens_the_page() {
         let server = Server::start(Settings {
-            port: 0,
+            port: Some(0),
             through: Through::Auto,
             codecs: vec![Codec::H264],
             size: (64, 64),
             sound: true,
             max_playout_delay: Duration::ZERO,
+            only: None,
             print: false,
         })
         .unwrap();

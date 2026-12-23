@@ -22,6 +22,12 @@ use sender::{StreamConfig, Transport};
 const NS_RECEIVER: &str = "urn:x-cast:com.google.cast.receiver";
 const NS_WEBRTC: &str = "urn:x-cast:com.google.cast.webrtc";
 const MIRRORING_APP: &str = "0F5096E8";
+/// The ID that Google gave to our own receiver app, whose page is in `receiver/`. This is the
+/// only place to put it. Empty until the app is registered; DashCast does the work then.
+const RECEIVER_APP: &str = "";
+/// Overrides it, to try an app that is not published yet. `dashcast` means DashCast.
+const RECEIVER_VARIABLE: &str = "SCREENLOB_RECEIVER";
+const NS_OURS: &str = "urn:x-cast:org.screenlob";
 /// DashCast, a public receiver app that opens any web page. Run by volunteers:
 /// <https://github.com/madmod/dashcast>.
 const PAGE_APP: &str = "84912283";
@@ -90,6 +96,12 @@ pub fn discover(wait: Duration) -> Result<Vec<Device>> {
     Ok(devices)
 }
 
+/// Our own receiver app, if there is one.
+pub fn receiver() -> Option<String> {
+    let id = std::env::var(RECEIVER_VARIABLE).unwrap_or_else(|_| RECEIVER_APP.into());
+    (!id.is_empty() && id != "dashcast").then_some(id)
+}
+
 pub struct Offer {
     pub codecs: Vec<Codec>,
     pub width: u32,
@@ -136,14 +148,15 @@ impl Connection {
         self.channel.local_addr.ip()
     }
 
-    /// Whether the device can show a live screen, and whether it can open a web page.
+    /// Whether the device can show a live screen, and whether it can open our page.
     pub fn abilities(&mut self) -> Result<(bool, bool)> {
+        let page = receiver().unwrap_or_else(|| PAGE_APP.into());
         let reply = self.request(json!({
             "type": "GET_APP_AVAILABILITY",
-            "appId": [MIRRORING_APP, PAGE_APP],
+            "appId": [MIRRORING_APP, page],
         }))?;
         let has = |app: &str| reply["availability"][app] == "APP_AVAILABLE";
-        Ok((has(MIRRORING_APP), has(PAGE_APP)))
+        Ok((has(MIRRORING_APP), has(&page)))
     }
 
     pub fn status(&mut self) -> Result<Value> {
@@ -200,7 +213,12 @@ impl Connection {
         Ok(app)
     }
 
-    fn launch(mut self, app_id: &'static str) -> Result<RunningApp> {
+    /// Starts our own receiver app. What its page says comes out of `RunningApp::check`.
+    pub fn open_receiver(self, id: &str) -> Result<RunningApp> {
+        self.launch(id)
+    }
+
+    fn launch(mut self, app_id: &str) -> Result<RunningApp> {
         let id = self.next_request;
         self.next_request += 1;
         self.channel.send(
@@ -223,7 +241,7 @@ impl Connection {
         Ok(RunningApp {
             connection: self,
             app,
-            app_id,
+            app_id: app_id.to_owned(),
         })
     }
 }
@@ -242,13 +260,20 @@ impl std::fmt::Display for EndedOnTv {
 pub struct RunningApp {
     connection: Connection,
     app: App,
-    app_id: &'static str,
+    app_id: String,
 }
 
 impl RunningApp {
-    /// Returns an error once the app is gone.
-    pub fn check(&self) -> Result<()> {
+    /// Says something to the page of our own receiver app.
+    pub fn tell(&self, body: &Value) -> Result<()> {
+        let to = &self.app.transport_id;
+        self.connection.channel.send(to, NS_OURS, body)
+    }
+
+    /// Returns what our own page has said since, or an error once the app is gone.
+    pub fn check(&self) -> Result<Vec<Value>> {
         use std::sync::mpsc::TryRecvError;
+        let mut said = Vec::new();
         loop {
             match self.connection.channel.incoming.try_recv() {
                 // A page that has replaced the app's own one closes the app's connection.
@@ -261,13 +286,16 @@ impl RunningApp {
                 }
                 Ok(m)
                     if message_type(&m.body) == "RECEIVER_STATUS"
-                        && running_app(&m.body, self.app_id)
+                        && running_app(&m.body, &self.app_id)
                             .is_none_or(|a| a.session_id != self.app.session_id) =>
                 {
                     return Err(anyhow!("the device switched to something else").context(EndedOnTv));
                 }
+                Ok(m) if m.namespace == NS_OURS && m.source == self.app.transport_id => {
+                    said.push(m.body);
+                }
                 Ok(_) => {}
-                Err(TryRecvError::Empty) => return Ok(()),
+                Err(TryRecvError::Empty) => return Ok(said),
                 Err(TryRecvError::Disconnected) => bail!("lost the connection to the device"),
             }
         }

@@ -3,6 +3,8 @@ name = "screenlob"
 version = "0.1.0"
 edition = "2024"
 description = "Low-latency GNOME screen casting to TVs"
+license = "GPL-3.0"
+repository = "https://github.com/dziurka/screenlob"
 
 [dependencies]
 aes = "0.8"

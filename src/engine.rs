@@ -14,6 +14,7 @@ use crate::cast::{self, Connection, EndedOnTv, Offer};
 use crate::media::{
     self, Codec, EncodedFrame, EncoderChoice, FrameSink, Kind, Pipeline, SoundFormat, VideoSettings,
 };
+use crate::page::Page;
 use crate::rate::RateControl;
 use crate::tv::Tv;
 use crate::{airplay, fit, web};
@@ -189,7 +190,7 @@ trait Link: Send {
 
 struct WebLink {
     server: Arc<web::Server>,
-    app: cast::RunningApp,
+    app: Page,
     codec: Codec,
     settings: VideoSettings,
     last_shown: Instant,
@@ -399,11 +400,12 @@ impl Connector {
                 Some(server) => server.clone(),
                 None => {
                     let settings = |port| web::Settings {
-                        port,
+                        port: cast::receiver().is_none().then_some(port),
                         through: web::Through::Webrtc,
                         codecs: encoders.iter().map(|e| e.codec).collect(),
                         size: self.options.size,
                         max_playout_delay: Duration::ZERO,
+                        only: Some(addr.ip()),
                         sound: true,
                         print: false,
                     };
@@ -414,9 +416,8 @@ impl Connector {
             }
         };
         let mut connection = Connection::open(addr)?;
-        let ip = connection.local_ip();
-        ensure!(connection.abilities()?.1, "the TV does not open web pages");
-        let app = connection.open_page(&server.address(ip))?;
+        ensure!(connection.abilities()?.1, "the TV does not open our page");
+        let mut app = Page::open(connection, server.clone())?;
         let until = Instant::now() + Duration::from_secs(20);
         while !server.showing() {
             app.check()?;

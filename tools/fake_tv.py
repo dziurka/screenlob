@@ -5,7 +5,8 @@ separately from the sender, so that a shared misunderstanding is less likely.
 Prints one JSON line of measurements per second and can save the received video.
 Capture-to-arrival times are true only if the sender runs on the same computer.
 """
-import argparse, collections, json, os, random, shlex, signal, socket, ssl, struct, subprocess, tempfile, threading, time
+import argparse, base64, collections, functools, hashlib, http.server, json, os, random, shlex, signal, socket, ssl
+import struct, subprocess, tempfile, threading, time
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 NTP_UNIX = 2208988800
@@ -204,7 +205,100 @@ def media(sock, streams, args, stop):
                 s.arrival, s.keys, s.bytes, s.late = [], 0, 0, 0
 
 
+class Receiver:
+    """Our own receiver app, with Google's real Cast library in a real browser. The library
+    reaches the TV's own software over a WebSocket on port 8008, which this pretends to be."""
+    SYSTEM = "urn:x-cast:com.google.cast.system"
+
+    def __init__(self, app, folder, browser, forward):
+        self.app, self.forward, self.senders, self.ws = app, forward, [], None
+        self.lock = threading.Lock()
+        self.pages = self.serve_pages(folder)
+        self.bus = socket.create_server(("127.0.0.1", 8008))
+        threading.Thread(target=self.run, daemon=True).start()
+        url = f"https://localhost:{self.pages.server_address[1]}/index.html"
+        self.browser = subprocess.Popen([*shlex.split(browser), url], start_new_session=True)
+
+    @staticmethod
+    def serve_pages(folder):
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=folder)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server.socket = tls().wrap_socket(server.socket, server_side=True)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        return server
+
+    def run(self):
+        try:
+            while True:
+                conn, _ = self.bus.accept()
+                head = b""
+                while b"\r\n\r\n" not in head:
+                    head += conn.recv(1)
+                key = next(l.split(b":")[1].strip() for l in head.split(b"\r\n")
+                           if l.lower().startswith(b"sec-websocket-key"))
+                accept = base64.b64encode(hashlib.sha1(key + b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest())
+                conn.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"
+                             b"Connection: Upgrade\r\nSec-WebSocket-Accept: " + accept + b"\r\n\r\n")
+                self.read(conn)
+        except OSError:
+            pass
+
+    def read(self, conn):
+        f, text = conn.makefile("rb"), b""
+        while head := f.read(2):
+            n = head[1] & 127
+            if n > 125:
+                n = int.from_bytes(f.read(2 if n == 126 else 8), "big")
+            mask = f.read(4)
+            data = bytes(b ^ mask[i % 4] for i, b in enumerate(f.read(n)))
+            if head[0] & 15 == 8:
+                return
+            text += data
+            if head[0] & 128:
+                self.said(conn, json.loads(text))
+                text = b""
+
+    def said(self, conn, m):
+        body = json.loads(m["data"]) if isinstance(m["data"], str) else m["data"]
+        if m["namespace"] != self.SYSTEM:
+            return self.forward(m["senderId"], m["namespace"], body)
+        print("cast library:", body.get("type"), flush=True)
+        if body.get("type") == "ready":
+            with self.lock:
+                self.ws = conn
+            self.system({"type": "ready", "applicationId": self.app, "applicationName": "Screenlob",
+                         "sessionId": "s1", "version": "1.68", "launchingSenderId": self.senders[0],
+                         "deviceCapabilities": {"display_supported": True}})
+            for sender in self.senders:
+                self.system({"type": "senderconnected", "senderId": sender, "userAgent": "fake"})
+
+    def push(self, sender, namespace, data):
+        payload = json.dumps({"namespace": namespace, "senderId": sender, "data": data}).encode()
+        n = len(payload)
+        head = bytes([129, n]) if n < 126 else b"\x81\x7e" + n.to_bytes(2, "big")
+        with self.lock:
+            if self.ws:
+                self.ws.sendall(head + payload)
+
+    def system(self, body):
+        self.push("SystemSender", self.SYSTEM, json.dumps(body))
+
+    def connect(self, sender):
+        self.senders.append(sender)
+        self.system({"type": "senderconnected", "senderId": sender, "userAgent": "fake"})
+
+    def message(self, sender, namespace, text):
+        # What comes before the page is ready is lost, as the sender should expect.
+        self.push(sender, namespace, text)
+
+    def close(self):
+        os.killpg(self.browser.pid, signal.SIGTERM)
+        self.bus.close()
+        self.pages.shutdown()
+
+
 def control(conn, args):
+    receiver = None
     stop, workers, running, browser = threading.Event(), [], False, None
     buf = b""
 
@@ -224,6 +318,12 @@ def control(conn, args):
                 body = json.loads(m[6])
                 kind = body.get("type", "a page to open" if "url" in body else "?")
                 print("control:", kind, flush=True)
+                if receiver and m[3] == "t1":
+                    if kind == "CONNECT":
+                        receiver.connect(m[2])
+                    else:
+                        receiver.message(m[2], m[4], m[6])
+                    continue
 
                 def reply(b, src=m[3], ns=m[4]):
                     conn.sendall(encode(src, m[2], ns, b))
@@ -237,6 +337,9 @@ def control(conn, args):
                 elif kind == "LAUNCH":
                     running = body["appId"]
                     reply(status(rid))
+                    if running == args.receiver_id:
+                        receiver = Receiver(running, args.receiver, args.browser, lambda to, ns, b: (
+                            conn.sendall(encode("t1", to, ns, b))))
                 elif kind == "STOP":
                     running = False
                     reply(status(rid))
@@ -269,10 +372,23 @@ def control(conn, args):
     except (ConnectionError, ssl.SSLError) as e:
         print("control: connection lost", e, flush=True)
     stop.set()
+    if receiver:
+        receiver.close()
     if browser:
         os.killpg(browser.pid, signal.SIGTERM)
     for t in workers:
         t.join()
+
+
+@functools.cache
+def tls():
+    with tempfile.TemporaryDirectory() as d:
+        cert, key = os.path.join(d, "c"), os.path.join(d, "k")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=fake",
+                        "-keyout", key, "-out", cert, "-days", "1"], check=True, capture_output=True)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(cert, key)
+        return ctx
 
 
 def main():
@@ -280,6 +396,8 @@ def main():
     p.add_argument("--port", type=int, default=18009)
     p.add_argument("--address", default="127.0.0.1", help="listen here")
     p.add_argument("--browser", help="command that opens the web page we are told to")
+    p.add_argument("--receiver", help="folder with our receiver page; --browser has to take its certificate")
+    p.add_argument("--receiver-id", default="SCRNLOB1", help="the ID of our receiver app")
     p.add_argument("--loss", type=float, default=0, help="percent of packets to lose, each way")
     p.add_argument("--lag", type=float, default=0, help="ms every packet takes")
     p.add_argument("--spike", type=float, default=0, help="extra ms, for 50 ms every 2 s")
@@ -289,12 +407,7 @@ def main():
     p.add_argument("--max-size", default="1920x1080")
     p.add_argument("--out", help="save the received video here")
     args = p.parse_args()
-    with tempfile.TemporaryDirectory() as d:
-        cert, key = os.path.join(d, "c"), os.path.join(d, "k")
-        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=fake",
-                        "-keyout", key, "-out", cert, "-days", "1"], check=True, capture_output=True)
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ctx.load_cert_chain(cert, key)
+    ctx = tls()
     server = socket.create_server((args.address, args.port))
     print("ready", flush=True)
     conn, _ = server.accept()

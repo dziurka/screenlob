@@ -26,7 +26,7 @@ On the S90F (2026-12-23) the page opens and takes only VP8 over WebRTC. The curs
 
 The page also reports every picture that is on the screen. If they come 45 ms later than at best, new ones are skipped before encoding. With a browser that was paused for 14 of every 24 ms, the delay stayed near 80 ms, where it had grown to 3.9 s in 7 s.
 
-To open the page, the TV runs [DashCast](https://github.com/madmod/dashcast), a public Cast app kept by volunteers. It learns the address of our page, whose random code is all that keeps others on the network from watching. If that is not acceptable, open the address by hand.
+To open the page, the TV runs [DashCast](https://github.com/madmod/dashcast), a public Cast app kept by volunteers. It learns the address of our page. The engine answers only the TV, and only to an address with a random code. Our own app, which needs none of this, is ready in `receiver/` and waits to be registered with Google; see [docs/receiver.md](docs/receiver.md).
 
 Both `cast --audio` and `web` (unless `--no-sound`) play the sound on the TV instead of the computer. For that they add an output to the sound settings and choose it; the previous choice comes back at the end, also after a crash.
 
@@ -53,7 +53,7 @@ Serves the screen to the [Moonlight](https://moonlight-stream.org) app, the way 
 ## How it works
 
 - `cast/`: control channel, session set-up and the Cast Streaming transport. This is the live mirroring protocol browsers use (app `0F5096E8`), ported from the documents and code of [Open Screen](https://chromium.googlesource.com/openscreen/+/HEAD/cast/). The default media receiver is not used, because it buffers for seconds.
-- `web/`: the page, a small web server for it, and WebRTC with [str0m](https://github.com/algesten/str0m).
+- `web/`: the page, a small web server for it, and WebRTC with [str0m](https://github.com/algesten/str0m). `page.rs` opens it on the TV and answers it. `receiver/` is the page of our own Cast app.
 - `service.rs` is the bus interface, `engine.rs` one cast from start to stop over any protocol, `tv.rs` the TVs we know.
 - `airplay/`: pairing, encrypted control channel and the picture stream. Formats follow [omarchy-airplay](https://github.com/jonspinks/omarchy-airplay).
 - `moonlight/`: pairing, session set-up, control connection and video with parity packets. Formats follow [Moonshine](https://github.com/hgaiser/moonshine) and [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c).
@@ -90,3 +90,9 @@ mkfifo /tmp/pin; unshare -Urnm sh -c 'ip link set lo up; exec 9<>/tmp/pin
   XDG_STATE_HOME=/tmp/host screenlob moonlight --source test </tmp/pin & sleep 1
   tools/fake_moonlight.py --state /tmp/client --pin-to /tmp/pin --loss 3 --size 1280x720x60; kill %1'
 ```
+
+## Licence
+
+GPL 3, see [LICENSE](LICENSE). [data/credits.txt](data/credits.txt) lists the open source software we use, with its licences; `tools/credits.py` writes it.
+
+Project page: <https://github.com/dziurka/screenlob>

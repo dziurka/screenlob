@@ -5,6 +5,7 @@ mod delay;
 mod engine;
 mod media;
 mod moonlight;
+mod page;
 mod rate;
 mod service;
 mod sound;
@@ -24,6 +25,7 @@ use capture::{Capture, Source};
 use cast::{Connection, Device, Offer};
 use delay::DelayControl;
 use media::{Codec, FrameSink, Kind, Pipeline, VideoSettings};
+use page::Page;
 use rate::RateControl;
 
 /// What people see. The names of the package in `Cargo.toml` and of the files in `data/`
@@ -574,11 +576,13 @@ fn serve_web(args: &WebArgs) -> Result<()> {
     let device = args.device.as_deref().map(find).transpose()?;
     let mut capture = Some(Capture::open(&args.source, args.choose)?);
     let server = web::Server::start(web::Settings {
-        port: args.port,
+        // Our own receiver page needs no port.
+        port: (device.is_none() || cast::receiver().is_none()).then_some(args.port),
         through: args.through,
         codecs: encoders.iter().map(|e| e.codec).collect(),
         size: args.size,
         max_playout_delay: Duration::from_millis(args.smooth.into()),
+        only: device.map(|d| d.ip()),
         sound: !args.no_sound,
         print: args.stats,
     })?;
@@ -587,12 +591,13 @@ fn serve_web(args: &WebArgs) -> Result<()> {
     let mut app = None;
     if let Some(device) = device {
         let mut connection = Connection::open(device)?;
-        let ip = connection.local_ip();
         if connection.abilities()?.1 {
-            app = Some(connection.open_page(&server.address(ip))?);
-        } else {
+            app = Some(Page::open(connection, server.clone())?);
+        } else if cast::receiver().is_none() {
             println!("This device does not open web pages by itself.");
-            by_hand(ip);
+            by_hand(connection.local_ip());
+        } else {
+            bail!("this device cannot start our receiver app");
         }
     } else {
         by_hand(local_address().context("not connected to a network")?);
@@ -636,7 +641,7 @@ fn serve_web(args: &WebArgs) -> Result<()> {
         if let Some((pipeline, _)) = &pipeline {
             pipeline.check()?;
         }
-        if let Some(app) = &app {
+        if let Some(app) = &mut app {
             app.check()?;
         }
         if !warned && !server.opened() && started.elapsed() > Duration::from_secs(20) {
