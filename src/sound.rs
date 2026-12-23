@@ -4,6 +4,7 @@
 
 use std::io::{ErrorKind, Write};
 use std::os::unix::process::CommandExt;
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -85,8 +86,43 @@ fn exists() -> Result<bool> {
     Ok(String::from_utf8_lossy(&out.stdout).contains("Audio/Sink"))
 }
 
+/// Where the user's choice is written down while ours is in its place.
+fn note() -> Result<PathBuf> {
+    Ok(crate::capture::state_dir()
+        .context("no home directory")?
+        .join("sound-before"))
+}
+
+/// Puts back what the user had chosen, unless they have picked something else since.
+fn restore(before: Option<&str>) -> Result<()> {
+    let listing = metadata(&["0", CHOSEN])?;
+    // It is not there while the session starts or ends.
+    ensure!(listing.contains("Found"), "PipeWire has no settings now");
+    if listing.contains(&format!("\"{OUTPUT}\"")) {
+        match before {
+            Some(before) => metadata(&["0", CHOSEN, before, "Spa:String:JSON"])?,
+            None => metadata(&["-d", "0", CHOSEN])?,
+        };
+    }
+    std::fs::remove_file(note()?)?;
+    Ok(())
+}
+
+/// Does what the last run could not, for example because the user logged out while casting.
+/// PipeWire remembers its settings, and our output would stay the chosen one.
+pub fn recover() {
+    let Some(before) = note().ok().and_then(|n| std::fs::read_to_string(n).ok()) else {
+        return;
+    };
+    let before = Some(before.trim()).filter(|b| !b.is_empty());
+    if let Err(e) = restore(before) {
+        warn!("cannot restore the sound output: {e:#}");
+    }
+}
+
 impl Speaker {
     pub fn start() -> Result<Self> {
+        recover();
         let before = chosen(&metadata(&["0", CHOSEN])?).map(str::to_owned);
         let this = Self {
             maker: make()?,
@@ -99,6 +135,8 @@ impl Speaker {
             }
             std::thread::sleep(Duration::from_millis(20));
         }
+        let before = this.before.as_deref().unwrap_or_default();
+        crate::capture::save_secret(&note()?, before.as_bytes())?;
         let ours = format!("{{\"name\":\"{OUTPUT}\"}}");
         metadata(&["0", CHOSEN, &ours, "Spa:String:JSON"])?;
         Ok(this)
@@ -107,14 +145,7 @@ impl Speaker {
 
 impl Drop for Speaker {
     fn drop(&mut self) {
-        // The user may have picked something else in the meantime.
-        let ours = metadata(&["0", CHOSEN]).is_ok_and(|l| chosen(&l).is_none());
-        let back = match &self.before {
-            _ if !ours => Ok(String::new()),
-            Some(before) => metadata(&["0", CHOSEN, before, "Spa:String:JSON"]),
-            None => metadata(&["-d", "0", CHOSEN]),
-        };
-        if let Err(e) = back {
+        if let Err(e) = restore(self.before.as_deref()) {
             warn!("cannot restore the sound output: {e:#}");
         }
         match self.maker.kill() {

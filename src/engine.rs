@@ -81,6 +81,18 @@ pub struct Status {
     pub source: Source,
     pub sound_on_tv: bool,
     pub protocol: Option<Protocol>,
+    /// Only while casting.
+    pub quality: Option<Quality>,
+}
+
+/// How well it goes, measured over a second.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Quality {
+    /// Pictures per second. A still screen needs only a few.
+    pub fps: u32,
+    /// From capture to the picture being on the TV, without the way through the network.
+    /// Most TVs do not tell.
+    pub delay_ms: Option<u32>,
 }
 
 /// Why casting ended, in a word that other programs can rely on.
@@ -169,6 +181,8 @@ trait Link: Send {
     fn has_sound(&self) -> bool {
         true
     }
+    /// What happened since the last time. Called every second.
+    fn measure(&mut self, pipeline: &Pipeline) -> Quality;
     /// Returns what went wrong, if anything did. Called often.
     fn check(&mut self, pipeline: &Pipeline) -> Result<()>;
 }
@@ -188,6 +202,22 @@ impl Link for WebLink {
 
     fn settings(&self) -> VideoSettings {
         self.settings.clone()
+    }
+
+    fn measure(&mut self, _: &Pipeline) -> Quality {
+        let mut stats = self.server.take_stats();
+        let sent = Quality {
+            fps: stats.frames,
+            delay_ms: None,
+        };
+        self.server.take_shown().map_or(sent, |(fps, shown)| {
+            stats.encode_us.sort_unstable();
+            let encode = stats.encode_us.get(stats.encode_us.len() / 2);
+            Quality {
+                fps,
+                delay_ms: Some(shown + encode.unwrap_or(&0) / 1000),
+            }
+        })
     }
 
     fn check(&mut self, _: &Pipeline) -> Result<()> {
@@ -223,6 +253,13 @@ impl Link for AirplayLink {
         self.sender.has_sound()
     }
 
+    fn measure(&mut self, _: &Pipeline) -> Quality {
+        Quality {
+            fps: self.sender.take_stats().frames,
+            delay_ms: None,
+        }
+    }
+
     fn check(&mut self, _: &Pipeline) -> Result<()> {
         self.session.check()
     }
@@ -233,7 +270,6 @@ struct CastLink {
     transport: Arc<cast::sender::Transport>,
     settings: VideoSettings,
     rate: RateControl,
-    measured: Instant,
 }
 
 impl Link for CastLink {
@@ -245,19 +281,23 @@ impl Link for CastLink {
         self.settings.clone()
     }
 
-    fn check(&mut self, pipeline: &Pipeline) -> Result<()> {
-        self.session.check()?;
-        if self.measured.elapsed() < Duration::from_secs(1) {
-            return Ok(());
-        }
-        self.measured = Instant::now();
+    fn measure(&mut self, pipeline: &Pipeline) -> Quality {
         let skipped = pipeline.take_skipped() > 0;
-        if let Some(stats) = self.transport.take_stats(Kind::Video)
-            && let Some(kbps) = self.rate.update(skipped, stats.retransmitted, stats.frames)
-        {
+        let Some(stats) = self.transport.take_stats(Kind::Video) else {
+            return Quality::default();
+        };
+        let kbps = self.rate.update(skipped, stats.retransmitted, stats.frames);
+        if let Some(kbps) = kbps {
             pipeline.set_bitrate(kbps);
         }
-        Ok(())
+        Quality {
+            fps: stats.frames,
+            delay_ms: None,
+        }
+    }
+
+    fn check(&mut self, _: &Pipeline) -> Result<()> {
+        self.session.check()
     }
 }
 
@@ -482,7 +522,6 @@ impl Connector {
                 bitrate_kbps: kbps,
             },
             rate: RateControl::new(kbps),
-            measured: Instant::now(),
         })
     }
 }
@@ -504,6 +543,7 @@ struct Cast<'a> {
 
 impl Cast<'_> {
     fn stage(&mut self, stage: Stage) {
+        self.status.quality = None;
         self.status.stage = stage;
         (self.report)(&self.status);
     }
@@ -607,6 +647,7 @@ pub fn run(tv: Tv, options: Options, commands: &Receiver<Command>, report: &dyn 
             source: options.source.clone(),
             sound_on_tv: options.sound_on_tv,
             protocol: options.protocol,
+            quality: None,
         },
         wants_sound: options.sound_on_tv,
         report,
@@ -650,6 +691,7 @@ fn cast_until_stopped(
     let mut attempt = Some(connector.start(protocols));
     // Set while the TV is away: when to give up, and when to try next.
     let mut patience: Option<(Instant, Instant)> = None;
+    let mut measured = Instant::now();
     loop {
         match commands.recv_timeout(Duration::from_millis(50)) {
             Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
@@ -696,7 +738,14 @@ fn cast_until_stopped(
         }
 
         let lost = match (&mut cast.link, &cast.picture) {
-            (Some(link), Some(picture)) => link.check(&picture.pipeline).err(),
+            (Some(link), Some(picture)) => {
+                if measured.elapsed() >= Duration::from_secs(1) {
+                    measured = Instant::now();
+                    cast.status.quality = Some(link.measure(&picture.pipeline));
+                    (cast.report)(&cast.status);
+                }
+                link.check(&picture.pipeline).err()
+            }
             _ => None,
         };
         if let Some(e) = lost {

@@ -61,6 +61,8 @@ pub struct Server {
     viewer: Mutex<Option<Arc<Viewer>>>,
     opened: AtomicBool,
     stats: Mutex<Stats>,
+    /// Pictures shown in the last second, and how long the page took to show one.
+    shown: Mutex<Option<(u32, u32)>>,
 }
 
 #[derive(Default)]
@@ -76,6 +78,16 @@ pub struct Stats {
     /// How often the page said that it is behind.
     pub late: u32,
     last: u64,
+}
+
+/// Finds the two numbers in what the page tells about itself every second.
+fn shown(report: &str) -> Option<(u32, u32)> {
+    let report: serde_json::Value = serde_json::from_str(report).ok()?;
+    let number = |name| {
+        let number = report.get(name)?.as_f64()?;
+        (0.0..60_000.0).contains(&number).then_some(number as u32)
+    };
+    Some((number("fps")?, number("shown_ms")?))
 }
 
 /// Where the page is, unless that is taken.
@@ -121,6 +133,7 @@ impl Server {
             viewer: Mutex::new(None),
             opened: AtomicBool::new(false),
             stats: Mutex::default(),
+            shown: Mutex::default(),
         });
         let shared = server.clone();
         std::thread::spawn(move || {
@@ -167,6 +180,12 @@ impl Server {
             server: self.clone(),
             codec,
         })
+    }
+
+    /// Pictures per second on the TV, and milliseconds from arriving to being shown. Only
+    /// if the page said so since the last time.
+    pub fn take_shown(&self) -> Option<(u32, u32)> {
+        lock(&self.shown).take()
     }
 
     pub fn take_stats(&self) -> Stats {
@@ -234,6 +253,9 @@ impl Server {
             }
             ("POST", "/log") => {
                 let text: String = request.body.chars().filter(|c| !c.is_control()).collect();
+                if let Some(shown) = shown(&text) {
+                    *lock(&self.shown) = Some(shown);
+                }
                 if self.settings.print
                     || text.contains("\"error\"")
                     || text.contains("\"webrtc_failed\"")
@@ -801,6 +823,14 @@ mod tests {
         assert_eq!(sound.next_time(1013 * ms), 48_480);
         assert_eq!(sound.next_time(1019 * ms), 48_960);
         assert_eq!(sound.next_time(1500 * ms), 72_000, "after a pause");
+    }
+
+    #[test]
+    fn finds_how_well_it_goes() {
+        assert_eq!(shown(r#"{"fps":58,"shown_ms":50}"#), Some((58, 50)));
+        assert_eq!(shown(r#"{"fps":0,"shown_ms":null}"#), None);
+        assert_eq!(shown(r#"{"fps":-1,"shown_ms":5}"#), None);
+        assert_eq!(shown("nonsense"), None);
     }
 
     #[test]

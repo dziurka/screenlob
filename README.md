@@ -48,7 +48,7 @@ Serves the screen to the [Moonlight](https://moonlight-stream.org) app, the way 
 
 ### As a service
 
-`screenlob serve` waits on the session bus as `org.screenlob.Engine1` and does what the desktop says: finds TVs, casts to one at a time, asks for the PIN, switches between an extra monitor, a mirrored monitor and a single window, and connects again for 30 seconds when the TV goes away, while the extra monitor stays. Try it with `busctl --user introspect org.screenlob.Engine1 /org/screenlob/Engine1`. With `data/org.screenlob.Engine1.service` in `/usr/share/dbus-1/services` it starts by itself when a program needs it, and it ends after a minute without work.
+`screenlob serve` waits on the session bus as `org.screenlob.Engine1` and does what the desktop says: finds TVs, casts to one at a time, asks for the PIN, switches between an extra monitor, a mirrored monitor and a single window, and connects again for 30 seconds when the TV goes away, while the extra monitor stays. Try it with `busctl --user introspect org.screenlob.Engine1 /org/screenlob/Engine1`. With `data/org.screenlob.Engine1.service` in `/usr/share/dbus-1/services` it starts by itself when a program needs it, and it ends after a minute without work, or when the session bus goes away.
 
 ## How it works
 

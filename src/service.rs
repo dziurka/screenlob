@@ -2,6 +2,7 @@
 //! and casts to one at a time. It is started when needed, and ends when nobody needs it.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
@@ -9,13 +10,13 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use tracing::{info, warn};
-use zbus::blocking::{Connection, connection, fdo::DBusProxy};
+use zbus::blocking::{Connection, MessageIterator, connection, fdo::DBusProxy};
 use zbus::fdo;
 use zbus::message::Header;
 use zbus::zvariant::{OwnedValue, Value};
 
 use crate::capture::{Place, Source};
-use crate::engine::{self, Command, Options, Protocol, Stage, Status};
+use crate::engine::{self, Command, Options, Protocol, Quality, Stage, Status};
 use crate::tv::{Tv, Tvs};
 use crate::{airplay, cast};
 
@@ -26,6 +27,8 @@ const PATH: &str = "/org/screenlob/Engine1";
 const VERSION: u32 = 1;
 /// How long to stay when there is nothing to do.
 const IDLE: Duration = Duration::from_secs(60);
+/// How long stopping may take when the bus is gone.
+const PATIENCE: Duration = Duration::from_secs(5);
 
 type Dict = HashMap<String, OwnedValue>;
 
@@ -102,6 +105,17 @@ fn describe_status(device: &str, status: &Status) -> Dict {
             all.insert("detail".into(), value(detail.as_str()));
         }
         _ => {}
+    }
+    all
+}
+
+fn describe_quality(quality: Option<Quality>) -> Dict {
+    let Some(quality) = quality else {
+        return Dict::new();
+    };
+    let mut all = dict([("fps", value(quality.fps))]);
+    if let Some(delay) = quality.delay_ms {
+        all.insert("delay".into(), value(delay));
     }
     all
 }
@@ -184,6 +198,7 @@ struct Inner {
     /// What programs see. Kept so that TVs do not disappear when the search ends.
     devices: Vec<Tv>,
     state: Dict,
+    quality: Dict,
     /// Who searches.
     searchers: Vec<String>,
     casting: Option<Casting>,
@@ -205,6 +220,15 @@ impl Shared {
 
     fn change(&self) {
         let _ = self.changed.send(());
+    }
+
+    /// Stops casting, and waits until all is as before.
+    fn finish(&self) {
+        let casting = self.lock().casting.take();
+        if let Some(casting) = casting {
+            let _ = casting.commands.send(Command::Stop);
+            let _ = casting.thread.join();
+        }
     }
 
     fn command(&self, command: Command) -> fdo::Result<()> {
@@ -242,6 +266,12 @@ impl Service {
     #[zbus(property)]
     fn state(&self) -> Dict {
         self.0.lock().state.clone()
+    }
+
+    /// How well casting goes. Changes every second, unlike the state. Empty when not casting.
+    #[zbus(property)]
+    fn quality(&self) -> Dict {
+        self.0.lock().quality.clone()
     }
 
     fn start_discovery(&self, #[zbus(header)] header: Header<'_>) {
@@ -284,8 +314,10 @@ impl Service {
             source: options.source.clone(),
             sound_on_tv: options.sound_on_tv,
             protocol: options.protocol,
+            quality: None,
         };
         inner.state = describe_status(device, &connecting);
+        inner.quality.clear();
         let (commands, listen) = channel();
         let shared = self.0.clone();
         let device = device.to_owned();
@@ -300,6 +332,7 @@ impl Service {
                     return;
                 }
                 inner.state = describe_status(&device, status);
+                inner.quality = describe_quality(status.quality);
                 inner.last_used = Instant::now();
                 drop(inner);
                 shared.change();
@@ -390,6 +423,29 @@ fn announce(connection: &Connection, name: &str, new: OwnedValue) {
     }
 }
 
+/// Ends the program when the bus is gone, which means that the user has logged out. Whoever
+/// is in the middle of a call then may never get an answer, so this waits for nobody long.
+fn end_with_the_bus(connection: &Connection, shared: &Arc<Shared>, lost: Arc<AtomicBool>) {
+    let messages = MessageIterator::from(connection);
+    let shared = shared.clone();
+    std::thread::spawn(move || {
+        // Ends at the first error: there is no way back after one.
+        for _ in messages.take_while(|m| m.is_ok()) {}
+        info!("the session bus is gone");
+        lost.store(true, Ordering::Relaxed);
+        shared.change();
+        let (done, wait) = channel();
+        std::thread::spawn(move || {
+            shared.finish();
+            let _ = done.send(());
+        });
+        if wait.recv_timeout(PATIENCE).is_err() {
+            warn!("casting did not stop in time");
+        }
+        std::process::exit(0);
+    });
+}
+
 pub fn run() -> Result<()> {
     let (changed, changes): (_, Receiver<()>) = channel();
     let mut state = dict([("state", value("idle"))]);
@@ -398,6 +454,7 @@ pub fn run() -> Result<()> {
             tvs: Tvs::load(),
             devices: Vec::new(),
             state: state.clone(),
+            quality: Dict::new(),
             searchers: Vec::new(),
             casting: None,
             turn: 0,
@@ -405,6 +462,8 @@ pub fn run() -> Result<()> {
         }),
         changed,
     });
+    // PipeWire may need a moment after logging in, and nobody should wait for that.
+    std::thread::spawn(crate::sound::recover);
     let stop = crate::stop_flag()?;
     let connection = connection::Builder::session()
         .context("no session bus")?
@@ -415,14 +474,22 @@ pub fn run() -> Result<()> {
     let bus = DBusProxy::new(&connection)?;
     info!("ready");
 
+    let lost = Arc::new(AtomicBool::new(false));
+    end_with_the_bus(&connection, &shared, lost.clone());
+
     let mut devices = describe(&[]);
+    let mut quality = Dict::new();
     while let Ok(()) | Err(RecvTimeoutError::Timeout) =
         changes.recv_timeout(Duration::from_millis(500))
     {
-        let (new_state, tvs, searchers, busy, last_used) = {
+        if lost.load(Ordering::Relaxed) {
+            break;
+        }
+        let (new_state, new_quality, tvs, searchers, busy, last_used) = {
             let inner = shared.lock();
             (
                 inner.state.clone(),
+                inner.quality.clone(),
                 inner.devices.clone(),
                 inner.searchers.clone(),
                 inner
@@ -442,6 +509,10 @@ pub fn run() -> Result<()> {
             announce(&connection, "State", value(new_state.clone()));
             state = new_state;
         }
+        if new_quality != quality {
+            announce(&connection, "Quality", value(new_quality.clone()));
+            quality = new_quality;
+        }
         // A program that crashed does not end its search.
         let gone: Vec<_> = searchers
             .iter()
@@ -453,19 +524,20 @@ pub fn run() -> Result<()> {
         if !gone.is_empty() {
             shared.lock().searchers.retain(|s| !gone.contains(&s));
         }
-        if stop.load(std::sync::atomic::Ordering::Relaxed) {
+        if stop.load(Ordering::Relaxed) {
             info!("stopping");
-            let casting = shared.lock().casting.take();
-            if let Some(casting) = casting {
-                let _ = casting.commands.send(Command::Stop);
-                let _ = casting.thread.join();
-            }
+            shared.finish();
             break;
         }
         if !busy && searchers.is_empty() && last_used.elapsed() > IDLE {
             info!("nothing to do");
             break;
         }
+    }
+    if lost.load(Ordering::Relaxed) {
+        // The thread that noticed ends the program, once the sound is back.
+        std::thread::sleep(PATIENCE);
+        return Ok(());
     }
     connection.release_name(BUS)?;
     Ok(())
