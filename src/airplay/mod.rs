@@ -4,6 +4,7 @@
 
 mod control;
 mod pairing;
+mod sound;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::io::Write;
@@ -19,7 +20,7 @@ use aws_lc_rs::aead::{Aad, LessSafeKey};
 use plist::{Dictionary, Value};
 use tracing::{debug, info, warn};
 
-use crate::media::{EncodedFrame, FrameSink, Kind, nal_kind, nal_units, now_ns};
+use crate::media::{EncodedFrame, FrameSink, Kind, SoundFormat, nal_kind, nal_units, now_ns};
 use control::Control;
 use pairing::{Credentials, cipher, derive};
 
@@ -27,6 +28,8 @@ pub use pairing::{Refused, Stranger};
 
 const PORT: u16 = 7000;
 const HEADER: usize = 128;
+/// From capture to being heard. Less than this breaks up over wifi, others found.
+pub const SOUND_DELAY: Duration = Duration::from_millis(200);
 /// A picture that the TV has not taken after this long means the network is behind.
 const BEHIND: Duration = Duration::from_millis(50);
 /// After this long the TV will not take it any more. That happened on an S90F.
@@ -194,6 +197,14 @@ fn port(answer: &Dictionary, name: &str) -> Option<u16> {
     u16::try_from(port).ok().filter(|p| *p != 0)
 }
 
+fn stream_port(answer: &Dictionary, name: &str) -> Option<u16> {
+    let streams = answer.get("streams").and_then(Value::as_array)?;
+    streams
+        .iter()
+        .filter_map(Value::as_dictionary)
+        .find_map(|s| port(s, name))
+}
+
 /// Time as NTP writes it: seconds and their fraction, 32 bits each.
 fn ntp(ns: u64) -> u64 {
     const SINCE_1900: u64 = 2_208_988_800;
@@ -335,39 +346,50 @@ impl Session {
                     ("shiv", Value::Data(read[..16].to_vec())),
                 ])),
             )?;
-            let found = answer.get("streams").and_then(Value::as_array);
-            let port = found
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_dictionary)
-                .find_map(|s| port(s, "dataPort"))
-                .context("the TV does not take a picture")?;
+            let port =
+                stream_port(&answer, "dataPort").context("the TV does not take a picture")?;
             Ok((port, stream))
         };
+        let audio = |control: &mut Control, delay: Duration| -> Result<sound::Sound> {
+            let socket = UdpSocket::bind("0.0.0.0:0")?;
+            let key: [u8; 32] = rand::random();
+            let answer = control.setup(
+                &format!("rtsp://{host}/{}", number()),
+                streams(dict(vec![
+                    ("type", 96u64.into()),
+                    ("streamConnectionID", number().into()),
+                    ("ct", 2u64.into()),
+                    ("spf", (sound::FRAME as u64).into()),
+                    ("sr", u64::from(sound::RATE).into()),
+                    ("audioFormat", 0x40000u64.into()),
+                    ("audioMode", "default".into()),
+                    ("usingScreen", true.into()),
+                    ("latencyMin", 0u64.into()),
+                    ("latencyMax", u64::from(sound::samples(delay)).into()),
+                    ("controlPort", u64::from(socket.local_addr()?.port()).into()),
+                    ("shk", Value::Data(key.to_vec())),
+                ])),
+            )?;
+            let to = |name| {
+                let found = stream_port(&answer, name).context("the TV does not take sound")?;
+                anyhow::Ok(SocketAddr::new(tv.addr.ip(), found))
+            };
+            sound::Sound::new(socket, to("dataPort")?, to("controlPort")?, &key, delay)
+        };
+        // Sound goes first: some TVs want it that way.
+        let mut sound = sender.sound_delay.and_then(|delay| {
+            audio(&mut control, delay)
+                .inspect_err(|e| warn!("the sound stays on this computer: {e:#}"))
+                .ok()
+        });
         let (port, stream) = match video(&mut control) {
             Ok(found) => found,
-            Err(e) => {
-                // Some want sound first, even if none will come.
+            Err(e) if sound.is_none() => {
                 debug!("picture without sound: {e:#}");
-                control.setup(
-                    &uri,
-                    streams(dict(vec![
-                        ("type", 96u64.into()),
-                        ("streamConnectionID", number().into()),
-                        ("ct", 2u64.into()),
-                        ("spf", 352u64.into()),
-                        ("sr", 44_100u64.into()),
-                        ("audioFormat", 0x40000u64.into()),
-                        ("audioMode", "default".into()),
-                        ("usingScreen", true.into()),
-                        ("latencyMin", 0u64.into()),
-                        ("latencyMax", 3748u64.into()),
-                        ("controlPort", (u64::from(time_port ^ 1)).into()),
-                        ("shk", Value::Data(rand::random::<[u8; 32]>().to_vec())),
-                    ])),
-                )?;
+                sound = Some(audio(&mut control, Duration::from_millis(200))?);
                 video(&mut control)?
             }
+            Err(e) => return Err(e),
         };
         let data = TcpStream::connect_timeout(
             &SocketAddr::new(tv.addr.ip(), port),
@@ -382,6 +404,7 @@ impl Session {
             "DataStream-Output-Encryption-Key",
         );
         *lock(&sender.stream) = Some(Stream::new(data, cipher(&key)));
+        *lock(&sender.sound) = sound.filter(|_| sender.sound_delay.is_some());
         control.set_timeout(Duration::from_secs(4));
         std::mem::forget(guard);
         Ok(Self {
@@ -416,6 +439,7 @@ impl Drop for Session {
     fn drop(&mut self) {
         let failed = self.over.swap(true, Ordering::Relaxed);
         *lock(&self.sender.stream) = None;
+        *lock(&self.sender.sound) = None;
         if !failed {
             self.control.set_timeout(Duration::from_secs(1));
             let session = [("Session", self.id.as_str())];
@@ -482,7 +506,10 @@ pub struct Sender {
     /// From capture to being shown.
     lead: Duration,
     size: (u32, u32),
+    /// From capture to being heard, if there is to be any sound.
+    sound_delay: Option<Duration>,
     stream: Mutex<Option<Stream>>,
+    sound: Mutex<Option<sound::Sound>>,
     failed: Mutex<Option<anyhow::Error>>,
     stats: Mutex<Stats>,
 }
@@ -599,14 +626,21 @@ impl Stream {
 }
 
 impl Sender {
-    pub fn new(lead: Duration, size: (u32, u32)) -> Arc<Self> {
+    pub fn new(lead: Duration, size: (u32, u32), sound_delay: Option<Duration>) -> Arc<Self> {
         Arc::new(Self {
             lead,
             size,
+            sound_delay,
             stream: Mutex::new(None),
+            sound: Mutex::new(None),
             failed: Mutex::new(None),
             stats: Mutex::default(),
         })
+    }
+
+    /// Whether the TV agreed to play sound.
+    pub fn has_sound(&self) -> bool {
+        lock(&self.sound).is_some()
     }
 
     pub fn take_stats(&self) -> Stats {
@@ -641,7 +675,10 @@ impl Sender {
 
 impl FrameSink for Sender {
     fn push(&self, frame: EncodedFrame) {
-        if frame.kind != Kind::Video {
+        if frame.kind == Kind::Audio {
+            if let Some(sound) = &mut *lock(&self.sound) {
+                sound.push(&frame.data, frame.captured);
+            }
             return;
         }
         let encoded = now_ns();
@@ -677,6 +714,10 @@ impl FrameSink for Sender {
         lock(&self.stream)
             .as_ref()
             .is_some_and(|s| s.parameters.is_none())
+    }
+
+    fn sound_format(&self) -> SoundFormat {
+        SoundFormat::Pcm
     }
 }
 

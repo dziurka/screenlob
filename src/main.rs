@@ -137,6 +137,12 @@ struct AirplayArgs {
     /// Delay from capture to display to ask the TV for, in milliseconds
     #[arg(long, default_value_t = 40)]
     delay: u16,
+    /// Delay from capture to being heard, in milliseconds
+    #[arg(long, default_value_t = airplay::SOUND_DELAY.as_millis() as u16)]
+    sound_delay: u16,
+    /// Leave the sound on this computer
+    #[arg(long)]
+    no_sound: bool,
     /// Highest video bitrate in Mbit/s
     #[arg(long, default_value_t = 20)]
     bitrate: u32,
@@ -488,7 +494,11 @@ fn airplay(args: &AirplayArgs) -> Result<()> {
         fps: args.fps,
         bitrate_kbps: args.bitrate * 1000,
     };
-    let sender = airplay::Sender::new(Duration::from_millis(args.delay.into()), args.size);
+    let sender = airplay::Sender::new(
+        Duration::from_millis(args.delay.into()),
+        args.size,
+        (!args.no_sound).then(|| Duration::from_millis(args.sound_delay.into())),
+    );
     let mut session =
         Some(airplay::Session::open(&tv, &sender).map_err(
             |e| match e.is::<airplay::Refused>() {
@@ -496,7 +506,7 @@ fn airplay(args: &AirplayArgs) -> Result<()> {
                 false => e,
             },
         )?);
-    let pipeline = Pipeline::start(capture, &settings, false, sender.clone())?;
+    let pipeline = Pipeline::start(capture, &settings, sender.has_sound(), sender.clone())?;
     info!("the TV is showing the screen");
 
     let started = Instant::now();

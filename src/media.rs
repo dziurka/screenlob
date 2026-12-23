@@ -64,6 +64,18 @@ pub trait FrameSink: Send + Sync {
     fn congested(&self) -> bool;
     /// True if the next video frame has to be a key frame.
     fn needs_key_frame(&self) -> bool;
+    /// What the sound has to be when it gets here.
+    fn sound_format(&self) -> SoundFormat {
+        SoundFormat::Opus
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SoundFormat {
+    /// 10 ms of 48 kHz stereo each.
+    Opus,
+    /// 44.1 kHz stereo, 16 bits, low byte first.
+    Pcm,
 }
 
 /// The parts of an H.264 byte stream between start codes.
@@ -233,7 +245,7 @@ struct Sound {
 impl Sound {
     fn start(sink: Arc<dyn FrameSink>) -> Result<Self> {
         let speaker = Speaker::start()?;
-        let pipeline = parse(&audio_branch())?;
+        let pipeline = parse(&audio_branch(sink.sound_format()))?;
         let this = Self {
             pipeline,
             _speaker: speaker,
@@ -489,13 +501,18 @@ fn fill(size: (u32, u32), screen: (u32, u32)) -> (u32, u32) {
     (side(size.0, screen.0), side(size.1, screen.1))
 }
 
-/// Records what is played to our own sound output. 10 ms Opus frames keep the delay low.
-fn audio_branch() -> String {
+/// Records what is played to our own sound output, in short pieces to keep the delay low.
+fn audio_branch(format: SoundFormat) -> String {
+    let format = match format {
+        SoundFormat::Opus => {
+            "audio/x-raw,rate=48000,channels=2 \
+             ! opusenc bitrate=128000 frame-size=10 audio-type=restricted-lowdelay"
+        }
+        SoundFormat::Pcm => "audio/x-raw,format=S16LE,rate=44100,channels=2,layout=interleaved",
+    };
     format!(
         "pulsesrc device={OUTPUT}.monitor buffer-time=40000 latency-time=10000 \
-         ! queue ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 \
-         ! opusenc bitrate=128000 frame-size=10 audio-type=restricted-lowdelay \
-         ! appsink name=audio sync=false "
+         ! queue ! audioconvert ! audioresample ! {format} ! appsink name=audio sync=false "
     )
 }
 

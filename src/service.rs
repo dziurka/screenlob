@@ -50,10 +50,7 @@ fn describe(tvs: &[Tv]) -> Vec<Dict> {
                         (Protocol::Airplay, Some(s)) => !airplay::is_paired(&s.id, s.addr),
                         _ => false,
                     };
-                    let about = HashMap::from([
-                        ("sound", protocol.has_sound()),
-                        ("needs_pairing", unknown),
-                    ]);
+                    let about = HashMap::from([("sound", true), ("needs_pairing", unknown)]);
                     (protocol.name(), about)
                 })
                 .collect();

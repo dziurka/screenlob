@@ -12,7 +12,7 @@ use tracing::{info, warn};
 use crate::capture::{Capture, Ended, Source};
 use crate::cast::{self, Connection, EndedOnTv, Offer};
 use crate::media::{
-    self, Codec, EncodedFrame, EncoderChoice, FrameSink, Kind, Pipeline, VideoSettings,
+    self, Codec, EncodedFrame, EncoderChoice, FrameSink, Kind, Pipeline, SoundFormat, VideoSettings,
 };
 use crate::rate::RateControl;
 use crate::tv::Tv;
@@ -38,11 +38,6 @@ impl Protocol {
             Self::Airplay => "airplay",
             Self::Cast => "cast",
         }
-    }
-
-    /// Whether we can send sound this way.
-    pub fn has_sound(self) -> bool {
-        self != Self::Airplay
     }
 
     pub fn works_with(self, tv: &Tv) -> bool {
@@ -157,6 +152,10 @@ impl FrameSink for Relay {
         self.sink().is_none_or(|s| s.congested())
     }
 
+    fn sound_format(&self) -> SoundFormat {
+        self.sink().map_or(SoundFormat::Opus, |s| s.sound_format())
+    }
+
     fn needs_key_frame(&self) -> bool {
         lock(&self.0).fresh || self.sink().is_some_and(|s| s.needs_key_frame())
     }
@@ -166,6 +165,10 @@ impl FrameSink for Relay {
 trait Link: Send {
     fn sink(&self) -> Arc<dyn FrameSink>;
     fn settings(&self) -> VideoSettings;
+    /// Whether the TV takes sound.
+    fn has_sound(&self) -> bool {
+        true
+    }
     /// Returns what went wrong, if anything did. Called often.
     fn check(&mut self, pipeline: &Pipeline) -> Result<()>;
 }
@@ -214,6 +217,10 @@ impl Link for AirplayLink {
 
     fn settings(&self) -> VideoSettings {
         self.settings.clone()
+    }
+
+    fn has_sound(&self) -> bool {
+        self.sender.has_sound()
     }
 
     fn check(&mut self, _: &Pipeline) -> Result<()> {
@@ -397,7 +404,11 @@ impl Connector {
         pins: &Receiver<String>,
     ) -> Result<AirplayLink> {
         let encoder = Self::encoders(&[Codec::H264])?[0];
-        let sender = airplay::Sender::new(Duration::from_millis(40), self.options.size);
+        let sender = airplay::Sender::new(
+            Duration::from_millis(40),
+            self.options.size,
+            Some(airplay::SOUND_DELAY),
+        );
         let open = |again| -> Result<airplay::Session> {
             let mut asked = false;
             let tv = airplay::Tv::new(addr, again, || {
@@ -557,7 +568,7 @@ impl Cast<'_> {
 
     /// Sound stays on the computer if the TV would not play it.
     fn update_sound(&mut self) {
-        let on_tv = self.wants_sound && self.status.protocol.is_none_or(Protocol::has_sound);
+        let on_tv = self.wants_sound && self.link.as_ref().is_none_or(|l| l.has_sound());
         self.status.sound_on_tv = on_tv;
         if let Some(picture) = &mut self.picture {
             picture.pipeline.set_sound(on_tv);

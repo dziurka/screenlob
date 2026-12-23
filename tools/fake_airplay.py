@@ -5,7 +5,7 @@ and event channels, clock questions over UDP, and the picture.
 Prints one JSON line of measurements per second and can save the received video. It checks
 every signature, counter and tag, so a wrong message ends the test.
 """
-import argparse, hashlib, json, os, plistlib, socket, struct, threading, time
+import argparse, hashlib, json, os, plistlib, socket, struct, threading, time, wave
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -245,12 +245,87 @@ class Client:
             threading.Thread(target=self.events, args=(events,), daemon=True).start()
             return plistlib.dumps({"eventPort": events.getsockname()[1], "timingPort": 0}, fmt=plistlib.FMT_BINARY)
         stream = ask["streams"][0]
-        assert stream["type"] == 110, "only the picture"
+        if stream["type"] == 96:
+            assert (stream["ct"], stream["spf"], stream["sr"], stream["audioFormat"]) == (2, 352, 44100, 0x40000)
+            if self.args.no_sound:
+                return plistlib.dumps({}, fmt=plistlib.FMT_BINARY)
+            say(event="sound", latency=stream["latencyMax"])
+            data, control = (socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(2))
+            for s in (data, control):
+                s.bind((self.args.address, 0))
+                self.open.append(s)
+            threading.Thread(target=self.sound, args=(data, control, stream), daemon=True).start()
+            return plistlib.dumps({"streams": [{"type": 96, "dataPort": data.getsockname()[1], "controlPort": control.getsockname()[1]}]}, fmt=plistlib.FMT_BINARY)
+        assert stream["type"] == 110
         say(event="picture", latency=stream["latencyMs"])
         data = socket.create_server((self.args.address, 0))
         data.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 262144)
         threading.Thread(target=self.picture, args=(data, stream["streamConnectionID"]), daemon=True).start()
         return plistlib.dumps({"streams": [{"type": 110, "dataPort": data.getsockname()[1]}]}, fmt=plistlib.FMT_BINARY)
+
+    def sound(self, data, control, stream):
+        """Puts every sample where the time packets say, and tells how early it came."""
+        box, times, held = ChaCha20Poly1305(stream["shk"]), None, {}
+        control.setblocking(False)
+        first_session = self.tv.sessions == 0
+        data.settimeout(0.5)
+        out, first_at, count, spare, missing, again, loud, reported = {}, None, 0, [], 0, 0, 0, time.monotonic()
+        try:
+            while True:
+                try:
+                    packet = data.recv(2048)
+                    if self.args.lose and count % self.args.lose == 7 and struct.unpack(">H", packet[2:4])[0] not in held:
+                        # Ask for it, as if it had not come.
+                        n = struct.unpack(">H", packet[2:4])[0]
+                        control.sendto(b"\x80\xd5\0\1" + struct.pack(">HH", n, 1), (self.peer, stream["controlPort"]))
+                        missing, count = missing + 1, count + 1
+                        packet = None
+                except TimeoutError:
+                    packet = None
+                try:
+                    while True:
+                        told, _ = control.recvfrom(2048)
+                        if told[1] == 0xD6:
+                            again += 1
+                            held[struct.unpack(">H", told[6:8])[0]] = told[4:]
+                        else:
+                            assert len(told) == 20 and told[0] in (0x80, 0x90) and told[1:4] == b"\xd4\0\4"
+                            assert times or told[0] == 0x90, "the first one has to say so"
+                            early, moment, now = struct.unpack(">IQI", told[4:])
+                            assert now - early & 0xFFFFFFFF == stream["latencyMax"]
+                            times = (now, moment / 2**32 - self.offset + stream["latencyMax"] / 44100)
+                except BlockingIOError:
+                    pass
+                todo = ([packet] if packet else []) + [p for p in held.values()]
+                held = {}
+                for packet in todo:
+                    assert len(packet) == 1448 and packet[:2] == b"\x80\x60", packet[:4]
+                    at = struct.unpack(">I", packet[4:8])[0]
+                    frame = box.decrypt(bytes(4) + packet[-8:], packet[12:-8], packet[4:12])
+                    bits = int.from_bytes(frame, "big") >> 6
+                    assert bits & 7 == 7 and bits >> 3 + 1408 * 8 == 1 << 20 | 1
+                    pcm = bytearray((bits >> 3 & (1 << 1408 * 8) - 1).to_bytes(1408, "big"))
+                    pcm[::2], pcm[1::2] = pcm[1::2], pcm[::2]
+                    first_at = at if first_at is None else first_at
+                    out[at] = bytes(pcm)
+                    loud = max(loud, max(abs(v[0]) for v in struct.iter_unpack("<h", pcm)))
+                    spare.append((times[1] + (at - times[0]) / 44100 - time.monotonic()) * 1000)
+                    count += 1
+                if time.monotonic() - reported >= 1 and spare:
+                    spare.sort()
+                    say(sound=len(spare), spare_ms=round(spare[len(spare) // 2], 1), spare_min_ms=round(spare[0], 1),
+                        loudest=loud, missing=missing, again=again)
+                    spare, missing, again, loud, reported = [], 0, 0, 0, time.monotonic()
+        except OSError:
+            pass
+        except Exception as e:
+            say(event="ERROR", what=f"sound: {e!r}")
+        finally:
+            if self.args.save_sound and out and first_session:
+                with wave.open(self.args.save_sound, "wb") as f:
+                    f.setparams((2, 2, 44100, 0, "NONE", ""))
+                    f.writeframes(b"".join(out.get(at, bytes(1408)) for at in range(min(out), max(out) + 1, 352)))
+            say(event="sound ended")
 
     def events(self, server):
         sock, _ = server.accept()
@@ -356,6 +431,9 @@ parser.add_argument("--pin", default="1234")
 parser.add_argument("--identity", help="any text; the same one gives the same keys")
 parser.add_argument("--known", help="remember who paired with us in this file")
 parser.add_argument("--save", help="write the received H.264 here")
+parser.add_argument("--save-sound", help="write the received sound here, as WAV")
+parser.add_argument("--no-sound", action="store_true", help="do not take any sound")
+parser.add_argument("--lose", type=int, help="pretend to lose one sound packet in this many")
 parser.add_argument("--stall", type=float, help="stop reading the picture after this many seconds")
 parser.add_argument("--drop", type=float, help="close everything after this many seconds")
 Tv(parser.parse_args()).serve()
