@@ -65,6 +65,37 @@ pub trait FrameSink: Send + Sync {
     fn needs_key_frame(&self) -> bool;
 }
 
+/// The parts of an H.264 byte stream between start codes.
+pub fn nal_units(data: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let mut starts = Vec::new();
+    let mut i = 0;
+    while i + 3 <= data.len() {
+        if data[i..i + 3] == [0, 0, 1] {
+            starts.push(i + 3);
+            i += 3;
+        } else {
+            i += 1;
+        }
+    }
+    let ends: Vec<_> = starts.iter().skip(1).map(|s| s - 3).collect();
+    let whole = data.len();
+    starts
+        .into_iter()
+        .zip(ends.into_iter().chain([whole]))
+        .map(move |(start, end)| {
+            let unit = &data[start..end];
+            // The zero of a four byte start code, or padding. Units never end in zero.
+            let len = unit.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
+            &unit[..len]
+        })
+        .filter(|u| !u.is_empty())
+}
+
+/// 1 and 5 are pictures, 7 and 8 the parameters.
+pub fn nal_kind(unit: &[u8]) -> u8 {
+    unit[0] & 0x1f
+}
+
 /// The monotonic clock, which is also what GStreamer's system clock reads.
 pub fn now_ns() -> u64 {
     let mut t = libc::timespec {
@@ -440,4 +471,19 @@ fn deliver(
             .build(),
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn units_are_found() {
+        let data = [
+            0, 0, 0, 1, 0x67, 1, 0, 0, 1, 0x68, 0, 0, 0, 1, 0x65, 0, 3, 0, 0,
+        ];
+        let found: Vec<_> = nal_units(&data).collect();
+        assert_eq!(found, [&[0x67, 1][..], &[0x68], &[0x65, 0, 3]]);
+        assert_eq!(nal_units(&[1, 2, 3]).count(), 0);
+    }
 }

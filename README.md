@@ -26,6 +26,14 @@ On the S90F the page opens (2026-12-23), in a browser that says it is Chrome 138
 
 To open the page, the TV runs [DashCast](https://github.com/madmod/dashcast), a public Cast app kept by volunteers. It learns the address of our page, whose random code is all that keeps others on the network from watching. If that is not acceptable, open the address by hand.
 
+### Through AirPlay
+
+```
+dziuracast airplay "Living room" --stats   # the first time, type the code that the TV shows
+```
+
+The TV shows each picture `--delay` milliseconds (40 by default) after it was captured, going by our clock, which it asks for over UDP. Pairing is remembered in `~/.local/state/dziuracast/airplay.json`. If the TV drops the connection or stops taking the picture, a new session starts by itself. Picture only, no sound yet. Tested with `tools/fake_airplay.py` (2026-12-23), not yet with a real TV. Apple TV may want FairPlay, which is not there.
+
 ### Through Moonlight
 
 ```
@@ -38,8 +46,9 @@ Serves the screen to the [Moonlight](https://moonlight-stream.org) app, the way 
 
 - `cast/`: control channel, session set-up and the Cast Streaming transport. This is the live mirroring protocol browsers use (app `0F5096E8`), ported from the documents and code of [Open Screen](https://chromium.googlesource.com/openscreen/+/HEAD/cast/). The default media receiver is not used, because it buffers for seconds.
 - `web/`: the page, a small web server for it, and WebRTC with [str0m](https://github.com/algesten/str0m).
+- `airplay/`: pairing, encrypted control channel and the picture stream. Formats follow [omarchy-airplay](https://github.com/jonspinks/omarchy-airplay).
 - `moonlight/`: pairing, session set-up, control connection and video with parity packets. Formats follow [Moonshine](https://github.com/hgaiser/moonshine) and [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c).
-- `media.rs`: GStreamer pipeline, from capture to encoded frames. It delivers to the `FrameSink` trait and knows nothing about Cast, so AirPlay needs only another sink.
+- `media.rs`: GStreamer pipeline, from capture to encoded frames. It delivers to the `FrameSink` trait and knows nothing about the protocols.
 - `capture.rs`: the desktop portal, a virtual monitor made directly by GNOME Shell, or a test picture.
 - `rate.rs`: bitrate control.
 - `delay.rs`: finds the shortest delay that works.

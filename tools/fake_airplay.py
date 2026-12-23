@@ -1,0 +1,353 @@
+#!/usr/bin/env python3
+"""A pretend AirPlay TV for testing without one: pairing with a PIN, the encrypted control
+and event channels, clock questions over UDP, and the picture.
+
+Prints one JSON line of measurements per second and can save the received video. It checks
+every signature, counter and tag, so a wrong message ends the test.
+"""
+import argparse, hashlib, json, os, plistlib, socket, struct, threading, time
+
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+N = int("FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7EDEE386BFB5A899FA5AE9F24117C4B1FE649286651ECE45B3DC2007CB8A163BF0598DA48361C55D39A69163FA8FD24CF5F83655D23DCA3AD961C62F356208552BB9ED529077096966D670C354E4ABC9804F1746C08CA18217C32905E462E36CE3BE39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9DE2BCBF6955817183995497CEA956AE515D2261898FA051015728E5A8AAAC42DAD33170D04507A33A85521ABDF1CBA64ECFB850458DBEF0A8AEA71575D060C7DB3970F85A6E1E4C7ABF5AE8CDB0933D71E8C94E04A25619DCEE3D2261AD2EE6BF12FFA06D98A0864D87602733EC86A64521F2B18177B200CBBE117577A615D6C770988C0BAD946E208E24FA074E5AB3143DB5BFCE0FD108E4B82D120A93AD2CAFFFFFFFFFFFFFFFF", 16)
+G = 5
+RAW = serialization.Encoding.Raw, serialization.PublicFormat.Raw
+
+
+def big(n, size=None):
+    return n.to_bytes(size or (n.bit_length() + 7) // 8, "big")
+
+
+def sha(*parts):
+    return hashlib.sha512(b"".join(parts)).digest()
+
+
+def number(*parts):
+    return int.from_bytes(sha(*parts), "big")
+
+
+def hkdf(secret, salt, info):
+    return HKDF(hashes.SHA512(), 32, salt.encode(), info.encode()).derive(secret)
+
+
+def tlv(items):
+    out = b""
+    for tag, value in items:
+        for i in range(0, max(len(value), 1), 255):
+            part = value[i:i + 255]
+            out += bytes([tag, len(part)]) + part
+    return out
+
+
+def untlv(data):
+    out, i = {}, 0
+    while i < len(data):
+        tag, size = data[i], data[i + 1]
+        out[tag] = out.get(tag, b"") + data[i + 2:i + 2 + size]
+        i += 2 + size
+    return out
+
+
+def nonce(n):
+    return bytes(4) + (n if isinstance(n, bytes) else struct.pack("<Q", n))
+
+
+def say(**what):
+    print(json.dumps(what), flush=True)
+
+
+def exactly(sock, size):
+    out = b""
+    while len(out) < size:
+        part = sock.recv(size - len(out))
+        if not part:
+            raise EOFError
+        out += part
+    return out
+
+
+class Channel:
+    """One side of a connection, plain until it gets keys."""
+
+    def __init__(self, sock):
+        self.sock, self.keys, self.buffer = sock, None, b""
+
+    def encrypt(self, read, write):
+        self.keys, self.count = (ChaCha20Poly1305(read), ChaCha20Poly1305(write)), [0, 0]
+
+    def send(self, data):
+        if self.keys:
+            out = b""
+            for i in range(0, len(data), 1024):
+                part = data[i:i + 1024]
+                size = struct.pack("<H", len(part))
+                out += size + self.keys[1].encrypt(nonce(self.count[1]), part, size)
+                self.count[1] += 1
+            data = out
+        self.sock.sendall(data)
+
+    def fill(self):
+        if self.keys:
+            size = exactly(self.sock, 2)
+            sealed = exactly(self.sock, struct.unpack("<H", size)[0] + 16)
+            self.buffer += self.keys[0].decrypt(nonce(self.count[0]), sealed, size)
+            self.count[0] += 1
+        else:
+            part = self.sock.recv(65536)
+            if not part:
+                raise EOFError
+            self.buffer += part
+
+    def message(self):
+        while b"\r\n\r\n" not in self.buffer:
+            self.fill()
+        head, self.buffer = self.buffer.split(b"\r\n\r\n", 1)
+        first, *lines = head.decode().split("\r\n")
+        headers = {k.lower(): v.strip() for k, v in (l.split(":", 1) for l in lines)}
+        size = int(headers.get("content-length", 0))
+        while len(self.buffer) < size:
+            self.fill()
+        body, self.buffer = self.buffer[:size], self.buffer[size:]
+        return first.split(), headers, body
+
+
+class Tv:
+    def __init__(self, args):
+        self.args = args
+        self.key = Ed25519PrivateKey.generate()
+        self.public = self.key.public_key().public_bytes(*RAW)
+        self.id = b"AA:BB:CC:DD:EE:FF"
+        self.known = {}
+        self.sessions = 0
+
+    def serve(self):
+        server = socket.create_server((self.args.address, self.args.port))
+        say(event="listening", port=self.args.port, pin=self.args.pin)
+        while True:
+            sock, peer = server.accept()
+            threading.Thread(target=self.client, args=(sock, peer[0]), daemon=True).start()
+
+    def client(self, sock, peer):
+        try:
+            Client(self, sock, peer).run()
+        except (EOFError, ConnectionError, OSError):
+            say(event="client left")
+        except Exception as e:
+            say(event="ERROR", what=repr(e))
+            sock.close()
+
+
+class Client:
+    def __init__(self, tv, sock, peer):
+        self.tv, self.args, self.peer = tv, tv.args, peer
+        self.channel, self.shared, self.srp = Channel(sock), None, {}
+        self.open = [sock]
+
+    def run(self):
+        try:
+            while True:
+                (method, path, _), headers, body = self.channel.message()
+                keys = None
+                if path in ("/pair-setup", "/pair-verify", "/pair-pin-start"):
+                    assert headers["x-apple-hkp"] == "3"
+                if path == "/pair-pin-start":
+                    say(event="showing the PIN", pin=self.args.pin)
+                    answer = b""
+                elif path == "/pair-setup":
+                    answer = self.pair_setup(untlv(body))
+                elif path == "/pair-verify":
+                    answer, keys = self.pair_verify(untlv(body))
+                elif path == "/info":
+                    answer = plistlib.dumps({"deviceID": self.tv.id.decode(), "name": "Fake", "model": "S90F"}, fmt=plistlib.FMT_BINARY)
+                elif self.channel.keys is None:
+                    raise ValueError(f"{method} without pairing")
+                elif method == "SETUP":
+                    answer = self.setup(plistlib.loads(body))
+                elif method in ("RECORD", "TEARDOWN") or path == "/feedback":
+                    if path != "/feedback":
+                        say(event=method)
+                    answer = b""
+                else:
+                    raise ValueError(f"unknown request {method} {path}")
+                head = f"RTSP/1.0 200 OK\r\nCSeq: {headers['cseq']}\r\nContent-Length: {len(answer)}\r\n\r\n"
+                self.channel.send(head.encode() + answer)
+                if keys:
+                    self.channel.encrypt(*keys)
+                if method == "TEARDOWN":
+                    return
+        finally:
+            for sock in self.open:
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                sock.close()
+
+    def pair_setup(self, ask):
+        s = self.srp
+        if ask[6] == b"\1":
+            s["salt"], s["b"] = os.urandom(16), int.from_bytes(os.urandom(32), "big")
+            x = number(s["salt"], sha(b"Pair-Setup:", self.args.pin.encode()))
+            s["v"] = pow(G, x, N)
+            s["B"] = (number(big(N), big(G, 384)) * s["v"] + pow(G, s["b"], N)) % N
+            return tlv([(6, b"\2"), (2, s["salt"]), (3, big(s["B"]))])
+        if ask[6] == b"\3":
+            a = int.from_bytes(ask[3], "big")
+            u = number(big(a, 384), big(s["B"], 384))
+            s["key"] = sha(big(pow(a * pow(s["v"], u, N), s["b"], N)))
+            group = bytes(p ^ q for p, q in zip(sha(big(N)), sha(big(G))))
+            proof = sha(group, sha(b"Pair-Setup"), s["salt"], big(a), big(s["B"]), s["key"])
+            if proof != ask[4]:
+                say(event="wrong PIN")
+                return tlv([(6, b"\4"), (7, b"\2")])
+            return tlv([(6, b"\4"), (4, sha(big(a), proof, s["key"]))])
+        assert ask[6] == b"\5"
+        box = ChaCha20Poly1305(hkdf(s["key"], "Pair-Setup-Encrypt-Salt", "Pair-Setup-Encrypt-Info"))
+        them = untlv(box.decrypt(nonce(b"PS-Msg05"), ask[5], None))
+        signed = hkdf(s["key"], "Pair-Setup-Controller-Sign-Salt", "Pair-Setup-Controller-Sign-Info") + them[1] + them[3]
+        Ed25519PublicKey.from_public_bytes(them[3]).verify(them[10], signed)
+        self.tv.known[them[1]] = them[3]
+        say(event="paired", name=them[17][7:].decode())
+        signed = hkdf(s["key"], "Pair-Setup-Accessory-Sign-Salt", "Pair-Setup-Accessory-Sign-Info") + self.tv.id + self.tv.public
+        us = tlv([(1, self.tv.id), (3, self.tv.public), (10, self.tv.key.sign(signed))])
+        return tlv([(6, b"\6"), (5, box.encrypt(nonce(b"PS-Msg06"), us, None))])
+
+    def pair_verify(self, ask):
+        if ask[6] == b"\1":
+            ours = X25519PrivateKey.generate()
+            self.theirs, self.ours = ask[3], ours.public_key().public_bytes(*RAW)
+            self.shared = ours.exchange(X25519PublicKey.from_public_bytes(self.theirs))
+            self.box = ChaCha20Poly1305(hkdf(self.shared, "Pair-Verify-Encrypt-Salt", "Pair-Verify-Encrypt-Info"))
+            us = tlv([(1, self.tv.id), (10, self.tv.key.sign(self.ours + self.tv.id + self.theirs))])
+            return tlv([(6, b"\2"), (3, self.ours), (5, self.box.encrypt(nonce(b"PV-Msg02"), us, None))]), None
+        them = untlv(self.box.decrypt(nonce(b"PV-Msg03"), ask[5], None))
+        if them[1] not in self.tv.known:
+            return tlv([(6, b"\4"), (7, b"\2")]), None
+        Ed25519PublicKey.from_public_bytes(self.tv.known[them[1]]).verify(them[10], self.theirs + them[1] + self.ours)
+        control = lambda name: hkdf(self.shared, "Control-Salt", f"Control-{name}-Encryption-Key")
+        return tlv([(6, b"\4")]), (control("Write"), control("Read"))
+
+    def setup(self, ask):
+        if "streams" not in ask:
+            assert ask["timingProtocol"] == "NTP" and ask["isScreenMirroringSession"] is True
+            threading.Thread(target=self.ask_time, args=(ask["timingPort"],), daemon=True).start()
+            events = socket.create_server((self.args.address, 0))
+            threading.Thread(target=self.events, args=(events,), daemon=True).start()
+            return plistlib.dumps({"eventPort": events.getsockname()[1], "timingPort": 0}, fmt=plistlib.FMT_BINARY)
+        stream = ask["streams"][0]
+        assert stream["type"] == 110, "only the picture"
+        say(event="picture", latency=stream["latencyMs"])
+        data = socket.create_server((self.args.address, 0))
+        data.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 262144)
+        threading.Thread(target=self.picture, args=(data, stream["streamConnectionID"]), daemon=True).start()
+        return plistlib.dumps({"streams": [{"type": 110, "dataPort": data.getsockname()[1]}]}, fmt=plistlib.FMT_BINARY)
+
+    def events(self, server):
+        sock, _ = server.accept()
+        self.open.append(sock)
+        channel = Channel(sock)
+        event = lambda name: hkdf(self.shared, "Events-Salt", f"Events-{name}-Encryption-Key")
+        channel.encrypt(event("Read"), event("Write"))
+        try:
+            for n in range(1, 10**6):
+                channel.send(f"POST /command RTSP/1.0\r\nCSeq: {n}\r\nContent-Length: 2000\r\n\r\n".encode() + bytes(2000))
+                first, headers, _ = channel.message()
+                assert first[1] == "200" and headers["cseq"] == str(n)
+                time.sleep(1)
+        except (EOFError, OSError):
+            pass
+        except Exception as e:
+            say(event="ERROR", what=f"events: {e!r}")
+
+    def ask_time(self, port):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(1)
+        for n in range(8):
+            mine = struct.pack(">Q", time.monotonic_ns())
+            sock.sendto(b"\x80\xd2" + struct.pack(">H", n) + bytes(20) + mine, (self.peer, port))
+            reply = sock.recv(64)
+            assert reply[:2] == b"\x80\xd3" and reply[8:16] == mine
+            # Their clock minus ours, in seconds.
+            self.offset = struct.unpack(">Q", reply[24:32])[0] / 2**32 - time.monotonic()
+            time.sleep(0.5)
+
+    def picture(self, server, stream):
+        sock, _ = server.accept()
+        self.open.append(sock)
+        self.tv.sessions += 1
+        first_session = self.tv.sessions == 1
+        started = reported = time.monotonic()
+        box = ChaCha20Poly1305(hkdf(self.shared, f"DataStream-Salt{stream}", "DataStream-Output-Encryption-Key"))
+        out = open(self.args.save, "wb") if self.args.save and first_session else None
+        count = frames = keys = size = alive = 0
+        last, slack, parameters = 0, [], False
+        try:
+            while True:
+                now = time.monotonic()
+                if first_session and self.args.stall and now - started > self.args.stall:
+                    say(event="not reading any more")
+                    time.sleep(60)
+                if first_session and self.args.drop and now - started > self.args.drop:
+                    say(event="dropping the connection")
+                    for s in list(self.open):
+                        s.shutdown(socket.SHUT_RDWR)
+                    return
+                header = exactly(sock, 128)
+                length, kind, flags = struct.unpack("<IBB", header[:6])
+                body = exactly(sock, length)
+                moment = struct.unpack("<Q", header[8:16])[0]
+                if kind == 2:
+                    alive += 1
+                    continue
+                if kind == 1:
+                    n = struct.unpack(">H", body[6:8])[0]
+                    m = struct.unpack(">H", body[9 + n:11 + n])[0]
+                    sps, pps = body[8:8 + n], body[11 + n:11 + n + m]
+                    assert sps[0] & 31 == 7 and pps[0] & 31 == 8 and body[1:4] == sps[1:4]
+                    say(event="parameters", profile=sps[1:4].hex(), size=struct.unpack("<ff", header[56:64]))
+                    parameters = True
+                    if out:
+                        out.write(b"\0\0\0\1" + sps + b"\0\0\0\1" + pps)
+                    continue
+                assert parameters and moment > last, "time must go forward"
+                last = moment
+                plain = box.decrypt(nonce(count), body, header)
+                count += 1
+                frames += 1
+                size += len(plain)
+                keys += flags == 0x10
+                slack.append((moment / 2**32 - time.monotonic() - self.offset) * 1000)
+                i = units = 0
+                while i < len(plain):
+                    n = struct.unpack(">I", plain[i:i + 4])[0]
+                    assert (plain[i + 4] & 31 == 5) == (flags == 0x10)
+                    if out:
+                        out.write(b"\0\0\0\1" + plain[i + 4:i + 4 + n])
+                    i, units = i + 4 + n, units + 1
+                assert i == len(plain) and units == 1, "one slice per picture"
+                if now - reported >= 1:
+                    slack.sort()
+                    say(session=self.tv.sessions, fps=frames, keys=keys, kbps=size * 8 // 1000, alive=alive,
+                        spare_ms=round(slack[len(slack) // 2], 1), spare_min_ms=round(slack[0], 1), late=sum(s < 0 for s in slack))
+                    reported, frames, keys, size, slack = now, 0, 0, 0, []
+        except (EOFError, OSError):
+            say(event="picture ended")
+        except Exception as e:
+            say(event="ERROR", what=f"picture: {e!r}")
+        finally:
+            if out:
+                out.close()
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--address", default="127.0.0.1")
+parser.add_argument("--port", type=int, default=7000)
+parser.add_argument("--pin", default="1234")
+parser.add_argument("--save", help="write the received H.264 here")
+parser.add_argument("--stall", type=float, help="stop reading the picture after this many seconds")
+parser.add_argument("--drop", type=float, help="close everything after this many seconds")
+Tv(parser.parse_args()).serve()

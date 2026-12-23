@@ -23,6 +23,7 @@ use mdns_sd::{ServiceDaemon, ServiceInfo};
 use tracing::info;
 
 use identity::Identity;
+pub use identity::{hex, unhex};
 pub use video::{PARITY, VideoSender};
 
 const HTTP: u16 = 47989;

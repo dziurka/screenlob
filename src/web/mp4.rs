@@ -3,6 +3,8 @@
 
 use anyhow::{Context, Result, ensure};
 
+use crate::media::{nal_kind, nal_units};
+
 const TIMESCALE: u32 = 90_000;
 /// Each picture claims to last this long and is cut short by the next one. So the player
 /// always has something to show, however long the screen stays still.
@@ -15,36 +17,6 @@ pub struct Muxer {
     /// Capture time of the first picture, in nanoseconds.
     start: u64,
     sequence: u32,
-}
-
-/// The parts of an H.264 byte stream between start codes.
-fn units(data: &[u8]) -> impl Iterator<Item = &[u8]> {
-    let mut starts = Vec::new();
-    let mut i = 0;
-    while i + 3 <= data.len() {
-        if data[i..i + 3] == [0, 0, 1] {
-            starts.push(i + 3);
-            i += 3;
-        } else {
-            i += 1;
-        }
-    }
-    let ends: Vec<_> = starts.iter().skip(1).map(|s| s - 3).collect();
-    let whole = data.len();
-    starts
-        .into_iter()
-        .zip(ends.into_iter().chain([whole]))
-        .map(move |(start, end)| {
-            let unit = &data[start..end];
-            // The zero of a four byte start code, or padding. Units never end in zero.
-            let len = unit.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
-            &unit[..len]
-        })
-        .filter(|u| !u.is_empty())
-}
-
-fn kind(unit: &[u8]) -> u8 {
-    unit[0] & 0x1f
 }
 
 fn boxed(name: &[u8; 4], parts: &[&[u8]]) -> Vec<u8> {
@@ -68,8 +40,8 @@ impl Muxer {
     /// Needs a key frame, which holds the parameters of the stream.
     pub fn new(key_frame: &[u8], size: (u32, u32), captured: u64) -> Result<Self> {
         let find = |k: u8| {
-            units(key_frame)
-                .find(|u| kind(u) == k)
+            nal_units(key_frame)
+                .find(|u| nal_kind(u) == k)
                 .map(<[u8]>::to_vec)
                 .context("the key frame has no parameters")
         };
@@ -173,7 +145,7 @@ impl Muxer {
         let time = captured.saturating_sub(self.start) / 1000 * 9 / 100;
         let mut picture = Vec::with_capacity(data.len() + 16);
         // The parameters are in the header, and access unit marks are of no use here.
-        for unit in units(data).filter(|u| !matches!(kind(u), 7..=9)) {
+        for unit in nal_units(data).filter(|u| !matches!(nal_kind(u), 7..=9)) {
             picture.extend((unit.len() as u32).to_be_bytes());
             picture.extend(unit);
         }
@@ -205,16 +177,6 @@ impl Muxer {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn units_are_found() {
-        let data = [
-            0, 0, 0, 1, 0x67, 1, 0, 0, 1, 0x68, 0, 0, 0, 1, 0x65, 0, 3, 0, 0,
-        ];
-        let found: Vec<_> = units(&data).collect();
-        assert_eq!(found, [&[0x67, 1][..], &[0x68], &[0x65, 0, 3]]);
-        assert_eq!(units(&[1, 2, 3]).count(), 0);
-    }
 
     #[test]
     fn boxes_add_up() {

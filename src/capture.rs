@@ -1,8 +1,10 @@
 //! Screen capture sources. All of them end up as a GStreamer source element.
 
 use std::collections::HashMap;
+use std::io::Write;
 use std::os::fd::AsRawFd;
-use std::path::PathBuf;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use zbus::blocking::{Connection, Proxy};
@@ -143,6 +145,21 @@ pub fn state_dir() -> Option<PathBuf> {
         .map(PathBuf::from)
         .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))?;
     Some(state.join("dziuracast"))
+}
+
+/// Writes a file that only the user can read.
+pub fn save_secret(path: &Path, contents: &[u8]) -> Result<()> {
+    std::fs::create_dir_all(path.parent().context("no parent")?)?;
+    // Written aside first, so a crash cannot damage it.
+    let new = path.with_extension("new");
+    let _ = std::fs::remove_file(&new);
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&new)?
+        .write_all(contents)?;
+    Ok(std::fs::rename(new, path)?)
 }
 
 /// Portal calls answer with a signal on an object whose path is known beforehand, so

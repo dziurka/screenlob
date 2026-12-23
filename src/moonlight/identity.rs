@@ -3,8 +3,6 @@
 //! Both sides prove that they know the PIN shown on the client, and that they own the
 //! certificate they sent. After that, the certificate alone identifies them.
 
-use std::io::Write;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 
 use aes::Aes128;
@@ -78,18 +76,7 @@ impl Identity {
     }
 
     fn save(&self) -> Result<()> {
-        let path = path()?;
-        std::fs::create_dir_all(path.parent().context("no parent")?)?;
-        // It holds the private key. Written aside first, so a crash cannot damage it.
-        let new = path.with_extension("new");
-        let _ = std::fs::remove_file(&new);
-        std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&new)?
-            .write_all(&serde_json::to_vec_pretty(self)?)?;
-        Ok(std::fs::rename(new, path)?)
+        crate::capture::save_secret(&path()?, &serde_json::to_vec_pretty(self)?)
     }
 
     pub fn is_paired(&self, fingerprint: &str) -> bool {
