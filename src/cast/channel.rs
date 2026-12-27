@@ -103,7 +103,7 @@ impl Channel {
     }
 
     pub fn send(&self, destination: &str, namespace: &str, body: &Value) -> Result<()> {
-        debug!(destination, namespace, %body, "send");
+        debug!(destination, namespace, body = %for_log(body), "send");
         self.outgoing
             .send(message(&self.source_id, destination, namespace, body))
             .context("control channel is closed")
@@ -121,6 +121,27 @@ impl Drop for Channel {
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
+    }
+}
+
+/// Without what would let a reader of the log in. People paste logs into bug reports.
+fn for_log(body: &Value) -> Value {
+    const SECRET: [&str; 4] = ["secret", "aesKey", "aesIvMask", "url"];
+    match body {
+        Value::Object(all) => all
+            .iter()
+            .map(|(key, value)| {
+                let hide = SECRET.contains(&key.as_str());
+                let value = if hide {
+                    "hidden".into()
+                } else {
+                    for_log(value)
+                };
+                (key.clone(), value)
+            })
+            .collect(),
+        Value::Array(all) => all.iter().map(for_log).collect(),
+        other => other.clone(),
     }
 }
 
@@ -263,6 +284,17 @@ impl ServerCertVerifier for AcceptAnyCertificate {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn logs_keep_no_secrets() {
+        let body = json!({"type": "OFFER", "secret": "s1", "offer": {"streams": [
+            {"index": 0, "aesKey": "s2", "aesIvMask": "s3"}]}, "url": "http://10.0.0.2/s4"});
+        let log = for_log(&body).to_string();
+        assert!(log.contains("OFFER") && log.contains("index"));
+        for secret in ["s1", "s2", "s3", "s4"] {
+            assert!(!log.contains(secret), "{log}");
+        }
+    }
 
     #[test]
     fn messages_are_split_out_of_a_partial_stream() {

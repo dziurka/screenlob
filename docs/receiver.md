@@ -16,9 +16,11 @@ Checked on 2026-12-27 with Google's Cast library in desktop Chrome, the page on 
 
 ## Who can watch
 
-The engine opens no port for the page. The offer and answer go over the Cast connection, which is encrypted, and they carry the fingerprints of the keys for the picture, so only the page that made the offer can decode it. The page listens only to the computer that started it, which the Cast library names. That computer gives it a random secret, and only somebody with the same secret can take over, which the engine does when it comes back after a break. If the page belongs to somebody else, the engine ends it and starts a new one. Somebody else on the network can still end the cast or start another, as with any Cast device.
+The engine opens no port for the page. The offer and answer go over the Cast connection, which is encrypted, and they carry the fingerprints of the keys for the picture, so only the page that made the offer can decode it. The page listens only to the computer that started it, which the Cast library names. That computer gives it a random secret, and only somebody with the same secret can take over, which the engine does when it comes back after a break. A `start` without a long secret is refused. If the page belongs to somebody else, the engine ends it and starts a new one. Somebody else on the network can still end the cast or start another, as with any Cast device.
 
-What is left: the engine does not check that the TV is the real one, so a device that takes over the TV's address could get the picture.
+If a TV does not say who started the page, the page listens to the first one who asks. Somebody on the same network who is faster than the engine could then show their own picture on the TV, or keep ours away. They could not see ours: the engine answers only the page, and only over its own connection to it. The engine logs who the page says started it, as `starter`.
+
+**The engine does not check that the TV is the real one.** Any device on the local network that announces itself with the TV's ID, or takes over its address, can receive the picture and sound instead of the TV. Cast devices can prove that they are genuine, and the engine does not ask them to yet. So cast only on a network where you trust everybody.
 
 With DashCast, the engine answers only the address of the TV, only while casting, and only to an address with a random code. Page and answers are not encrypted there, so somebody who can listen in on the network could read them.
 

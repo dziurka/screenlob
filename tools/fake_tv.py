@@ -214,7 +214,8 @@ class Receiver:
     # A TV puts something of its own before the name that a sender gives itself.
     PREFIX = "0f3c-77.4:"
 
-    def __init__(self, app, folder, browser, forward, starter=None, intruder=False):
+    def __init__(self, app, folder, browser, forward, starter=None, intruder=False, unnamed=False):
+        self.unnamed = unnamed
         self.starter, self.intruder = starter, intruder
         self.app, self.forward, self.senders, self.ws = app, forward, [], None
         self.lock = threading.Lock()
@@ -275,7 +276,7 @@ class Receiver:
             with self.lock:
                 self.ws = conn
             self.system({"type": "ready", "applicationId": self.app, "applicationName": "Screenlob",
-                         "sessionId": "s1", "version": "1.68", "launchingSenderId": self.starter or self.PREFIX + self.senders[0],
+                         "sessionId": "s1", "version": "1.68", **({} if self.unnamed else {"launchingSenderId": self.starter or self.PREFIX + self.senders[0]}),
                          "deviceCapabilities": {"display_supported": True}})
             for sender in self.senders:
                 self.system({"type": "senderconnected", "senderId": self.PREFIX + sender, "userAgent": "fake"})
@@ -300,9 +301,9 @@ class Receiver:
     def intrude(self):
         """Somebody else on the network, before and during the cast."""
         self.system({"type": "senderconnected", "senderId": "intruder", "userAgent": "fake"})
-        for _ in range(8):
-            time.sleep(.4)
-            for secret in ("guess", None):
+        for _ in range(200 if self.unnamed else 8):
+            time.sleep(.02 if self.unnamed else .4)
+            for secret in ("guess" * 8, "short", None):
                 self.push("intruder", "urn:x-cast:io.github.dziurka.screenlob", json.dumps(
                     {"type": "start", "version": 1, "session": "x", "sender": "intruder", "secret": secret}))
             self.push("intruder", "urn:x-cast:io.github.dziurka.screenlob", json.dumps(
@@ -367,7 +368,7 @@ def control(conn, args):
                     if running == args.receiver_id:
                         receiver = Receiver(running, args.receiver, args.browser, lambda to, ns, b: (
                             conn.sendall(encode("t1", to, ns, b))),
-                            starter="somebody-else" if args.taken else None, intruder=args.intruder)
+                            starter="somebody-else" if args.taken else None, intruder=args.intruder, unnamed=args.unnamed)
                         args.taken = False
                 elif kind == "STOP":
                     running = False
@@ -432,6 +433,7 @@ def main():
     p.add_argument("--receiver-id", default="SCRNLOB1", help="the ID of our receiver app")
     p.add_argument("--taken", action="store_true", help="the first time, our page belongs to somebody else")
     p.add_argument("--intruder", action="store_true", help="somebody else tries to take over our page")
+    p.add_argument("--unnamed", action="store_true", help="do not tell our page who started it")
     p.add_argument("--refuse", help="start no app, for this reason, such as NOT_FOUND")
     p.add_argument("--again", action="store_true", help="take another sender after the first")
     p.add_argument("--loss", type=float, default=0, help="percent of packets to lose, each way")

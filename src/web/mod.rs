@@ -315,6 +315,9 @@ impl Server {
         }
         if self.settings.print || text.contains("\"error\"") || text.contains("\"webrtc_failed\"") {
             println!("  page: {text}");
+        } else if text.contains("\"starter\"") {
+            // Not every TV may tell its page who started it.
+            info!("page: {text}");
         } else {
             debug!("page: {text}");
         }

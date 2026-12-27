@@ -68,11 +68,18 @@ async function connect(of) {
 // TVs put something of their own before the name that a computer gives itself.
 function tail(id) { return String(id).split(/[:.]/).pop() }
 
+function starterName() {
+  var app = context.getApplicationData()
+  return app && app.launchingSenderId
+}
+
 // Anybody on the network can talk to a Cast app. Only the computer that started it is heard.
 function belongs(from, message) {
+  if (typeof message.secret !== 'string' || message.secret.length < 32) return false
   if (secret) return message.secret === secret
-  var app = context.getApplicationData(), starter = app && app.launchingSenderId
-  // One that does not say who started it leaves us with the first who asks.
+  var starter = starterName()
+  // One that does not say who started it leaves us with the first who asks. Somebody else
+  // could then show their own picture here, or keep ours away, but not get to see ours.
   return !starter || from === starter || tail(from) === tail(starter)
 }
 
@@ -95,6 +102,7 @@ context.addCustomMessageListener(CHANNEL, function (event) {
       return tell({ type: 'unsupported', version: VERSION })
     }
     link.say({ browser: navigator.userAgent, screen: innerWidth + 'x' + innerHeight + '@' + devicePixelRatio })
+    link.say({ starter: starterName() || null, sender: sender })
     link.say(abilities())
     connect(session)
     return
