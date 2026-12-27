@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 22:27+0100\n"
+"POT-Creation-Date: 2026-12-27 22:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -31,7 +31,7 @@ msgid "Connect Again"
 msgstr ""
 
 #: src/lib/protocols.js:12 src/prefs/advanced.js:23 src/prefs/advanced.js:34
-#: src/ui/views/casting.js:122
+#: src/ui/views/casting.js:126
 msgid "Automatic"
 msgstr ""
 
@@ -78,59 +78,71 @@ msgid ""
 "from Quick Settings."
 msgstr ""
 
-#: src/prefs/about.js:68
+#: src/prefs/about.js:67
 #, javascript-format
 msgid "Casting engine: %s"
 msgstr ""
 
-#: src/prefs/about.js:104
-msgid "Remove Screenlob"
+#: src/prefs/about.js:69
+msgid "Trademarks"
+msgstr ""
+
+#: src/prefs/about.js:70
+msgid ""
+"Screenlob is an independent project, not affiliated with or endorsed by "
+"Google, Apple or Samsung. Google Cast and Chromecast are trademarks of "
+"Google LLC. AirPlay is a trademark of Apple Inc. Samsung is a trademark of "
+"Samsung Electronics Co., Ltd."
 msgstr ""
 
 #: src/prefs/about.js:105
+msgid "Remove Screenlob"
+msgstr ""
+
+#: src/prefs/about.js:106
 #, javascript-format
 msgid "Also from a terminal: %s"
 msgstr ""
 
-#: src/prefs/about.js:109
+#: src/prefs/about.js:110
 msgid "Remove…"
 msgstr ""
 
-#: src/prefs/about.js:127
+#: src/prefs/about.js:128
 msgid "Remove Screenlob?"
 msgstr ""
 
-#: src/prefs/about.js:128
+#: src/prefs/about.js:129
 msgid ""
 "This removes the extension, the casting engine, all settings, and the "
 "remembered TVs with their pairing. If you are casting now, casting will end."
 msgstr ""
 
-#: src/prefs/about.js:132 src/ui/views/connect.js:24 src/ui/views/connect.js:56
+#: src/prefs/about.js:133 src/ui/views/connect.js:24 src/ui/views/connect.js:56
 msgid "Cancel"
 msgstr ""
 
-#: src/prefs/about.js:133
+#: src/prefs/about.js:134
 msgid "Remove"
 msgstr ""
 
-#: src/prefs/about.js:142
+#: src/prefs/about.js:143
 msgid "Screenlob Is Removed"
 msgstr ""
 
-#: src/prefs/about.js:143
+#: src/prefs/about.js:144
 msgid "Nothing of it is left. You do not have to log out."
 msgstr ""
 
-#: src/prefs/about.js:146
+#: src/prefs/about.js:147
 msgid "Could Not Remove Everything"
 msgstr ""
 
-#: src/prefs/about.js:147
+#: src/prefs/about.js:148
 msgid "Try the command in a terminal. It will say what is wrong."
 msgstr ""
 
-#: src/prefs/about.js:149
+#: src/prefs/about.js:150
 msgid "Close"
 msgstr ""
 
@@ -458,58 +470,58 @@ msgstr ""
 msgid "That did not work. Try again."
 msgstr ""
 
-#: src/ui/views/casting.js:43
+#: src/ui/views/casting.js:47
 msgid "Stop Casting"
 msgstr ""
 
-#: src/ui/views/casting.js:99 src/ui/views/casting.js:142
+#: src/ui/views/casting.js:103 src/ui/views/casting.js:146
 msgid "Click to switch"
 msgstr ""
 
-#: src/ui/views/casting.js:101
+#: src/ui/views/casting.js:105
 msgid "This way of connecting sends the picture only"
 msgstr ""
 
-#: src/ui/views/casting.js:103
+#: src/ui/views/casting.js:107
 msgid "The TV refused it. Click to try again"
 msgstr ""
 
-#: src/ui/views/casting.js:107
+#: src/ui/views/casting.js:111
 msgid "Sound: computer"
 msgstr ""
 
-#: src/ui/views/casting.js:107
+#: src/ui/views/casting.js:111
 msgid "Sound: TV"
-msgstr ""
-
-#: src/ui/views/casting.js:122
-#, javascript-format
-msgid "Automatic (%s)"
 msgstr ""
 
 #: src/ui/views/casting.js:126
 #, javascript-format
+msgid "Automatic (%s)"
+msgstr ""
+
+#: src/ui/views/casting.js:130
+#, javascript-format
 msgid "Connection: %s"
 msgstr ""
 
-#: src/ui/views/casting.js:129
+#: src/ui/views/casting.js:133
 #, javascript-format
 msgid "%s did not work, back to %s"
 msgstr ""
 
-#: src/ui/views/casting.js:131
+#: src/ui/views/casting.js:135
 msgid "Click to change"
 msgstr ""
 
-#: src/ui/views/casting.js:139
+#: src/ui/views/casting.js:143
 msgid "Notifications: muted"
 msgstr ""
 
-#: src/ui/views/casting.js:139
+#: src/ui/views/casting.js:143
 msgid "Notifications: on"
 msgstr ""
 
-#: src/ui/views/casting.js:141
+#: src/ui/views/casting.js:145
 msgid "Do Not Disturb is on"
 msgstr ""
 

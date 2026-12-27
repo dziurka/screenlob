@@ -66,6 +66,8 @@ function aboutDialog(metadata) {
         comments: engine
             ? `${description}\n\n${_('Casting engine: %s').format(engine)}` : description,
     });
+    dialog.add_legal_section(_('Trademarks'), null, Gtk.License.CUSTOM,
+        _('Screenlob is an independent project, not affiliated with or endorsed by Google, Apple or Samsung. Google Cast and Chromecast are trademarks of Google LLC. AirPlay is a trademark of Apple Inc. Samsung is a trademark of Samsung Electronics Co., Ltd.'));
     for (const [name, url, file] of OTHERS) {
         const text = installedText(file);
         if (text) {

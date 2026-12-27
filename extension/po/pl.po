@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 22:27+0100\n"
+"POT-Creation-Date: 2026-12-27 22:32+0100\n"
 "Language: pl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -25,7 +25,7 @@ msgid "Connect Again"
 msgstr "Połącz ponownie"
 
 #: src/lib/protocols.js:12 src/prefs/advanced.js:23 src/prefs/advanced.js:34
-#: src/ui/views/casting.js:122
+#: src/ui/views/casting.js:126
 msgid "Automatic"
 msgstr "Automatycznie"
 
@@ -74,29 +74,45 @@ msgstr ""
 "Pokazuje na telewizorze ekran, dodatkowy pulpit albo jedno okno, prosto z "
 "menu w rogu ekranu."
 
-#: src/prefs/about.js:68
+#: src/prefs/about.js:67
 #, javascript-format
 msgid "Casting engine: %s"
 msgstr "Silnik: %s"
 
-#: src/prefs/about.js:104
+#: src/prefs/about.js:69
+msgid "Trademarks"
+msgstr "Znaki towarowe"
+
+#: src/prefs/about.js:70
+msgid ""
+"Screenlob is an independent project, not affiliated with or endorsed by "
+"Google, Apple or Samsung. Google Cast and Chromecast are trademarks of "
+"Google LLC. AirPlay is a trademark of Apple Inc. Samsung is a trademark of "
+"Samsung Electronics Co., Ltd."
+msgstr ""
+"Screenlob to niezależny projekt, niezwiązany z firmami Google, Apple ani "
+"Samsung i przez nie niepopierany. Google Cast i Chromecast są znakami "
+"towarowymi Google LLC. AirPlay jest znakiem towarowym Apple Inc. Samsung jest "
+"znakiem towarowym Samsung Electronics Co., Ltd."
+
+#: src/prefs/about.js:105
 msgid "Remove Screenlob"
 msgstr "Usuń Screenlob"
 
-#: src/prefs/about.js:105
+#: src/prefs/about.js:106
 #, javascript-format
 msgid "Also from a terminal: %s"
 msgstr "Także z terminala: %s"
 
-#: src/prefs/about.js:109
+#: src/prefs/about.js:110
 msgid "Remove…"
 msgstr "Usuń…"
 
-#: src/prefs/about.js:127
+#: src/prefs/about.js:128
 msgid "Remove Screenlob?"
 msgstr "Usunąć Screenlob?"
 
-#: src/prefs/about.js:128
+#: src/prefs/about.js:129
 msgid ""
 "This removes the extension, the casting engine, all settings, and the "
 "remembered TVs with their pairing. If you are casting now, casting will end."
@@ -105,31 +121,31 @@ msgstr ""
 "telewizory razem z parowaniem. Jeśli teraz rzucasz obraz, rzucanie się "
 "zakończy."
 
-#: src/prefs/about.js:132 src/ui/views/connect.js:24 src/ui/views/connect.js:56
+#: src/prefs/about.js:133 src/ui/views/connect.js:24 src/ui/views/connect.js:56
 msgid "Cancel"
 msgstr "Anuluj"
 
-#: src/prefs/about.js:133
+#: src/prefs/about.js:134
 msgid "Remove"
 msgstr "Usuń"
 
-#: src/prefs/about.js:142
+#: src/prefs/about.js:143
 msgid "Screenlob Is Removed"
 msgstr "Screenlob usunięty"
 
-#: src/prefs/about.js:143
+#: src/prefs/about.js:144
 msgid "Nothing of it is left. You do not have to log out."
 msgstr "Nic po nim nie zostało. Nie musisz się wylogowywać."
 
-#: src/prefs/about.js:146
+#: src/prefs/about.js:147
 msgid "Could Not Remove Everything"
 msgstr "Nie udało się usunąć wszystkiego"
 
-#: src/prefs/about.js:147
+#: src/prefs/about.js:148
 msgid "Try the command in a terminal. It will say what is wrong."
 msgstr "Spróbuj polecenia w terminalu. Napisze, co jest nie tak."
 
-#: src/prefs/about.js:149
+#: src/prefs/about.js:150
 msgid "Close"
 msgstr "Zamknij"
 
@@ -464,58 +480,58 @@ msgstr "Okno"
 msgid "That did not work. Try again."
 msgstr "Nie udało się. Spróbuj jeszcze raz."
 
-#: src/ui/views/casting.js:43
+#: src/ui/views/casting.js:47
 msgid "Stop Casting"
 msgstr "Zakończ rzucanie"
 
-#: src/ui/views/casting.js:99 src/ui/views/casting.js:142
+#: src/ui/views/casting.js:103 src/ui/views/casting.js:146
 msgid "Click to switch"
 msgstr "Kliknij, żeby przełączyć"
 
-#: src/ui/views/casting.js:101
+#: src/ui/views/casting.js:105
 msgid "This way of connecting sends the picture only"
 msgstr "To połączenie przesyła tylko obraz"
 
-#: src/ui/views/casting.js:103
+#: src/ui/views/casting.js:107
 msgid "The TV refused it. Click to try again"
 msgstr "Telewizor odmówił. Kliknij, by ponowić"
 
-#: src/ui/views/casting.js:107
+#: src/ui/views/casting.js:111
 msgid "Sound: computer"
 msgstr "Dźwięk: komputer"
 
-#: src/ui/views/casting.js:107
+#: src/ui/views/casting.js:111
 msgid "Sound: TV"
 msgstr "Dźwięk: telewizor"
 
-#: src/ui/views/casting.js:122
+#: src/ui/views/casting.js:126
 #, javascript-format
 msgid "Automatic (%s)"
 msgstr "Automatycznie (%s)"
 
-#: src/ui/views/casting.js:126
+#: src/ui/views/casting.js:130
 #, javascript-format
 msgid "Connection: %s"
 msgstr "Połączenie: %s"
 
-#: src/ui/views/casting.js:129
+#: src/ui/views/casting.js:133
 #, javascript-format
 msgid "%s did not work, back to %s"
 msgstr "%s: nie udało się, z powrotem %s"
 
-#: src/ui/views/casting.js:131
+#: src/ui/views/casting.js:135
 msgid "Click to change"
 msgstr "Kliknij, żeby zmienić"
 
-#: src/ui/views/casting.js:139
+#: src/ui/views/casting.js:143
 msgid "Notifications: muted"
 msgstr "Powiadomienia: wyciszone"
 
-#: src/ui/views/casting.js:139
+#: src/ui/views/casting.js:143
 msgid "Notifications: on"
 msgstr "Powiadomienia: włączone"
 
-#: src/ui/views/casting.js:141
+#: src/ui/views/casting.js:145
 msgid "Do Not Disturb is on"
 msgstr "Masz włączony tryb „Nie przeszkadzać”"
 

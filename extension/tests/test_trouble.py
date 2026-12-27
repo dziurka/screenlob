@@ -23,7 +23,7 @@ ENDINGS = {
 def test_pin(shell):
     shell.start_engine()
     shell.open_menu()
-    shell.click('Apple TV (PIN 1234)')
+    shell.click('Office TV (PIN 1234)')
     shell.click('Extra desktop')
     shell.see('Enter the PIN')
     shell.js('T.type("99x99")')
@@ -36,7 +36,7 @@ def test_pin(shell):
 
 
 def test_pin_cancelled(shell):
-    shell.click('Apple TV (PIN 1234)')
+    shell.click('Office TV (PIN 1234)')
     shell.see('Enter the PIN')
     shell.click('Cancel')
     shell.see('Cast to a TV')
@@ -55,7 +55,7 @@ def test_reconnecting(shell):
 
 
 def test_try_now_repeats_the_same(shell):
-    # The last real cast was the Apple TV; "Try Now" sends the same Start.
+    # The last real cast was the Office TV; "Try Now" sends the same Start.
     before = shell.calls('Start')
     shell.click('Try Now')
     shell.see('Enter the PIN')

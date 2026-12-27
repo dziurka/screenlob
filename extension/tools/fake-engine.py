@@ -55,7 +55,7 @@ TVS = {
     'living': ('Living Room TV', {
         'web': (True, False), 'cast': (True, False), 'airplay': (True, False)}, 'works'),
     'silent': ('Bedroom TV (no sound)', {'airplay': (False, False)}, 'works'),
-    'pin': (f'Apple TV (PIN {PIN})', {'airplay': (True, True)}, 'pin'),
+    'pin': (f'Office TV (PIN {PIN})', {'airplay': (True, True)}, 'pin'),
     'flaky': ('Kitchen TV (loses signal)', {'web': (True, False)}, 'flaky'),
     'dead': ('Garage TV (switched off)', {'web': (True, False)}, 'dead'),
 }
