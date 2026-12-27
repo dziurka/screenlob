@@ -1,5 +1,5 @@
 # Polish translation of Screenlob.
-# This file is distributed under GPL-3.0-or-later.
+# This file is distributed under GPL-3.0-only.
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """The connection is lost and nobody does anything: half a minute, in real time."""
 import driver
 

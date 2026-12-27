@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Who made this, from what, and how to get rid of it.
 
 import Adw from 'gi://Adw';
@@ -61,8 +61,7 @@ function aboutDialog(metadata) {
         developer_name: AUTHOR,
         developers: [AUTHOR],
         copyright: `© 2026 ${AUTHOR}`,
-        // In GTK this means "or any later version".
-        license_type: Gtk.License.GPL_3_0,
+        license_type: Gtk.License.GPL_3_0_ONLY,
         website: metadata.url,
         comments: engine
             ? `${description}\n\n${_('Casting engine: %s').format(engine)}` : description,

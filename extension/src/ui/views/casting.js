@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // The controls while the picture is on the TV.
 
 import Clutter from 'gi://Clutter';

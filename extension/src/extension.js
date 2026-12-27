@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Puts the parts together when the extension is switched on, and takes every
 // one of them away again when it is switched off.
 

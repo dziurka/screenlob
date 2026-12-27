@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // The button in Quick Settings and the label in the top bar.
 
 import Clutter from 'gi://Clutter';

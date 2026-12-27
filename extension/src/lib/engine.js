@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // The only file that talks to the casting engine over D-Bus.
 
 import Gio from 'gi://Gio';

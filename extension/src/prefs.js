@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // The preferences window. It runs in its own process, not in the Shell.
 
 import Adw from 'gi://Adw';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Decides which screen the menu shows. The engine's state always comes first;
 // only when nothing is being cast does it matter where the user has clicked.
 

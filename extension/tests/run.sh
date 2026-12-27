@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 # Runs all tests, each file in a hidden Shell of its own, at the same time.
 #
 #   tests/run.sh [FOLDER [NAME...]]    logs and pictures are left in FOLDER

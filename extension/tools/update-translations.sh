@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 # Collects the texts from the code and merges them into every translation.
 set -e
 cd "$(dirname "$0")/.."

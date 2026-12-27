@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // The TVs that were found, one row each.
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';

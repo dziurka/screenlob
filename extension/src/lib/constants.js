@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // The engine's address on the session bus. The app's own name, uuid and
 // translation domain are in metadata.json and nowhere else.
 

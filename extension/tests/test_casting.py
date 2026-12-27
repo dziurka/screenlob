@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """Choosing a TV and a mode, the controls while casting, and what is remembered."""
 import time
 

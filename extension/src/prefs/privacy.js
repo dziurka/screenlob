@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Sound and notifications. The icons follow the settings, as in the menu.
 
 import Adw from 'gi://Adw';

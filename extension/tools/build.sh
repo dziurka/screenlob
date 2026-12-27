@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 # Builds build/screenlob@screenlob.org.shell-extension.zip
 set -e
 cd "$(dirname "$0")/.."

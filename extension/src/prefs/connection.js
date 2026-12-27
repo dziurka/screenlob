@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // How to reach the TV, and what each way is good at.
 
 import Gio from 'gi://Gio';

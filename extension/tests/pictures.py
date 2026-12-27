@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """Takes a picture of every screen. Not a test: look at them yourself.
 
     LANG=pl_PL.UTF-8 tests/hidden-shell.sh FOLDER python3 tests/pictures.py [light] [large] [preferences]

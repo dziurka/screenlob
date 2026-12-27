@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Which icon stands for what. Ours are in the icons folder, the rest are GNOME's.
 
 import Gio from 'gi://Gio';

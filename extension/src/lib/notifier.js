@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // One notification when a cast ends without the user asking for it.
 
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // The screens before the picture is on the TV, or after it was lost.
 
 import Clutter from 'gi://Clutter';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // For the curious. Everything is automatic until someone changes it.
 
 import Adw from 'gi://Adw';

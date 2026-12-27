@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """Banners are hidden only for a copy of the screen, and always come back."""
 import driver
 

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """Starts the hidden Shell and the fake engine, and clicks like a user would."""
 import json
 import os

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Opens the real preferences outside GNOME's own dialog, so that a test can
 // reach every widget. Started by test_preferences.py in the hidden Shell.
 

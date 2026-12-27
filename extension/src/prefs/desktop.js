@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Where the extra desktop is: four buttons around the computer screen.
 
 import Adw from 'gi://Adw';

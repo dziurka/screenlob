@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Hides notification banners while a copy of the screen is on the TV,
 // and puts everything back afterwards.
 //

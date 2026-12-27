@@ -21,7 +21,7 @@ Gdy coś nie działa, dziennik silnika i rozszerzenia:
     journalctl --user -b -t screenlob
     journalctl --user -b -t gnome-shell | grep -i screenlob
 
-Program jest na licencji GPL 3 lub nowszej (plik LICENSE). Z czego jest
+Program jest na licencji GPL 3 (plik LICENSE). Z czego jest
 zbudowany i na jakich licencjach: credits.txt i pliki LICENSE-*.
 Strona projektu: https://github.com/dziurka/screenlob
 

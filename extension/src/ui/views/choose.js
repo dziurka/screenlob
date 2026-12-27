@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // What to show on the TV, which window, and how to reach the TV.
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // The building blocks of the menu. They look like the rest of Quick Settings
 // because they use the Shell's own style classes.
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Everything a click can do: joins the engine with the user's settings.
 
 import GLib from 'gi://GLib';

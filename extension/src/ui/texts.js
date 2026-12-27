@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Wording that more than one part of the menu needs.
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';

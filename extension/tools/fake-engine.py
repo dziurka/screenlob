@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """A stand-in for the casting engine: speaks its D-Bus contract, casts nothing.
 
 Every TV in the list plays a different story, see TVS below. For tests there is

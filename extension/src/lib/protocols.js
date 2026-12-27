@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // The ways to reach a TV. Used by the menu and by the preferences, so it must
 // not import anything from GNOME Shell or GTK; each brings its own gettext.
 

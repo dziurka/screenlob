@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Turns what the engine sends into plain objects the rest can rely on.
 // Nothing here talks to the bus or draws anything.
 

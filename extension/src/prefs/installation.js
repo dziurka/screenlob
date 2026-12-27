@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // What install.sh has left on this computer. Somebody who got Screenlob in
 // another way has none of it, and then the preferences do not offer it.
 

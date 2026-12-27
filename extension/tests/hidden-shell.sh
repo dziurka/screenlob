@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 # Runs a command inside a GNOME Shell of its own: hidden, with its own buses,
 # home, runtime folder and settings. The real desktop does not notice.
 #

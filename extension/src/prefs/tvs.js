@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // What each remembered TV shows, and a way to forget it.
 
 import Adw from 'gi://Adw';

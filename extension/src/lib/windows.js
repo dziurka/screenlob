@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // What the Shell knows about windows and monitors, and the engine cannot.
 
 import Meta from 'gi://Meta';

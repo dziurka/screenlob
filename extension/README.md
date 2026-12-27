@@ -47,4 +47,4 @@ It also names every text that does not fit.
 
 ## Licence
 
-GPL-3.0-or-later, see [LICENSE](LICENSE).
+GPL-3.0-only, see [LICENSE](LICENSE).
