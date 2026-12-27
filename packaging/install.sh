@@ -256,7 +256,10 @@ copy_extension() {
     # Versions before 0.5.0 had no builds. Nothing of theirs is needed.
     [ -f "$EXTENSION_DIR/current" ] || rm -rf "${EXTENSION_DIR:?}"
     mkdir -p "$EXTENSION_DIR/v"
-    old=$(builds_in "$EXTENSION_DIR" | grep -vxF "$build" || true)
+    # The one that runs comes before the others: after several updates that did not
+    # work, it is the only one known to be good.
+    old=$( (builds_in "$EXTENSION_DIR" running; builds_in "$EXTENSION_DIR" current) |
+        grep -vxF "$build" | awk '!seen[$0]++' || true)
 
     if [ ! -d "$EXTENSION_DIR/v/$build" ]; then
         rm -rf "${EXTENSION_DIR:?}/v/.new"

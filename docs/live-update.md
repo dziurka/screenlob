@@ -49,8 +49,9 @@ UTF-8 text, one build name per line, best first, each line ended by `\n`:
 2. Replace the engine and the D-Bus service file, each by a rename. The engine that is
    running goes on; do not stop it.
 3. Write the top `metadata.json`, `extension.js` and `prefs.js`, each by a rename.
-4. Write `current.new` (the new name, then the old lines, without doubles, at most three)
-   and rename it to `current`. This starts the swap, so it comes last.
+4. Write `current.new` (the new name, the one in `running`, then the old lines, without
+   doubles, at most three) and rename it to `current`. This starts the swap, so it comes
+   last. The one in `running` is known to work, however many updates did not.
 5. Remove the folders in `v/` that neither `current` nor `running` names. With several
    updates during one cast, the build that runs can drop out of `current`.
 

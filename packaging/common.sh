@@ -65,13 +65,13 @@ stop_one() { # BUS NAME
 # and falls back to the others.
 BUILD_NAME='^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{8}$'
 
-builds_in() { # EXTENSION FOLDER: the builds its "current" names and that are there
-    local build
-    [ -f "$1/current" ] || return 0
+builds_in() { # EXTENSION FOLDER [FILE]: the builds that FILE names and that are there
+    local build file=$1/${2:-current}
+    [ -f "$file" ] || return 0
     while read -r build; do
         [[ $build =~ $BUILD_NAME ]] && [ -d "$1/v/$build" ] || continue
         printf '%s\n' "$build"
-    done <"$1/current"
+    done <"$file"
 }
 
 without_us() { # KEY: that list of extensions, without any of our names
