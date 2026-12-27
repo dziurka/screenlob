@@ -43,8 +43,9 @@ class Tv:
     """One TV that speaks both Cast and AirPlay, and can be switched off."""
 
     def __init__(self, title='Pretend TV', cast=True, airplay=False, browser=None,
-                 takes_sound=True):
+                 takes_sound=True, lacks_app=None):
         self.takes_sound = takes_sound
+        self.lacks_app = lacks_app      # the ID of an app this TV cannot open
         self.browser = browser
         self.log = DIR / 'tv.log'
         self.log.touch()
@@ -65,6 +66,15 @@ class Tv:
         # The one from the tools takes the live picture on 127.0.0.1 only.
         code = (TOOLS / 'fake_tv.py').read_text()
         code = code.replace('udp.bind(("127.0.0.1", 0))', 'udp.bind((args.address, 0))')
+        old = """if args.refuse:
+                        reply({"type": "LAUNCH_ERROR", "requestId": rid, "reason": args.refuse})"""
+        assert old in code
+        code = code.replace(old, f"""refuse = args.refuse
+                    if body["appId"] == {self.lacks_app!r}:
+                        refuse = "NOT_FOUND"
+                    print("asked for", body["appId"], refuse or "", flush=True)
+                    if refuse:
+                        reply({{"type": "LAUNCH_ERROR", "requestId": rid, "reason": refuse}})""")
         script = DIR / 'fake_tv.py'
         script.write_text(code)
         command = [sys.executable, script, '--address', ADDRESS, '--port', str(CAST)]
