@@ -8,6 +8,7 @@
 
 mod mp4;
 
+use std::collections::VecDeque;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -66,12 +67,13 @@ pub struct Server {
     /// Part of the address. Without it, anyone on the network could watch.
     code: String,
     secret: String,
+    /// How long the page keeps pictures and sound back, so that a hiccup does not show.
+    buffer: Mutex<Duration>,
     settings: Settings,
     viewer: Mutex<Option<Arc<Viewer>>>,
     opened: AtomicBool,
     stats: Mutex<Stats>,
-    /// Pictures shown in the last second, and how long the page took to show one.
-    shown: Mutex<Option<(u32, u32)>>,
+    shown: Mutex<Option<Shown>>,
 }
 
 #[derive(Default)]
@@ -89,14 +91,32 @@ pub struct Stats {
     last: u64,
 }
 
-/// Finds the two numbers in what the page tells about itself every second.
-fn shown(report: &str) -> Option<(u32, u32)> {
+/// What the page tells about the last second.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shown {
+    pub fps: u32,
+    /// How long it took to show a picture, in milliseconds.
+    pub took_ms: u32,
+    /// How often the picture stood still for much longer than usual.
+    pub freezes: u32,
+}
+
+fn shown(report: &str) -> Option<Shown> {
     let report: serde_json::Value = serde_json::from_str(report).ok()?;
     let number = |name| {
         let number = report.get(name)?.as_f64()?;
         (0.0..60_000.0).contains(&number).then_some(number as u32)
     };
-    Some((number("fps")?, number("shown_ms")?))
+    Some(Shown {
+        fps: number("fps")?,
+        took_ms: number("shown_ms")?,
+        freezes: number("freezes").unwrap_or(0),
+    })
+}
+
+/// From this many milliseconds on, a picture is shown clearly later than it should be.
+pub fn too_late(buffer: Duration) -> u32 {
+    buffer.as_millis() as u32 + 150
 }
 
 /// Where the page is, unless that is taken.
@@ -142,6 +162,7 @@ impl Server {
                 .map(|_| char::from(letters[rand::random_range(0..letters.len())]))
                 .collect(),
             secret: format!("{:032x}", rand::random::<u128>()),
+            buffer: Mutex::default(),
             settings,
             viewer: Mutex::new(None),
             opened: AtomicBool::new(false),
@@ -221,9 +242,8 @@ impl Server {
         })
     }
 
-    /// Pictures per second on the TV, and milliseconds from arriving to being shown. Only
-    /// if the page said so since the last time.
-    pub fn take_shown(&self) -> Option<(u32, u32)> {
+    /// Nothing if the page said nothing since the last time.
+    pub fn take_shown(&self) -> Option<Shown> {
         lock(&self.shown).take()
     }
 
@@ -236,7 +256,9 @@ impl Server {
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
         // One after another, since the page tells us about every picture it shows.
         while let Some(request) = read_request(&mut stream)? {
-            debug!("{} {}", request.method, request.path);
+            // People paste logs into bug reports, and with the code anyone could watch.
+            let path = request.path.replace(&self.code, "code");
+            debug!("{} {path}", request.method);
             if request.method == "GET" && request.path == format!("/{}/media", self.code) {
                 return self.media(stream);
             }
@@ -248,7 +270,7 @@ impl Server {
                     ("404 Not Found", "text/plain", String::new())
                 }
                 Err(e) => {
-                    warn!("{} {}: {e:#}", request.method, request.path);
+                    warn!("{} {path}: {e:#}", request.method);
                     ("500 Error", "text/plain", format!("{e:#}"))
                 }
             };
@@ -288,7 +310,7 @@ impl Server {
                 Some(("application/json", answer))
             }
             ("POST", "/late") => {
-                self.slow_down();
+                self.late();
                 Some(("text/plain", String::new()))
             }
             ("POST", "/log") => {
@@ -299,10 +321,23 @@ impl Server {
         })
     }
 
-    /// The page is behind.
-    fn slow_down(&self) {
+    /// Holds for the pages that connect from now on.
+    pub fn set_buffer(&self, buffer: Duration) {
+        *lock(&self.buffer) = buffer;
+    }
+
+    /// The page says that it is behind.
+    fn late(&self) {
+        // With a buffer, the time to show a picture goes up and down, and the page takes
+        // that for being late. `note` looks at the average instead.
+        if lock(&self.buffer).is_zero() {
+            self.slow_down(Brake::HOLD);
+        }
+    }
+
+    fn slow_down(&self, hold: Duration) {
         if let Some(Way::Rtc(rtp)) = lock(&self.viewer).as_deref().map(|v| &v.way) {
-            lock(&rtp.brake).until = Some(Instant::now() + Brake::HOLD);
+            lock(&rtp.brake).until = Some(Instant::now() + hold);
             lock(&self.stats).late += 1;
         }
     }
@@ -312,6 +347,10 @@ impl Server {
         let text: String = text.chars().filter(|c| !c.is_control()).collect();
         if let Some(shown) = shown(&text) {
             *lock(&self.shown) = Some(shown);
+            let buffer = *lock(&self.buffer);
+            if !buffer.is_zero() && shown.took_ms > too_late(buffer) {
+                self.slow_down(Duration::from_secs(1));
+            }
         }
         if self.settings.print || text.contains("\"error\"") || text.contains("\"webrtc_failed\"") {
             println!("  page: {text}");
@@ -341,7 +380,7 @@ impl Server {
                 })
             }
             "late" => {
-                self.slow_down();
+                self.late();
                 None
             }
             "log" => {
@@ -412,19 +451,22 @@ impl Server {
                 mid,
                 pt,
                 time: AtomicU64::new(0),
+                held: Mutex::default(),
             })
         });
         if self.settings.sound && sound.is_none() {
             warn!("this browser takes no sound over WebRTC");
         }
         let answer = serde_json::to_string(&answer)?;
+        let buffer = *lock(&self.buffer);
         info!("the page takes {} over WebRTC", codec.name());
         let viewer = Arc::new(Viewer::new(
             codec,
             Way::Rtc(Box::new(Rtp {
                 socket,
                 address,
-                max_playout_delay: self.settings.max_playout_delay,
+                buffer,
+                max_playout_delay: self.settings.max_playout_delay.max(buffer),
                 mid: video,
                 pt,
                 sound,
@@ -620,6 +662,7 @@ enum Way {
 struct Rtp {
     socket: UdpSocket,
     address: SocketAddr,
+    buffer: Duration,
     max_playout_delay: Duration,
     mid: Mid,
     pt: Pt,
@@ -633,6 +676,8 @@ struct Sound {
     pt: Pt,
     /// Of the next frame, in samples.
     time: AtomicU64,
+    /// The page would play it at once, so we keep it until the picture is due.
+    held: Mutex<VecDeque<EncodedFrame>>,
 }
 
 impl Sound {
@@ -650,6 +695,17 @@ impl Sound {
         self.time.store(time + FRAME, Ordering::Relaxed);
         time
     }
+}
+
+/// Takes the sound that was captured `buffer` ago. What is much older was left over when the
+/// sound was turned off, and is dropped.
+fn take_due(held: &mut VecDeque<EncodedFrame>, now: u64, buffer: Duration) -> Vec<EncodedFrame> {
+    let buffer = buffer.as_nanos() as u64;
+    let age = |frame: &EncodedFrame| now.saturating_sub(frame.captured);
+    let due = held.iter().take_while(|f| age(f) >= buffer).count();
+    held.drain(..due)
+        .filter(|f| buffer == 0 || age(f) < buffer + 200_000_000)
+        .collect()
 }
 
 /// Halves the picture rate for a while after the page says that it is behind. It never stops
@@ -713,6 +769,18 @@ impl Viewer {
         if !self.connected.load(Ordering::Relaxed) {
             return Ok(());
         }
+        let due = {
+            let mut held = lock(&sound.held);
+            held.push_back(frame);
+            take_due(&mut held, now_ns(), rtp.buffer)
+        };
+        for frame in due {
+            self.write_sound(rtp, sound, frame)?;
+        }
+        Ok(())
+    }
+
+    fn write_sound(&self, rtp: &Rtp, sound: &Sound, frame: EncodedFrame) -> Result<()> {
         let time = sound.next_time(frame.captured);
         let mut rtc = lock(&rtp.rtc);
         let now = Instant::now();
@@ -739,11 +807,12 @@ impl Viewer {
                 }
                 let mut rtc = lock(&rtp.rtc);
                 let now = Instant::now();
+                let min = MediaTime::from_millis(rtp.buffer.as_millis() as u64);
                 let max = MediaTime::from_millis(rtp.max_playout_delay.as_millis() as u64);
                 let time = MediaTime::from_90khz(frame.captured / 1000 * 9 / 100);
                 rtc.writer(rtp.mid)
                     .context("no video agreed")?
-                    .playout_delay(MediaTime::from_millis(0), max)
+                    .playout_delay(min, max)
                     .write(rtp.pt, now, time, frame.data)?;
                 lock(&rtp.brake).sent = Some(now);
                 rtc.handle_input(Input::Timeout(now))?;
@@ -912,6 +981,7 @@ mod tests {
             mid: "0".into(),
             pt: 1.into(),
             time: AtomicU64::new(0),
+            held: Mutex::default(),
         };
         let ms = 1_000_000;
         assert_eq!(sound.next_time(1000 * ms), 48_000);
@@ -953,10 +1023,34 @@ mod tests {
 
     #[test]
     fn finds_how_well_it_goes() {
-        assert_eq!(shown(r#"{"fps":58,"shown_ms":50}"#), Some((58, 50)));
+        let good = Shown {
+            fps: 58,
+            took_ms: 50,
+            freezes: 0,
+        };
+        assert_eq!(shown(r#"{"fps":58,"shown_ms":50}"#), Some(good));
+        let bad = shown(r#"{"fps":58,"shown_ms":50,"freezes":2}"#);
+        assert_eq!(bad.map(|s| s.freezes), Some(2));
         assert_eq!(shown(r#"{"fps":0,"shown_ms":null}"#), None);
         assert_eq!(shown(r#"{"fps":-1,"shown_ms":5}"#), None);
         assert_eq!(shown("nonsense"), None);
+    }
+
+    #[test]
+    fn sound_waits_for_the_picture() {
+        let frame = |ms: u64| EncodedFrame {
+            kind: Kind::Audio,
+            data: Vec::new(),
+            key_frame: true,
+            captured: ms * 1_000_000,
+        };
+        let mut held: VecDeque<_> = [100, 400, 410, 700].map(frame).into();
+        let buffer = Duration::from_millis(250);
+        let due = take_due(&mut held, 660_000_000, buffer);
+        let times: Vec<_> = due.iter().map(|f| f.captured / 1_000_000).collect();
+        assert_eq!(times, [400, 410]);
+        assert_eq!(held.len(), 1);
+        assert_eq!(take_due(&mut held, 700_000_000, Duration::ZERO).len(), 1);
     }
 
     #[test]

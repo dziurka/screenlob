@@ -126,7 +126,7 @@ impl Drop for Channel {
 
 /// Without what would let a reader of the log in. People paste logs into bug reports.
 fn for_log(body: &Value) -> Value {
-    const SECRET: [&str; 4] = ["secret", "aesKey", "aesIvMask", "url"];
+    const SECRET: [&str; 5] = ["secret", "aesKey", "aesIvMask", "url", "sdp"];
     match body {
         Value::Object(all) => all
             .iter()
@@ -230,7 +230,7 @@ fn handle(tls: &mut Tls, message: CastMessage, deliver: &Sender<Incoming>) -> Re
         }
         return Ok(());
     }
-    debug!(source = message.source_id, namespace = message.namespace, %body, "received");
+    debug!(source = message.source_id, namespace = message.namespace, body = %for_log(&body), "received");
     // Nobody listening just means the session is shutting down.
     let _ = deliver.send(Incoming {
         source: message.source_id,
@@ -288,10 +288,11 @@ mod tests {
     #[test]
     fn logs_keep_no_secrets() {
         let body = json!({"type": "OFFER", "secret": "s1", "offer": {"streams": [
-            {"index": 0, "aesKey": "s2", "aesIvMask": "s3"}]}, "url": "http://10.0.0.2/s4"});
+            {"index": 0, "aesKey": "s2", "aesIvMask": "s3"}]}, "url": "http://10.0.0.2/s4",
+            "description": {"type": "offer", "sdp": "s5"}});
         let log = for_log(&body).to_string();
         assert!(log.contains("OFFER") && log.contains("index"));
-        for secret in ["s1", "s2", "s3", "s4"] {
+        for secret in ["s1", "s2", "s3", "s4", "s5"] {
             assert!(!log.contains(secret), "{log}");
         }
     }

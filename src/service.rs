@@ -18,7 +18,9 @@ use zbus::message::Header;
 use zbus::zvariant::{OwnedValue, Value};
 
 use crate::capture::{Place, Source};
-use crate::engine::{self, Command, Options, Protocol, Quality, Stage, Status, Step};
+use crate::engine::{
+    self, Command, Options, Protocol, Purpose, Quality, Route, Stage, Status, Step,
+};
 use crate::network::Network;
 use crate::tv::{Tv, Tvs};
 use crate::{airplay, cast};
@@ -65,11 +67,17 @@ fn describe(tvs: &[Tv]) -> Vec<Dict> {
                 .into_iter()
                 .map(|(k, v)| (k, v.into_iter().map(|(k, v)| (k, v.into())).collect()))
                 .collect();
-            dict([
+            let mut all = dict([
                 ("id", value(tv.id.as_str())),
                 ("name", value(tv.name.as_str())),
                 ("protocols", value(protocols)),
-            ])
+            ]);
+            for (key, about) in [("model", tv.model()), ("software", tv.software())] {
+                if let Some(about) = about {
+                    all.insert(key.into(), value(about));
+                }
+            }
+            all
         })
         .collect()
 }
@@ -102,6 +110,14 @@ fn describe_status(device: &str, status: &Status) -> Dict {
     }
     let wanted = status.wanted.map_or("", Protocol::name);
     all.insert("protocol_wanted".into(), value(wanted));
+    let purpose = status.purpose.map_or("", Purpose::name);
+    all.insert("purpose".into(), value(purpose));
+    if let Some(failed) = status.failed_purpose {
+        all.insert("purpose_failed".into(), value(failed.name()));
+    }
+    if let Some(other) = status.suggested {
+        all.insert("suggested".into(), value(other.name()));
+    }
     if let Some(failed) = status.failed {
         all.insert("protocol_failed".into(), value(failed.0.name()));
         all.insert("protocol_failed_reason".into(), value(failed.1));
@@ -196,13 +212,27 @@ fn protocol(name: &str) -> Result<Option<Protocol>> {
     ))
 }
 
+fn purpose(name: &str) -> Result<Purpose> {
+    let found = Purpose::ALL.into_iter().find(|p| p.name() == name);
+    found.with_context(|| format!("no such purpose: {name}"))
+}
+
+fn route(options: &Dict) -> Result<Route> {
+    Ok(Route {
+        protocol: protocol(text(options, "protocol")?.unwrap_or_default())?,
+        purpose: text(options, "purpose")?.map_or(Ok(Purpose::default()), purpose)?,
+        prefer: protocol(text(options, "prefer")?.unwrap_or_default())?,
+        // Only for trying what suits a TV.
+        film_delay: number(options, "film_delay")?.map(|ms| Duration::from_millis(ms.min(2000))),
+    })
+}
+
 fn parse(options: &Dict) -> Result<Options> {
-    let protocol = protocol(text(options, "protocol")?.unwrap_or_default())?;
     let receiver = text(options, "receiver")?.unwrap_or_default().parse()?;
     Ok(Options {
         source: source(options)?,
         sound_on_tv: sound_on_tv(text(options, "sound")?.unwrap_or("tv"))?,
-        protocol,
+        route: route(options)?,
         receiver,
         size: match text(options, "resolution")? {
             Some(size) => crate::parse_size(size).map_err(anyhow::Error::msg)?,
@@ -276,6 +306,23 @@ impl Shared {
             let _ = casting.commands.send(Command::Stop);
             let _ = casting.thread.join();
         }
+    }
+
+    /// Only while the TV shows the picture. Otherwise there is nothing to go back to.
+    fn switch(&self, protocol: Option<Protocol>, command: Command) -> fdo::Result<()> {
+        let inner = self.lock();
+        let is_casting = inner
+            .state
+            .get("state")
+            .is_some_and(|s| s.downcast_ref::<&str>().is_ok_and(|s| s == "casting"));
+        let casting = inner.casting.as_ref().filter(|_| is_casting);
+        let casting = casting.ok_or_else(|| fdo::Error::Failed("not casting".into()))?;
+        if let Some(protocol) = protocol.filter(|p| !p.works_with(&casting.tv)) {
+            let name = protocol.name();
+            return Err(invalid(anyhow::anyhow!("this TV has no {name}")));
+        }
+        let sent = casting.commands.send(command);
+        sent.map_err(|_| fdo::Error::Failed("not casting".into()))
     }
 
     fn command(&self, command: Command) -> fdo::Result<()> {
@@ -409,18 +456,15 @@ impl Service {
     /// Changes only the way to the TV. If the new one does not work, the old one comes back.
     fn set_protocol(&self, protocol: &str) -> fdo::Result<()> {
         let wanted = self::protocol(protocol).map_err(invalid)?;
-        let inner = self.0.lock();
-        let is_casting = inner
-            .state
-            .get("state")
-            .is_some_and(|s| s.downcast_ref::<&str>().is_ok_and(|s| s == "casting"));
-        let casting = inner.casting.as_ref().filter(|_| is_casting);
-        let casting = casting.ok_or_else(|| fdo::Error::Failed("not casting".into()))?;
-        if wanted.is_some_and(|w| !w.works_with(&casting.tv)) {
-            return Err(invalid(anyhow::anyhow!("this TV has no {protocol}")));
-        }
-        let sent = casting.commands.send(Command::Protocol(wanted));
-        sent.map_err(|_| fdo::Error::Failed("not casting".into()))
+        self.0.switch(wanted, Command::Protocol(wanted))
+    }
+
+    /// The same for what the TV is used for: `work` or `film`. The protocol is automatic
+    /// then, and `prefer` is the one to try first, if not empty.
+    fn set_purpose(&self, purpose: &str, prefer: &str) -> fdo::Result<()> {
+        let purpose = self::purpose(purpose).map_err(invalid)?;
+        let prefer = protocol(prefer).map_err(invalid)?;
+        self.0.switch(None, Command::Purpose(purpose, prefer))
     }
 
     /// An empty PIN gives up on the protocol that asked for it.

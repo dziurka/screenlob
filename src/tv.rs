@@ -47,6 +47,10 @@ const EXPIRES: Duration = Duration::from_secs(120);
 pub struct Service {
     pub id: String,
     pub addr: SocketAddr,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub software: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -70,6 +74,20 @@ impl Tv {
             }
         }
         Some(tv)
+    }
+
+    /// The first that says so. AirPlay goes first, since Cast names may be just "Smart TV".
+    fn about(&self, what: impl Fn(&Service) -> &str) -> Option<&str> {
+        let mut services = self.airplay.iter().chain(&self.cast);
+        services.find_map(|s| Some(what(s)).filter(|w| !w.is_empty()))
+    }
+
+    pub fn model(&self) -> Option<&str> {
+        self.about(|s| &s.model)
+    }
+
+    pub fn software(&self) -> Option<&str> {
+        self.about(|s| &s.software)
     }
 
     /// A pretend TV on this computer, which no search finds.
@@ -142,15 +160,27 @@ impl Tvs {
     }
 
     pub fn saw_cast(&mut self, device: cast::Device, now: Instant) -> bool {
-        self.saw(Found::Cast, device.id, device.name, device.addr, now)
+        let service = Service {
+            id: device.id,
+            addr: device.addr,
+            model: device.model,
+            software: String::new(),
+        };
+        self.saw(Found::Cast, device.name, service, now)
     }
 
     pub fn saw_airplay(&mut self, device: airplay::Device, now: Instant) -> bool {
-        self.saw(Found::Airplay, device.id, device.name, device.addr, now)
+        let service = Service {
+            id: device.id,
+            addr: device.addr,
+            model: device.model,
+            software: device.software,
+        };
+        self.saw(Found::Airplay, device.name, service, now)
     }
 
     /// Returns whether there is something new to remember.
-    fn saw(&mut self, by: Found, id: String, name: String, addr: SocketAddr, now: Instant) -> bool {
+    fn saw(&mut self, by: Found, name: String, service: Service, now: Instant) -> bool {
         let own = |tv: &Tv| match by {
             Found::Cast => tv.cast.clone(),
             Found::Airplay => tv.airplay.clone(),
@@ -162,22 +192,18 @@ impl Tvs {
         let at = self
             .all
             .iter()
-            .position(|(tv, _)| own(tv).is_some_and(|s| s.id == id))
+            .position(|(tv, _)| own(tv).is_some_and(|s| s.id == service.id))
             .or_else(|| {
                 // The same TV by its other service, if that is where we last saw it.
                 self.all.iter().position(|(tv, seen)| {
                     own(tv).is_none()
                         && seen.is_some_and(|s| now < s + GONE)
-                        && other(tv).is_some_and(|s| s.addr.ip() == addr.ip())
+                        && other(tv).is_some_and(|s| s.addr.ip() == service.addr.ip())
                 })
             });
-        let service = Some(Service {
-            id: id.clone(),
-            addr,
-        });
         let at = at.unwrap_or_else(|| {
             let tv = Tv {
-                id,
+                id: service.id.clone(),
                 name: name.clone(),
                 cast: None,
                 airplay: None,
@@ -189,8 +215,8 @@ impl Tvs {
         let before = tv.clone();
         *seen = Some(now);
         match by {
-            Found::Cast => tv.cast = service,
-            Found::Airplay => tv.airplay = service,
+            Found::Cast => tv.cast = Some(service),
+            Found::Airplay => tv.airplay = Some(service),
         }
         tv.name = name;
         *tv != before
@@ -201,12 +227,21 @@ impl Tvs {
 mod tests {
     use super::*;
 
+    fn service(id: &str, addr: &str) -> Service {
+        Service {
+            id: id.into(),
+            addr: addr.parse().unwrap(),
+            model: String::new(),
+            software: String::new(),
+        }
+    }
+
     #[test]
     fn two_services_are_one_tv() {
         let now = Instant::now();
         let mut tvs = Tvs::default();
         let mut saw = |by, id: &str, addr: &str, now| {
-            tvs.saw(by, id.into(), "TV".into(), addr.parse().unwrap(), now);
+            tvs.saw(by, "TV".into(), service(id, addr), now);
             tvs.present(now, Some(now - GONE))
         };
         saw(Found::Airplay, "a", "10.0.0.5:7000", now);
@@ -227,8 +262,8 @@ mod tests {
     fn tvs_do_not_stay_for_ever() {
         let now = Instant::now();
         let mut tvs = Tvs::default();
-        let addr = "10.0.0.5:7000".parse().unwrap();
-        tvs.saw(Found::Airplay, "a".into(), "TV".into(), addr, now);
+        let seen = service("a", "10.0.0.5:7000");
+        tvs.saw(Found::Airplay, "TV".into(), seen, now);
         let later = now + GONE;
         assert_eq!(tvs.present(later, None).len(), 1);
         // A new search gets time to find it.
@@ -242,13 +277,7 @@ mod tests {
 
     #[test]
     fn a_tv_moves_with_both_services() {
-        let service = |id: &str, addr: &str| {
-            let addr = addr.parse().unwrap();
-            Some(Service {
-                id: id.into(),
-                addr,
-            })
-        };
+        let service = |id: &str, addr: &str| Some(service(id, addr));
         let tv = Tv {
             id: "a".into(),
             name: "TV".into(),

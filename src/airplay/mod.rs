@@ -47,6 +47,8 @@ pub struct Device {
     pub id: String,
     pub name: String,
     pub model: String,
+    /// The version of what runs on it.
+    pub software: String,
     pub addr: SocketAddr,
 }
 
@@ -80,6 +82,12 @@ pub fn discover(wait: Duration) -> Result<Vec<Device>> {
             name: name.split("._airplay.").next().unwrap_or(name).to_owned(),
             model: service
                 .get_property_val_str("model")
+                .unwrap_or_default()
+                .to_owned(),
+            // TVs by others give the firmware, those by Apple the system.
+            software: service
+                .get_property_val_str("fv")
+                .or(service.get_property_val_str("osvers"))
                 .unwrap_or_default()
                 .to_owned(),
             addr: SocketAddr::new(IpAddr::V4(*ip), service.get_port()),
@@ -709,7 +717,8 @@ impl FrameSink for Sender {
     fn congested(&self) -> bool {
         lock(&self.stream)
             .as_mut()
-            .is_none_or(|s| s.waiting() > BEHIND)
+            // With a longer lead, the TV still has pictures to show.
+            .is_none_or(|s| s.waiting() > BEHIND.max(self.lead * 2 / 3))
     }
 
     fn needs_key_frame(&self) -> bool {

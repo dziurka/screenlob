@@ -260,7 +260,7 @@ class Client:
         assert stream["type"] == 110
         say(event="picture", latency=stream["latencyMs"])
         data = socket.create_server((self.args.address, 0))
-        data.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 262144)
+        data.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096 if self.args.hiccups else 262144)
         threading.Thread(target=self.picture, args=(data, stream["streamConnectionID"]), daemon=True).start()
         return plistlib.dumps({"streams": [{"type": 110, "dataPort": data.getsockname()[1]}]}, fmt=plistlib.FMT_BINARY)
 
@@ -362,7 +362,7 @@ class Client:
         self.open.append(sock)
         self.tv.sessions += 1
         first_session = self.tv.sessions == 1
-        started = reported = time.monotonic()
+        started = reported = paused = time.monotonic()
         box = ChaCha20Poly1305(hkdf(self.shared, f"DataStream-Salt{stream}", "DataStream-Output-Encryption-Key"))
         out = open(self.args.save, "wb") if self.args.save and first_session else None
         count = frames = keys = size = alive = 0
@@ -378,6 +378,9 @@ class Client:
                     for s in list(self.open):
                         s.shutdown(socket.SHUT_RDWR)
                     return
+                if self.args.hiccups and now - paused > 1:
+                    time.sleep(self.args.hiccups)
+                    paused = time.monotonic()
                 header = exactly(sock, 128)
                 length, kind, flags = struct.unpack("<IBB", header[:6])
                 body = exactly(sock, length)
@@ -436,5 +439,6 @@ parser.add_argument("--save-sound", help="write the received sound here, as WAV"
 parser.add_argument("--no-sound", action="store_true", help="do not take any sound")
 parser.add_argument("--lose", type=int, help="pretend to lose one sound packet in this many")
 parser.add_argument("--stall", type=float, help="stop reading the picture after this many seconds")
+parser.add_argument("--hiccups", type=float, help="take nothing for this many seconds, every second")
 parser.add_argument("--drop", type=float, help="close everything after this many seconds")
 Tv(parser.parse_args()).serve()

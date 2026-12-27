@@ -35,7 +35,6 @@ pub enum Protocol {
 }
 
 impl Protocol {
-    /// Best first: how it feels on a Samsung S90F.
     pub const ALL: [Self; 3] = [Self::Web, Self::Airplay, Self::Cast];
 
     pub fn name(self) -> &'static str {
@@ -54,12 +53,94 @@ impl Protocol {
     }
 }
 
+/// What the TV is used for, which decides what matters more: a short delay or smooth motion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Purpose {
+    #[default]
+    Work,
+    Film,
+}
+
+impl Purpose {
+    pub const ALL: [Self; 2] = [Self::Work, Self::Film];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Work => "work",
+            Self::Film => "film",
+        }
+    }
+
+    /// Best first: how it feels on a Samsung S90F. The order for films is a guess so far.
+    fn order(self) -> [Protocol; 3] {
+        match self {
+            Self::Work => [Protocol::Web, Protocol::Airplay, Protocol::Cast],
+            Self::Film => [Protocol::Airplay, Protocol::Web, Protocol::Cast],
+        }
+    }
+}
+
+/// How to choose the way to the TV.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Route {
+    /// Only this one, with the shortest delay. Otherwise the best one that works.
+    pub protocol: Option<Protocol>,
+    pub purpose: Purpose,
+    /// To be tried before the others, for `purpose`.
+    pub prefer: Option<Protocol>,
+    /// Instead of what `delay` has for films.
+    pub film_delay: Option<Duration>,
+}
+
+impl Route {
+    /// None if the protocol was chosen by hand.
+    pub fn purpose(&self) -> Option<Purpose> {
+        self.protocol.is_none().then_some(self.purpose)
+    }
+
+    /// How long after being captured a picture is to be shown. The more, the longer a hiccup
+    /// of the network can be without anybody noticing. The page counts from when it gets the
+    /// picture. The numbers for films are guesses, not tried on a TV yet.
+    fn delay(&self, protocol: Protocol) -> Duration {
+        let film = self.purpose() == Some(Purpose::Film);
+        if film && let Some(delay) = self.film_delay {
+            return delay;
+        }
+        Duration::from_millis(match (protocol, film) {
+            (Protocol::Web, false) => 0,
+            (Protocol::Web, true) => 250,
+            (Protocol::Airplay, false) => 40,
+            (Protocol::Airplay, true) => 300,
+            (Protocol::Cast, false) => 120,
+            (Protocol::Cast, true) => 600,
+        })
+    }
+
+    /// What to try, best first.
+    fn candidates(&self, tv: &Tv) -> Vec<Protocol> {
+        let mut all = match self.protocol {
+            Some(only) => vec![only],
+            None => self
+                .prefer
+                .into_iter()
+                .chain(self.purpose.order())
+                .collect(),
+        };
+        let mut seen = Vec::new();
+        all.retain(|p| {
+            let new = !seen.contains(p);
+            seen.push(*p);
+            new && p.works_with(tv)
+        });
+        all
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Options {
     pub source: Source,
     pub sound_on_tv: bool,
-    /// The best one that works, if not given.
-    pub protocol: Option<Protocol>,
+    pub route: Route,
     /// What opens our page on the TV.
     pub receiver: cast::Receiver,
     pub size: (u32, u32),
@@ -73,6 +154,8 @@ pub enum Command {
     Pin(String),
     /// Switch to this one, or to the best one that works.
     Protocol(Option<Protocol>),
+    /// Switch to the best one for this, and try the other one first, if given.
+    Purpose(Purpose, Option<Protocol>),
     Stop,
 }
 
@@ -107,6 +190,12 @@ pub struct Status {
     pub wanted: Option<Protocol>,
     /// Did not work when it was switched to, and why, so the one before came back.
     pub failed: Option<(Protocol, &'static str)>,
+    /// None if the protocol was chosen by hand.
+    pub purpose: Option<Purpose>,
+    /// Was asked for, but none of its protocols worked, so all is as before.
+    pub failed_purpose: Option<Purpose>,
+    /// Another one that may be better, once the current one went badly for a while.
+    pub suggested: Option<Protocol>,
     /// Matters only while connecting.
     pub step: Step,
     /// Only while casting.
@@ -119,9 +208,12 @@ impl Status {
             stage: Stage::Connecting,
             source: options.source.clone(),
             sound_on_tv: options.sound_on_tv,
-            protocol: options.protocol,
-            wanted: options.protocol,
+            protocol: options.route.protocol,
+            wanted: options.route.protocol,
             failed: None,
+            purpose: options.route.purpose(),
+            failed_purpose: None,
+            suggested: None,
             step: Step::Opening,
             quality: None,
         }
@@ -136,6 +228,39 @@ pub struct Quality {
     /// From capture to the picture being on the TV, without the way through the network.
     /// Most TVs do not tell.
     pub delay_ms: Option<u32>,
+}
+
+/// What a connection tells about the last second.
+struct Measured {
+    quality: Quality,
+    /// Whether it went badly. None if there was too little motion to tell.
+    bad: Option<bool>,
+}
+
+impl Measured {
+    /// A still screen is sent about 10 times per second.
+    fn new(quality: Quality, wanted: u64, bad: bool) -> Self {
+        Self {
+            quality,
+            bad: (wanted >= 15).then_some(bad),
+        }
+    }
+}
+
+/// Counts the seconds that went badly against those that went well.
+#[derive(Default)]
+struct Trouble(u32);
+
+impl Trouble {
+    /// Returns whether there has been so much that the user must have noticed.
+    fn add(&mut self, bad: Option<bool>) -> bool {
+        match bad {
+            Some(true) => self.0 += 1,
+            Some(false) => self.0 = self.0.saturating_sub(1),
+            None => {}
+        }
+        self.0 >= 10
+    }
 }
 
 /// Why casting ended, in a word that other programs can rely on.
@@ -235,8 +360,9 @@ trait Link: Send {
     fn has_sound(&self) -> bool {
         true
     }
-    /// What happened since the last time. Called every second.
-    fn measure(&mut self, pipeline: &Pipeline) -> Quality;
+    /// What happened since the last time. Called every second. Only the page tells what is on
+    /// the TV. The others know just whether the network kept up.
+    fn measure(&mut self, pipeline: &Pipeline) -> Measured;
     /// Returns what went wrong, if anything did. Called often.
     fn check(&mut self, pipeline: &Pipeline) -> Result<()>;
 }
@@ -246,6 +372,7 @@ struct WebLink {
     app: Page,
     codec: Codec,
     settings: VideoSettings,
+    delay: Duration,
     last_shown: Instant,
 }
 
@@ -258,20 +385,27 @@ impl Link for WebLink {
         self.settings.clone()
     }
 
-    fn measure(&mut self, _: &Pipeline) -> Quality {
+    fn measure(&mut self, pipeline: &Pipeline) -> Measured {
         let mut stats = self.server.take_stats();
-        let sent = Quality {
-            fps: stats.frames,
-            delay_ms: None,
+        let wanted = u64::from(stats.frames) + pipeline.take_skipped();
+        let Some(shown) = self.server.take_shown() else {
+            let quality = Quality {
+                fps: stats.frames,
+                delay_ms: None,
+            };
+            return Measured { quality, bad: None };
         };
-        self.server.take_shown().map_or(sent, |(fps, shown)| {
-            stats.encode_us.sort_unstable();
-            let encode = stats.encode_us.get(stats.encode_us.len() / 2);
-            Quality {
-                fps,
-                delay_ms: Some(shown + encode.unwrap_or(&0) / 1000),
-            }
-        })
+        stats.encode_us.sort_unstable();
+        let encode = stats.encode_us.get(stats.encode_us.len() / 2);
+        let quality = Quality {
+            fps: shown.fps,
+            delay_ms: Some(shown.took_ms + encode.unwrap_or(&0) / 1000),
+        };
+        let bad = stats.late > 0
+            || shown.freezes > 0
+            || shown.took_ms > web::too_late(self.delay)
+            || u64::from(shown.fps) * 10 < wanted * 6;
+        Measured::new(quality, wanted, bad)
     }
 
     fn check(&mut self, _: &Pipeline) -> Result<()> {
@@ -307,11 +441,14 @@ impl Link for AirplayLink {
         self.sender.has_sound()
     }
 
-    fn measure(&mut self, _: &Pipeline) -> Quality {
-        Quality {
-            fps: self.sender.take_stats().frames,
+    fn measure(&mut self, pipeline: &Pipeline) -> Measured {
+        let fps = self.sender.take_stats().frames;
+        let skipped = pipeline.take_skipped();
+        let quality = Quality {
+            fps,
             delay_ms: None,
-        }
+        };
+        Measured::new(quality, u64::from(fps) + skipped, skipped > 0)
     }
 
     fn check(&mut self, _: &Pipeline) -> Result<()> {
@@ -335,19 +472,22 @@ impl Link for CastLink {
         self.settings.clone()
     }
 
-    fn measure(&mut self, pipeline: &Pipeline) -> Quality {
-        let skipped = pipeline.take_skipped() > 0;
+    fn measure(&mut self, pipeline: &Pipeline) -> Measured {
+        let skipped = pipeline.take_skipped();
         let Some(stats) = self.transport.take_stats(Kind::Video) else {
-            return Quality::default();
+            return Measured::new(Quality::default(), 0, false);
         };
-        let kbps = self.rate.update(skipped, stats.retransmitted, stats.frames);
+        let kbps = self
+            .rate
+            .update(skipped > 0, stats.retransmitted, stats.frames);
         if let Some(kbps) = kbps {
             pipeline.set_bitrate(kbps);
         }
-        Quality {
+        let quality = Quality {
             fps: stats.frames,
             delay_ms: None,
-        }
+        };
+        Measured::new(quality, u64::from(stats.frames) + skipped, skipped > 0)
     }
 
     fn check(&mut self, _: &Pipeline) -> Result<()> {
@@ -361,7 +501,7 @@ enum News {
     Trying(Protocol),
     Step(Step),
     /// Where the TV is now, on which network.
-    Found(Tv, Network),
+    Found(Box<Tv>, Network),
     Done(Result<Box<dyn Link>>),
 }
 
@@ -431,7 +571,7 @@ impl Connector {
         let _ = news.send(News::Step(Step::Finding));
         info!("looking for {}", self.tv.name);
         self.tv = tv::find(&self.tv, SEARCH).context("the TV is not on this network")?;
-        let _ = news.send(News::Found(self.tv.clone(), network));
+        let _ = news.send(News::Found(Box::new(self.tv.clone()), network));
         Ok(())
     }
 
@@ -494,6 +634,8 @@ impl Connector {
         let mut connection = Connection::open(addr)?;
         let receiver = &self.options.receiver;
         ensure!(connection.abilities(receiver)?.1, cast::NoSuchApp);
+        let delay = self.options.route.delay(Protocol::Web);
+        server.set_buffer(delay);
         server.forget_page();
         let mut app = Page::open(connection, receiver, server.clone())?;
         let _ = news.send(News::Step(Step::Waiting));
@@ -513,6 +655,7 @@ impl Connector {
             server,
             app,
             codec,
+            delay,
             last_shown: Instant::now(),
         })
     }
@@ -524,11 +667,17 @@ impl Connector {
         pins: &Receiver<String>,
     ) -> Result<AirplayLink> {
         let encoder = Self::encoders(&[Codec::H264])?[0];
-        let sender = airplay::Sender::new(
-            Duration::from_millis(40),
-            self.options.size,
-            Some(airplay::SOUND_DELAY),
-        );
+        let route = &self.options.route;
+        let delay = route.delay(Protocol::Airplay);
+        // As far behind the picture as when that is shown as soon as possible, which is how
+        // it was tuned by ear.
+        let shortest = Route {
+            protocol: Some(Protocol::Airplay),
+            ..*route
+        };
+        let later = delay.saturating_sub(shortest.delay(Protocol::Airplay));
+        let sound_delay = Some(airplay::SOUND_DELAY + later);
+        let sender = airplay::Sender::new(delay, self.options.size, sound_delay);
         let open = |again| -> Result<airplay::Session> {
             let mut asked = false;
             let tv = airplay::Tv::new(addr, again, || {
@@ -578,7 +727,7 @@ impl Connector {
             height,
             fps: 60,
             max_bitrate: kbps * 1000,
-            target_delay: Duration::from_millis(120),
+            target_delay: self.options.route.delay(Protocol::Cast),
             // It can be turned on later.
             audio: true,
         })?;
@@ -763,11 +912,13 @@ pub fn run(
     cast.link = None;
 }
 
-/// What to try, best first.
-fn candidates(tv: &Tv, wanted: Option<Protocol>) -> Vec<Protocol> {
-    let all = Protocol::ALL.into_iter();
-    all.filter(|p| wanted.is_none_or(|w| w == *p) && p.works_with(tv))
-        .collect()
+/// What to go back to if a switch does not work.
+struct Before {
+    protocol: Protocol,
+    route: Route,
+    /// What was asked for before, if it is to be shown again.
+    wanted: Option<Protocol>,
+    failed_purpose: Option<Purpose>,
 }
 
 fn cast_until_stopped(
@@ -778,7 +929,7 @@ fn cast_until_stopped(
     commands: &Receiver<Command>,
 ) -> Result<()> {
     gstreamer::init()?;
-    let protocols = candidates(&tv, options.protocol);
+    let protocols = options.route.candidates(&tv);
     let mut connector = Connector {
         tv,
         network,
@@ -787,38 +938,71 @@ fn cast_until_stopped(
     };
     cast.stage(Stage::Connecting);
     let mut attempt = Some(connector.start(protocols));
-    // The one to go back to if the one we are switching to does not work.
-    let mut before: Option<Protocol> = None;
+    let mut before: Option<Before> = None;
     // Set while going back to it.
     let mut returning = false;
     // Set while the TV is away: when to give up, and when to try next.
     let mut patience: Option<(Instant, Instant)> = None;
     let mut measured = Instant::now();
+    let mut trouble = Trouble::default();
+    let mut has_suggested = false;
     loop {
         match commands.recv_timeout(Duration::from_millis(50)) {
             Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
             Ok(Command::Show(source)) => {
                 cast.status.failed = None;
+                cast.status.failed_purpose = None;
                 cast.change_source(source)?;
             }
             Ok(Command::Sound(on_tv)) => {
                 cast.status.failed = None;
+                cast.status.failed_purpose = None;
                 cast.change_sound(on_tv);
             }
-            Ok(Command::Protocol(wanted)) if cast.status.stage == Stage::Casting => {
-                cast.status.wanted = wanted;
+            Ok(command @ (Command::Protocol(_) | Command::Purpose(..))) => {
+                let Some(current) = cast.status.protocol else {
+                    continue;
+                };
+                if cast.status.stage != Stage::Casting {
+                    continue;
+                }
+                let old = connector.options.route;
+                let route = match command {
+                    Command::Purpose(purpose, prefer) => Route {
+                        protocol: None,
+                        purpose,
+                        prefer,
+                        ..old
+                    },
+                    Command::Protocol(protocol) => Route { protocol, ..old },
+                    _ => continue,
+                };
+                let asked_before = std::mem::replace(&mut cast.status.wanted, route.protocol);
+                cast.status.purpose = route.purpose();
                 cast.status.failed = None;
-                let current = cast.status.protocol;
-                let mut protocols = candidates(&connector.tv, wanted);
-                // What comes after the one we have is no improvement.
-                if let Some(at) = protocols.iter().position(|p| Some(*p) == current) {
-                    protocols.truncate(at);
+                cast.status.failed_purpose = None;
+                cast.status.suggested = None;
+                connector.options.route = route;
+                let mut protocols = route.candidates(&connector.tv);
+                // What comes after the one we have is no improvement. That one itself is
+                // needed only if it has to start anew, with another delay.
+                let at = protocols.iter().position(|p| *p == current);
+                let fits = at.is_some() && route.delay(current) == old.delay(current);
+                if let Some(at) = at {
+                    protocols.truncate(if fits { at } else { at + 1 });
                 }
                 if let Some(&first) = protocols.first() {
                     info!("switching to {}", first.name());
                     // A TV shows one thing at a time, so the old one has to end first.
                     cast.disconnect();
-                    before = current;
+                    let is_purpose = matches!(command, Command::Purpose(..));
+                    let undo = is_purpose && !fits;
+                    before = Some(Before {
+                        protocol: current,
+                        route: if fits { route } else { old },
+                        wanted: if undo { asked_before } else { route.protocol },
+                        failed_purpose: undo.then_some(route.purpose),
+                    });
                     cast.status.protocol = Some(first);
                     cast.status.step = Step::Opening;
                     cast.stage(Stage::Connecting);
@@ -827,7 +1011,6 @@ fn cast_until_stopped(
                     (cast.report)(&cast.status);
                 }
             }
-            Ok(Command::Protocol(_)) => {}
             Ok(Command::Pin(pin)) => {
                 if cast.status.stage == Stage::NeedsPin
                     && let Some((_, pins)) = &attempt
@@ -857,7 +1040,7 @@ fn cast_until_stopped(
                 (cast.report)(&cast.status);
             }
             Some(Ok(News::Found(tv, network))) => {
-                connector.tv = tv;
+                connector.tv = *tv;
                 connector.network = Some(network);
             }
             Some(Ok(News::NeedsPin)) => {
@@ -869,6 +1052,7 @@ fn cast_until_stopped(
                 patience = None;
                 before = None;
                 returning = false;
+                trouble = Trouble::default();
                 cast.show(link)?;
                 cast.stage(Stage::Casting);
             }
@@ -877,12 +1061,16 @@ fn cast_until_stopped(
                 if let Some((_, next)) = &mut patience {
                     *next = Instant::now() + Duration::from_secs(1);
                 } else if let Some(old) = before.take() {
-                    info!("going back to {}", old.name());
+                    info!("going back to {}", old.protocol.name());
                     cast.status.failed = cast.status.protocol.map(|p| (p, reason(&e)));
-                    cast.status.protocol = Some(old);
+                    cast.status.failed_purpose = old.failed_purpose;
+                    cast.status.wanted = old.wanted;
+                    cast.status.purpose = old.route.purpose();
+                    cast.status.protocol = Some(old.protocol);
+                    connector.options.route = old.route;
                     cast.status.step = Step::Opening;
                     cast.stage(Stage::Connecting);
-                    attempt = Some(connector.start(vec![old]));
+                    attempt = Some(connector.start(vec![old.protocol]));
                     returning = true;
                 } else if returning {
                     // It worked a moment ago, so it may just take longer.
@@ -900,7 +1088,24 @@ fn cast_until_stopped(
             (Some(link), Some(picture)) => {
                 if measured.elapsed() >= Duration::from_secs(1) {
                     measured = Instant::now();
-                    cast.status.quality = Some(link.measure(&picture.pipeline));
+                    let Measured { quality, bad } = link.measure(&picture.pipeline);
+                    cast.status.quality = Some(quality);
+                    if trouble.add(bad) && !has_suggested {
+                        let current = cast.status.protocol;
+                        let failed = cast.status.failed.map(|(p, _)| p);
+                        // Whatever was chosen by hand, there may be something better.
+                        let any = Route {
+                            protocol: None,
+                            ..connector.options.route
+                        };
+                        let mut others = any.candidates(&connector.tv).into_iter();
+                        let other = others.find(|p| Some(*p) != current && Some(*p) != failed);
+                        if let Some(other) = other {
+                            info!("this goes badly, {} may be better", other.name());
+                            has_suggested = true;
+                            cast.status.suggested = Some(other);
+                        }
+                    }
                     (cast.report)(&cast.status);
                 }
                 link.check(&picture.pipeline).err()
@@ -922,5 +1127,60 @@ fn cast_until_stopped(
                 attempt = Some(connector.start(cast.status.protocol.into_iter().collect()));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_purpose_decides_the_order() {
+        use Protocol::{Airplay, Cast, Web};
+        let service = |id: &str| tv::Service {
+            id: id.into(),
+            addr: "10.0.0.5:7000".parse().unwrap(),
+            model: String::new(),
+            software: String::new(),
+        };
+        let mut tv = Tv {
+            id: "a".into(),
+            name: "TV".into(),
+            cast: Some(service("c")),
+            airplay: Some(service("a")),
+        };
+        let work = Route::default();
+        let film = Route {
+            purpose: Purpose::Film,
+            ..work
+        };
+        assert_eq!(work.candidates(&tv), [Web, Airplay, Cast]);
+        assert_eq!(film.candidates(&tv), [Airplay, Web, Cast]);
+        let prefer = Some(Cast);
+        assert_eq!(
+            Route { prefer, ..film }.candidates(&tv),
+            [Cast, Airplay, Web]
+        );
+        let protocol = Some(Airplay);
+        let by_hand = Route { protocol, ..film };
+        assert_eq!(by_hand.candidates(&tv), [Airplay]);
+        assert_eq!(by_hand.purpose(), None);
+        assert_eq!(by_hand.delay(Airplay), work.delay(Airplay));
+        tv.airplay = None;
+        assert_eq!(film.candidates(&tv), [Web, Cast]);
+        assert!(by_hand.candidates(&tv).is_empty());
+    }
+
+    #[test]
+    fn trouble_has_to_last() {
+        let mut trouble = Trouble::default();
+        // A rough moment now and then, and a still screen.
+        for _ in 0..50 {
+            assert!(!trouble.add(Some(true)));
+            assert!(!trouble.add(Some(false)));
+            assert!(!trouble.add(None));
+        }
+        let lasted = (1..).find(|_| trouble.add(Some(true)));
+        assert_eq!(lasted, Some(10));
     }
 }
