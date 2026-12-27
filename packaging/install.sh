@@ -173,6 +173,9 @@ check_computer() {
     have_session || die "Run this in a terminal inside your GNOME session. Nothing was installed."
     grep -q "\"uuid\": *\"$UUID\"" "$here/extension/metadata.json" ||
         die "This archive does not fit together: the extension is not $UUID. Nothing was installed."
+    build=$(builds_in "$here/extension" | head -n 1)
+    [ -n "$build" ] ||
+        die "This archive does not fit together: it has no build of the extension. Nothing was installed."
     grep -qF "$BUS_NAME" "$here/screenlob" ||
         die "This archive does not fit together: the engine is not $BUS_NAME. Nothing was installed."
 
@@ -243,19 +246,63 @@ END
     mv -f "$SERVICE_FILE.new" "$SERVICE_FILE"
     reload_bus
 
-    # Whatever an older version had and this one does not has to go.
-    rm -rf "${EXTENSION_DIR:?}"
-    mkdir -p "$EXTENSION_DIR"
-    cp -r "$here/extension/." "$EXTENSION_DIR/"
+    copy_extension
+}
+
+# The running GNOME may be using these files, and the loader in it swaps to the
+# new build as soon as "current" names it. So: everything by renaming, and that last.
+copy_extension() {
+    local old file
+    # Versions before 0.5.0 had no builds. Nothing of theirs is needed.
+    [ -f "$EXTENSION_DIR/current" ] || rm -rf "${EXTENSION_DIR:?}"
+    mkdir -p "$EXTENSION_DIR/v"
+    old=$(builds_in "$EXTENSION_DIR" | grep -vxF "$build" || true)
+
+    if [ ! -d "$EXTENSION_DIR/v/$build" ]; then
+        rm -rf "${EXTENSION_DIR:?}/v/.new"
+        cp -r "$here/extension/v/$build" "$EXTENSION_DIR/v/.new"
+        mv -T "$EXTENSION_DIR/v/.new" "$EXTENSION_DIR/v/$build"
+    fi
+    for file in metadata.json extension.js prefs.js; do
+        cp "$here/extension/$file" "$EXTENSION_DIR/$file.new"
+        mv -f "$EXTENSION_DIR/$file.new" "$EXTENSION_DIR/$file"
+    done
+    printf '%s\n' "$build" $old | head -n 3 >"$EXTENSION_DIR/current.new"
+    mv -f "$EXTENSION_DIR/current.new" "$EXTENSION_DIR/current"
+    remove_unused_builds
+}
+
+remove_unused_builds() {
+    local folder used
+    # A cast can still be running on a build that "current" no longer names.
+    used=$(cat "$EXTENSION_DIR/current" "$EXTENSION_DIR/running" 2>/dev/null || true)
+    for folder in "$EXTENSION_DIR"/v/* "$EXTENSION_DIR/v/.new"; do
+        [ -d "$folder" ] || continue
+        grep -qxF "${folder##*/}" <<<"$used" || rm -rf "${folder:?}"
+    done
+}
+
+# What the running GNOME has of us. Sets session:
+#   new      nothing, it has never seen the extension
+#   loader   a version that swaps itself, so there is no need to log out
+#   old      0.4.0 or older, whose code stays in its memory until the next login
+#   unknown  it does not answer
+find_session() {
+    local info
+    info=$(gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
+        --timeout 5 --method org.gnome.Shell.Extensions.GetExtensionInfo "$UUID" 2>/dev/null) || info=
+    case $info in
+    '') session=unknown ;;
+    *"'screenlob-loader'"*) session=loader ;;
+    *"'uuid'"*) session=old ;;
+    *) session=new ;;
+    esac
 }
 
 # GNOME looks for new extensions only at login. Its own console can load one at
-# once, also on Wayland, but only an extension this session has never seen: the
-# code of a known one stays in memory.
+# once, also on Wayland, but only one this session has never seen.
 can_load_now() {
-    local known
-    known=$(timeout 5 gnome-extensions list 2>/dev/null) || return
-    ! grep -qxF "$UUID" <<<"$known" &&
+    [ "$session" = new ] &&
         [ "$(gsettings get org.gnome.shell development-tools 2>/dev/null)" = true ] &&
         [ "$(gsettings get org.gnome.desktop.lockdown disable-command-line 2>/dev/null)" = false ]
 }
@@ -264,6 +311,9 @@ how_to_start() {
     if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null)" = true ]; then
         say "Extensions are switched off for all of GNOME. Switch them on in the Extensions"
         say "app, then log out and back in."
+    elif [ "$session" = loader ]; then
+        say "It starts by itself in a moment, or when the cast to your TV ends. There is no"
+        say "need to log out."
     elif can_load_now; then
         say "To use it now, without logging out:"
         say "  1. Copy this line:"
@@ -275,7 +325,7 @@ how_to_start() {
         say ""
         say "Or log out and back in. You need only one of the two, and only this once."
     else
-        say "Now log out and back in: GNOME only loads the new version at login."
+        say "Now log out and back in, for the last time: later updates start by themselves."
     fi
     say ""
     say "The Screenlob button is in the menu in the top right corner."
@@ -287,14 +337,16 @@ install_from_here() {
 
     local done_what=Installed
     [ ! -e "$ENGINE_DIR/screenlob" ] || done_what=Updated
-    stop_engine
+    find_session
+    # The loader stops the old engine itself, once nothing is being cast.
+    [ "$session" = loader ] || stop_engine
     if has_old_extension; then
         # Out of the running GNOME first: it does not like its folder to vanish.
         set_enabled no
         sleep 1
     fi
     copy_files
-    set_enabled yes
+    is_enabled || set_enabled yes
 
     say "$done_what: Screenlob $(cat "$here/VERSION")."
     say ""

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 00:18+0100\n"
+"POT-Creation-Date: 2026-12-28 00:39+0100\n"
 "PO-Revision-Date: 2026-12-28 00:15+0100\n"
 "Last-Translator: \n"
 "Language-Team: Traditional Chinese\n"
@@ -15,15 +15,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/extension.js:105
+#: src/extension.js:129
 msgid "The casting engine has stopped working."
 msgstr "投放程式已停止運作。"
 
-#: src/extension.js:112
+#: src/extension.js:137
 msgid "Casting has ended"
 msgstr "投放已結束"
 
-#: src/extension.js:115
+#: src/extension.js:140
 msgid "Connect Again"
 msgstr "重新連線"
 
@@ -69,32 +69,28 @@ msgid "Manual: %s"
 msgstr "手動：%s"
 
 #. Translators: %s is a version, such as “0.4.0”
-#: src/lib/updater.js:133
+#: src/lib/updater.js:132
 #, javascript-format
 msgid "Screenlob %s is available"
 msgstr "Screenlob %s 已可使用"
 
 #. Translators: Button: install the new version
-#: src/lib/updater.js:136
+#: src/lib/updater.js:135
 msgid "Update"
 msgstr "更新"
 
 #. Translators: Button: opens a page about the new version
-#: src/lib/updater.js:138
+#: src/lib/updater.js:137
 msgid "What’s New"
 msgstr "新功能"
 
-#: src/lib/updater.js:155
-msgid "Screenlob is updated"
-msgstr "Screenlob 已更新"
-
-#: src/lib/updater.js:156
-msgid "Log out and back in to use it."
-msgstr "請登出後重新登入以使用新版本。"
-
-#: src/lib/updater.js:159
+#: src/lib/updater.js:160
 msgid "Screenlob could not be updated"
 msgstr "無法更新 Screenlob"
+
+#: src/lib/updater.js:169
+msgid "Screenlob is updated"
+msgstr "Screenlob 已更新"
 
 #: src/prefs/about.js:30
 msgid "Check for updates once a day"
@@ -429,40 +425,40 @@ msgstr "單一視窗"
 msgid "Ask every time"
 msgstr "每次詢問"
 
-#: src/prefs/tvs.js:86 src/ui/menu.js:233
+#: src/prefs/tvs.js:86 src/ui/menu.js:228
 msgid "What to show?"
 msgstr "要顯示什麼？"
 
-#: src/prefs/tvs.js:128 src/ui/menu.js:228
+#: src/prefs/tvs.js:128 src/ui/menu.js:224
 msgid "What are you casting?"
 msgstr "您要投放什麼？"
 
-#: src/ui/menu.js:225 src/ui/tile.js:34 src/ui/tile.js:91
+#: src/ui/menu.js:221 src/ui/tile.js:36 src/ui/tile.js:94
 msgid "Enter the PIN"
 msgstr "輸入 PIN 碼"
 
-#: src/ui/menu.js:226
+#: src/ui/menu.js:222
 msgid "Connection lost"
 msgstr "連線已中斷"
 
 #. Translators: Title of a list of ways to send the picture; the name of the TV is below
-#: src/ui/menu.js:230
+#: src/ui/menu.js:226
 msgid "Connection"
 msgstr "連線"
 
-#: src/ui/menu.js:234
+#: src/ui/menu.js:229
 msgid "Which window?"
 msgstr "哪個視窗？"
 
-#: src/ui/menu.js:235 src/ui/tile.js:22
+#: src/ui/menu.js:230 src/ui/tile.js:24
 msgid "Choose a TV"
 msgstr "選擇電視"
 
-#: src/ui/menu.js:250
+#: src/ui/menu.js:245
 msgid "Casting could not start. Try again."
 msgstr "無法開始投放。請再試一次。"
 
-#: src/ui/menu.js:283
+#: src/ui/menu.js:278
 #, javascript-format
 msgid "%s cannot be found. Check that it is on."
 msgstr "找不到 %s。請檢查它是否已開機。"
@@ -479,62 +475,74 @@ msgstr "正在電視上開啟畫面…"
 msgid "Waiting for the picture…"
 msgstr "正在等待畫面…"
 
-#: src/ui/texts.js:59
+#: src/ui/texts.js:60
 #, javascript-format
 msgid "Could not connect to %s. Your windows are on the computer screen."
 msgstr "無法連線到 %s。您的視窗在電腦螢幕上。"
 
-#: src/ui/texts.js:60
+#: src/ui/texts.js:61
 #, javascript-format
 msgid "Could not connect to %s."
 msgstr "無法連線到 %s。"
 
-#: src/ui/texts.js:62
+#: src/ui/texts.js:63
 #, javascript-format
 msgid "%s did not accept the PIN."
 msgstr "%s 不接受該 PIN 碼。"
 
-#: src/ui/texts.js:64
+#: src/ui/texts.js:65
 #, javascript-format
 msgid "%s refused the connection."
 msgstr "%s 拒絕了連線。"
 
-#: src/ui/texts.js:68
+#: src/ui/texts.js:69
+#, fuzzy, javascript-format
+msgid ""
+"%s asks for a protection that Screenlob does not support. Try another "
+"connection."
+msgstr "%s 無法開啟 Screenlob 應用程式。請嘗試其他連線。"
+
+#: src/ui/texts.js:70
+#, javascript-format
+msgid "%s asks for a protection that Screenlob does not support."
+msgstr ""
+
+#: src/ui/texts.js:74
 #, javascript-format
 msgid "This computer cannot prepare the picture for %s."
 msgstr "這台電腦無法為 %s 準備畫面。"
 
-#: src/ui/texts.js:70
+#: src/ui/texts.js:76
 msgid "GNOME did not allow the screen to be captured."
 msgstr "GNOME 不允許擷取螢幕。"
 
-#: src/ui/texts.js:72
+#: src/ui/texts.js:78
 #, javascript-format
 msgid "Casting was ended on %s."
 msgstr "投放已在 %s 上結束。"
 
-#: src/ui/texts.js:74
+#: src/ui/texts.js:80
 #, javascript-format
 msgid "The picture could not be sent to %s."
 msgstr "無法將畫面傳送到 %s。"
 
-#: src/ui/texts.js:76
+#: src/ui/texts.js:82
 msgid "The window you were showing has been closed."
 msgstr "您顯示的視窗已關閉。"
 
-#: src/ui/texts.js:78
+#: src/ui/texts.js:84
 #, javascript-format
 msgid "Something went wrong while casting to %s."
 msgstr "投放到 %s 時發生問題。"
 
-#: src/ui/texts.js:84
+#: src/ui/texts.js:90
 #, javascript-format
 msgid ""
 "%s could not open DashCast. Try another connection, or switch DashCast off "
 "in the casting settings."
 msgstr "%s 無法開啟 DashCast。請嘗試其他連線，或在投放設定中關閉 DashCast。"
 
-#: src/ui/texts.js:86
+#: src/ui/texts.js:92
 #, javascript-format
 msgid ""
 "%s could not open the Screenlob app. Try another connection, or check the "
@@ -543,86 +551,86 @@ msgstr ""
 "%s 無法開啟 Screenlob 應用程式。請嘗試其他連線，或在投放設定中檢查應用程式 "
 "ID。"
 
-#: src/ui/texts.js:87
+#: src/ui/texts.js:93
 #, javascript-format
 msgid "%s could not open the Screenlob app. Try another connection."
 msgstr "%s 無法開啟 Screenlob 應用程式。請嘗試其他連線。"
 
 #. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
-#: src/ui/texts.js:105
+#: src/ui/texts.js:111
 #, javascript-format
 msgid "%s did not work. Still using %s."
 msgstr "%s 沒有成功。仍在使用 %s。"
 
-#: src/ui/texts.js:109
+#: src/ui/texts.js:115
 msgid "The PIN was wrong."
 msgstr "PIN 碼錯誤。"
 
-#: src/ui/texts.js:111
+#: src/ui/texts.js:117
 msgid "Switch DashCast off in the casting settings."
 msgstr "請在投放設定中關閉 DashCast。"
 
-#: src/ui/texts.js:113
+#: src/ui/texts.js:119
 msgid "Check the app ID in the casting settings."
 msgstr "請在投放設定中檢查應用程式 ID。"
 
-#: src/ui/texts.js:120
+#: src/ui/texts.js:126
 msgid "Measuring the picture…"
 msgstr "正在測量畫面…"
 
 #. Translators: Frames per second
-#: src/ui/texts.js:123
+#: src/ui/texts.js:129
 #, javascript-format
 msgid "%d fps"
 msgstr "%d fps"
 
 #. Translators: Milliseconds from the computer screen to the network
-#: src/ui/texts.js:125
+#: src/ui/texts.js:131
 #, javascript-format
 msgid "about %d ms delay"
 msgstr "延遲約 %d 毫秒"
 
-#: src/ui/texts.js:133
+#: src/ui/texts.js:139
 msgid "No casting engine"
 msgstr "沒有投放程式"
 
-#: src/ui/texts.js:134
+#: src/ui/texts.js:140
 msgid ""
 "It is a separate program that finds TVs and sends the picture. Install it "
 "and try again."
 msgstr "這是獨立的程式，用於尋找電視並傳送畫面。請安裝後再試一次。"
 
-#: src/ui/texts.js:138
+#: src/ui/texts.js:144
 msgid "Versions do not match"
 msgstr "版本不相符"
 
-#: src/ui/texts.js:139
+#: src/ui/texts.js:145
 msgid "Update both this extension and the casting engine, then try again."
 msgstr "請更新此擴充套件和投放程式，然後再試一次。"
 
-#: src/ui/texts.js:143
+#: src/ui/texts.js:149
 msgid "Casting engine stopped"
 msgstr "投放程式已停止"
 
-#: src/ui/texts.js:144
+#: src/ui/texts.js:150
 msgid "Your windows and settings are safe. Try again to start it."
 msgstr "您的視窗和設定都安全無虞。請再試一次以啟動它。"
 
 #. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
-#: src/ui/tile.js:21
+#: src/ui/tile.js:23
 msgid "Cast"
 msgstr "投放"
 
-#: src/ui/tile.js:33 src/ui/tile.js:90 src/ui/views/connect.js:28
+#: src/ui/tile.js:35 src/ui/tile.js:93 src/ui/views/connect.js:28
 msgid "Connecting…"
 msgstr "正在連線…"
 
-#: src/ui/tile.js:35 src/ui/tile.js:92
+#: src/ui/tile.js:37 src/ui/tile.js:95
 msgid "Reconnecting…"
 msgstr "正在重新連線…"
 
 #. Translators: Nothing is being cast; under “Cast” in Quick Settings
-#: src/ui/tile.js:43
+#: src/ui/tile.js:45
 msgid "Off"
 msgstr "關閉"
 
@@ -787,10 +795,6 @@ msgstr "您的視窗安全無虞。"
 msgid "Try Again"
 msgstr "再試一次"
 
-#: src/ui/views/connect.js:157
-msgid "Screenlob was updated. Log out and back in to finish."
-msgstr "Screenlob 已更新。請登出後重新登入以完成更新。"
-
 #: src/ui/views/list.js:20
 msgid "Looking for TVs…"
 msgstr "正在尋找電視…"
@@ -822,3 +826,9 @@ msgstr "首次使用時需要輸入 PIN 碼"
 #: src/ui/views/list.js:91
 msgid "Ready"
 msgstr "就緒"
+
+#~ msgid "Log out and back in to use it."
+#~ msgstr "請登出後重新登入以使用新版本。"
+
+#~ msgid "Screenlob was updated. Log out and back in to finish."
+#~ msgstr "Screenlob 已更新。請登出後重新登入以完成更新。"

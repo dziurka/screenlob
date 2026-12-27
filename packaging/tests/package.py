@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Installs the archive into the throwaway home, the way a user does."""
 import os
+import re
 import subprocess
 import sys
 import time
@@ -14,13 +15,31 @@ assert str(HOME) == os.environ['HOME'], 'only in the hidden Shell'
 FOLDER = HOME / 'unpacked'
 ENGINE = HOME / '.local/lib/screenlob'
 SERVICE = HOME / '.local/share/dbus-1/services/io.github.dziurka.Screenlob.Engine1.service'
-EXTENSION = driver.SCHEMAS.parent
+EXTENSION = driver.EXTENSION
 STATE = HOME / '.local/state/screenlob'
 
 
-def unpack():
-    FOLDER.mkdir(exist_ok=True)
-    subprocess.run(['tar', '-xzf', os.environ['ARCHIVE'], '-C', FOLDER,
+def relabel(folder, version, change=lambda build: None):
+    """Makes an unpacked archive look like another version."""
+    extension = folder / 'extension'
+    old, = (extension / 'v').iterdir()
+    new = old.rename(old.with_name(f'{version}-{next(driver.numbers):08x}'))
+    for path in (new / 'metadata.json', extension / 'metadata.json'):
+        path.write_text(re.sub(r'("version-name": )"[^"]*"', rf'\1"{version}"', path.read_text()))
+    change(new)
+    (extension / 'current').write_text(f'{new.name}\n')
+    (folder / 'VERSION').write_text(f'{version} (engine test)\n')
+    return new.name
+
+
+def running(shell):
+    """The build that runs, and nothing before 0.5.0."""
+    return shell.js('T.loader._running?.name ?? null')
+
+
+def unpack(folder=FOLDER):
+    folder.mkdir(exist_ok=True)
+    subprocess.run(['tar', '-xzf', os.environ['ARCHIVE'], '-C', folder,
                     '--strip-components=1'], check=True)
 
 

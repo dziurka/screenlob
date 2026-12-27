@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Install, update, uninstall: also in the middle of a cast, and on a bad computer."""
 import os
+import signal
 import subprocess
 import time
 
@@ -64,6 +65,9 @@ def test_receiver(shell):
     assert 'SCREENLOB_RECEIVER=0123ABCD' in environment
     note.write_text('\n')
     run(HOME / 'unpacked/install.sh')
+    # The same build again is no reason for a swap, so nobody has ended the engine.
+    os.kill(pid, signal.SIGTERM)
+    shell.wait(lambda: not package.engine_runs(shell), 'the engine to end')
 
 
 def test_clean_environment(shell):
@@ -86,17 +90,26 @@ def test_update_while_casting(shell):
     shell.click('Pretend TV')
     shell.click('Copy of the screen')
     wait_state(shell, 'casting')
-    (EXTENSION / 'left-from-an-old-version.js').touch()
-    result = run(HOME / 'unpacked/install.sh')
+    old, pid = package.running(shell), package.engine_pid(shell)
+    newer = HOME / 'unpacked/newer'
+    package.unpack(newer)
+    name = package.relabel(newer, '0.9.0')
+    result = run(newer / 'install.sh')
     assert result.returncode == 0 and 'Updated: Screenlob' in result.stdout
-    assert 'Screenlob is casting to a TV' in result.stdout
-    assert not (EXTENSION / 'left-from-an-old-version.js').exists()
-    assert not package.engine_runs(shell)
+    assert 'need to log out' in result.stdout and 'log out and back in' not in result.stdout
+    time.sleep(2)
+    assert package.state(shell)['state'] == 'casting' and package.engine_pid(shell) == pid
+    assert package.running(shell) == old and shell.banners() is False
+    assert (EXTENSION / 'current').read_text() == f'{name}\n{old}\n'
+
+    shell.click('Stop Casting')
+    shell.close_menu()
+    shell.wait(lambda: package.running(shell) == name, 'the new version', 20)
+    assert not os.path.exists(f'/proc/{pid}'), 'the old engine still runs'
     assert shell.banners() is True
     assert enabled(shell).count(driver.UUID) == 1
     assert 'living' not in shell.setting('remembered-tvs')
     assert 'cast-1' in shell.setting('remembered-tvs'), 'an update must not forget'
-    shell.close_menu()
 
 
 def test_new_engine_starts_by_itself(shell):

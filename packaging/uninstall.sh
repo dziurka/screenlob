@@ -19,10 +19,11 @@ esac
 have_session || die "Run this in a terminal inside your GNOME session. Nothing was removed."
 
 installed_schemas() { # the folder with our settings, whichever version put it there
-    local uuid
-    for uuid in "$UUID" "${OLD_UUIDS[@]}"; do
-        [ ! -e "$EXTENSIONS/$uuid/schemas/gschemas.compiled" ] || {
-            printf '%s' "$EXTENSIONS/$uuid/schemas"
+    local folder build
+    build=$(builds_in "$EXTENSION_DIR" | head -n 1)
+    for folder in "$UUID/v/${build:-none}" "$UUID" "${OLD_UUIDS[@]}"; do
+        [ ! -e "$EXTENSIONS/$folder/schemas/gschemas.compiled" ] || {
+            printf '%s' "$EXTENSIONS/$folder/schemas"
             return
         }
     done

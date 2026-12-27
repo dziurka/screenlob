@@ -57,7 +57,8 @@ touch "$HOME/.local/share/gnome-shell/update-check-$(gnome-shell --version | gre
 gsettings set org.gnome.shell welcome-dialog-last-shown-version 999
 # BARE=1 leaves out the extension, to test the installer.
 if [ -z "$BARE" ]; then
-    gnome-extensions install --force "$here"/build/screenlob@*.zip
+    mkdir -p "$XDG_DATA_HOME/gnome-shell/extensions"
+    cp -r "$here/build/extension" "$XDG_DATA_HOME/gnome-shell/extensions/screenlob@dziurka.github.io"
     gsettings set org.gnome.shell enabled-extensions "['screenlob@dziurka.github.io']"
 fi
 gsettings set org.gnome.desktop.interface enable-animations false

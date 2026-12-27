@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""From the notification about a new version to the next login, with and without systemd."""
+"""From the notification about a new version to the one that runs, with and without systemd."""
 import functools
 import json
 import os
-import re
 import subprocess
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -41,9 +40,7 @@ def release(version):
     subprocess.run(['tar', '-xzf', ARCHIVE, '-C', folder], check=True)
     old, = folder.iterdir()
     new = old.rename(folder / f'screenlob-{version}')
-    metadata = new / 'extension/metadata.json'
-    metadata.write_text(re.sub(r'("version-name": )"[^"]*"', rf'\1"{version}"', metadata.read_text()))
-    (new / 'VERSION').write_text(f'{version} (engine test)\n')
+    package.relabel(new, version)
     name = f'{new.name}.tar.gz'
     subprocess.run(['tar', '-C', folder, '-czf', SITE / name, new.name], check=True)
     (SITE / 'SHA256SUMS').write_text(
@@ -73,10 +70,7 @@ def finish(shell, version):
     shell.js('T.press_action("Update")')
     shell.wait(lambda: any('Screenlob is updated' in t for t in titles(shell)), 'the end', 30)
     assert installed() == version
-    shell.open_menu()
-    shell.see('Screenlob was updated. Log out and back in to finish.')
-    shell.kill()
-    shell.start()
+    assert package.running(shell).startswith(f'{version}-'), 'without a new login'
     shell.open_menu()
     shell.see('Looking for TVs…')
     shell.close_menu()

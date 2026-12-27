@@ -98,10 +98,14 @@ def test_film(shell):
 
 
 def test_work_again(shell):
+    # Over the web only the delay changes, and the picture stays.
+    shell.js('''T.states = []; T.ext._caster.connect('changed',
+        () => T.states.push(T.ext._caster.state.state)); true''')
     shell.click('Film')
     shell.click('Work')
     wait_state(shell, 'casting', protocol='web', purpose='work')
     shell.see('Click to change')
+    assert set(shell.js('T.states')) == {'casting'}, shell.js('T.states')
     shell.click('Stop Casting')
     wait_state(shell, 'stopped', reason='user')
     shell.wait(lambda: monitors(shell) == 1, 'the extra desktop to go')

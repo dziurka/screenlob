@@ -34,7 +34,13 @@ const window = new Adw.PreferencesWindow({
 await prefs.fillPreferencesWindow(window);
 window.present();
 
-const settings = prefs.getSettings();
+const [name] = new TextDecoder().decode(dir.get_child('current').load_contents(null)[1]).split('\n');
+const source = Gio.SettingsSchemaSource.new_from_directory(
+    dir.resolve_relative_path(`v/${name}/schemas`).get_path(),
+    Gio.SettingsSchemaSource.get_default(), false);
+const settings = new Gio.Settings({
+    settings_schema: source.lookup(metadata['settings-schema'], false),
+});
 const loop = new GLib.MainLoop(null, false);
 const pause = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
     resolve();

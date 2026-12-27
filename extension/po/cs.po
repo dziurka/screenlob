@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 00:18+0100\n"
+"POT-Creation-Date: 2026-12-28 00:39+0100\n"
 "PO-Revision-Date: 2026-12-28 00:15+0100\n"
 "Last-Translator: \n"
 "Language-Team: Czech\n"
@@ -15,15 +15,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);\n"
 
-#: src/extension.js:105
+#: src/extension.js:129
 msgid "The casting engine has stopped working."
 msgstr "Program pro odesílání přestal fungovat."
 
-#: src/extension.js:112
+#: src/extension.js:137
 msgid "Casting has ended"
 msgstr "Odesílání skončilo"
 
-#: src/extension.js:115
+#: src/extension.js:140
 msgid "Connect Again"
 msgstr "Připojit znovu"
 
@@ -69,32 +69,28 @@ msgid "Manual: %s"
 msgstr "Ručně: %s"
 
 #. Translators: %s is a version, such as “0.4.0”
-#: src/lib/updater.js:133
+#: src/lib/updater.js:132
 #, javascript-format
 msgid "Screenlob %s is available"
 msgstr "Je k dispozici Screenlob %s"
 
 #. Translators: Button: install the new version
-#: src/lib/updater.js:136
+#: src/lib/updater.js:135
 msgid "Update"
 msgstr "Aktualizovat"
 
 #. Translators: Button: opens a page about the new version
-#: src/lib/updater.js:138
+#: src/lib/updater.js:137
 msgid "What’s New"
 msgstr "Co je nového"
 
-#: src/lib/updater.js:155
-msgid "Screenlob is updated"
-msgstr "Screenlob je aktualizován"
-
-#: src/lib/updater.js:156
-msgid "Log out and back in to use it."
-msgstr "Aby se začal používat, odhlaste se a znovu přihlaste."
-
-#: src/lib/updater.js:159
+#: src/lib/updater.js:160
 msgid "Screenlob could not be updated"
 msgstr "Screenlob se nepodařilo aktualizovat"
+
+#: src/lib/updater.js:169
+msgid "Screenlob is updated"
+msgstr "Screenlob je aktualizován"
 
 #: src/prefs/about.js:30
 msgid "Check for updates once a day"
@@ -441,40 +437,40 @@ msgstr "Jedno okno"
 msgid "Ask every time"
 msgstr "Pokaždé se zeptat"
 
-#: src/prefs/tvs.js:86 src/ui/menu.js:233
+#: src/prefs/tvs.js:86 src/ui/menu.js:228
 msgid "What to show?"
 msgstr "Co zobrazit?"
 
-#: src/prefs/tvs.js:128 src/ui/menu.js:228
+#: src/prefs/tvs.js:128 src/ui/menu.js:224
 msgid "What are you casting?"
 msgstr "Co odesíláte?"
 
-#: src/ui/menu.js:225 src/ui/tile.js:34 src/ui/tile.js:91
+#: src/ui/menu.js:221 src/ui/tile.js:36 src/ui/tile.js:94
 msgid "Enter the PIN"
 msgstr "Zadejte PIN"
 
-#: src/ui/menu.js:226
+#: src/ui/menu.js:222
 msgid "Connection lost"
 msgstr "Spojení ztraceno"
 
 #. Translators: Title of a list of ways to send the picture; the name of the TV is below
-#: src/ui/menu.js:230
+#: src/ui/menu.js:226
 msgid "Connection"
 msgstr "Spojení"
 
-#: src/ui/menu.js:234
+#: src/ui/menu.js:229
 msgid "Which window?"
 msgstr "Které okno?"
 
-#: src/ui/menu.js:235 src/ui/tile.js:22
+#: src/ui/menu.js:230 src/ui/tile.js:24
 msgid "Choose a TV"
 msgstr "Vybrat televizi"
 
-#: src/ui/menu.js:250
+#: src/ui/menu.js:245
 msgid "Casting could not start. Try again."
 msgstr "Odesílání se nepodařilo spustit. Zkuste to znovu."
 
-#: src/ui/menu.js:283
+#: src/ui/menu.js:278
 #, javascript-format
 msgid "%s cannot be found. Check that it is on."
 msgstr "Zařízení %s nelze najít. Zkontrolujte, zda je zapnuté."
@@ -491,56 +487,69 @@ msgstr "Otevírá se obraz na televizi…"
 msgid "Waiting for the picture…"
 msgstr "Čeká se na obraz…"
 
-#: src/ui/texts.js:59
+#: src/ui/texts.js:60
 #, javascript-format
 msgid "Could not connect to %s. Your windows are on the computer screen."
 msgstr ""
 "K zařízení %s se nepodařilo připojit. Vaše okna jsou na obrazovce počítače."
 
-#: src/ui/texts.js:60
+#: src/ui/texts.js:61
 #, javascript-format
 msgid "Could not connect to %s."
 msgstr "K zařízení %s se nepodařilo připojit."
 
-#: src/ui/texts.js:62
+#: src/ui/texts.js:63
 #, javascript-format
 msgid "%s did not accept the PIN."
 msgstr "Zařízení %s nepřijalo PIN."
 
-#: src/ui/texts.js:64
+#: src/ui/texts.js:65
 #, javascript-format
 msgid "%s refused the connection."
 msgstr "Zařízení %s odmítlo spojení."
 
-#: src/ui/texts.js:68
+#: src/ui/texts.js:69
+#, fuzzy, javascript-format
+msgid ""
+"%s asks for a protection that Screenlob does not support. Try another "
+"connection."
+msgstr ""
+"Zařízení %s nedokázalo otevřít aplikaci Screenlob. Zkuste jiné spojení."
+
+#: src/ui/texts.js:70
+#, javascript-format
+msgid "%s asks for a protection that Screenlob does not support."
+msgstr ""
+
+#: src/ui/texts.js:74
 #, javascript-format
 msgid "This computer cannot prepare the picture for %s."
 msgstr "Tento počítač nedokáže připravit obraz pro zařízení %s."
 
-#: src/ui/texts.js:70
+#: src/ui/texts.js:76
 msgid "GNOME did not allow the screen to be captured."
 msgstr "GNOME nepovolil zachytávání obrazovky."
 
-#: src/ui/texts.js:72
+#: src/ui/texts.js:78
 #, javascript-format
 msgid "Casting was ended on %s."
 msgstr "Odesílání bylo ukončeno na zařízení %s."
 
-#: src/ui/texts.js:74
+#: src/ui/texts.js:80
 #, javascript-format
 msgid "The picture could not be sent to %s."
 msgstr "Obraz se nepodařilo odeslat na zařízení %s."
 
-#: src/ui/texts.js:76
+#: src/ui/texts.js:82
 msgid "The window you were showing has been closed."
 msgstr "Zobrazované okno bylo zavřeno."
 
-#: src/ui/texts.js:78
+#: src/ui/texts.js:84
 #, javascript-format
 msgid "Something went wrong while casting to %s."
 msgstr "Při odesílání na zařízení %s se něco pokazilo."
 
-#: src/ui/texts.js:84
+#: src/ui/texts.js:90
 #, javascript-format
 msgid ""
 "%s could not open DashCast. Try another connection, or switch DashCast off "
@@ -549,7 +558,7 @@ msgstr ""
 "Zařízení %s nedokázalo otevřít DashCast. Zkuste jiné spojení nebo DashCast "
 "vypněte v nastavení odesílání."
 
-#: src/ui/texts.js:86
+#: src/ui/texts.js:92
 #, javascript-format
 msgid ""
 "%s could not open the Screenlob app. Try another connection, or check the "
@@ -558,51 +567,51 @@ msgstr ""
 "Zařízení %s nedokázalo otevřít aplikaci Screenlob. Zkuste jiné spojení nebo "
 "zkontrolujte ID aplikace v nastavení odesílání."
 
-#: src/ui/texts.js:87
+#: src/ui/texts.js:93
 #, javascript-format
 msgid "%s could not open the Screenlob app. Try another connection."
 msgstr ""
 "Zařízení %s nedokázalo otevřít aplikaci Screenlob. Zkuste jiné spojení."
 
 #. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
-#: src/ui/texts.js:105
+#: src/ui/texts.js:111
 #, javascript-format
 msgid "%s did not work. Still using %s."
 msgstr "%s: nepodařilo se. Stále se používá %s."
 
-#: src/ui/texts.js:109
+#: src/ui/texts.js:115
 msgid "The PIN was wrong."
 msgstr "PIN byl nesprávný."
 
-#: src/ui/texts.js:111
+#: src/ui/texts.js:117
 msgid "Switch DashCast off in the casting settings."
 msgstr "Vypněte DashCast v nastavení odesílání."
 
-#: src/ui/texts.js:113
+#: src/ui/texts.js:119
 msgid "Check the app ID in the casting settings."
 msgstr "Zkontrolujte ID aplikace v nastavení odesílání."
 
-#: src/ui/texts.js:120
+#: src/ui/texts.js:126
 msgid "Measuring the picture…"
 msgstr "Měří se obraz…"
 
 #. Translators: Frames per second
-#: src/ui/texts.js:123
+#: src/ui/texts.js:129
 #, javascript-format
 msgid "%d fps"
 msgstr "%d sn./s"
 
 #. Translators: Milliseconds from the computer screen to the network
-#: src/ui/texts.js:125
+#: src/ui/texts.js:131
 #, javascript-format
 msgid "about %d ms delay"
 msgstr "zpoždění asi %d ms"
 
-#: src/ui/texts.js:133
+#: src/ui/texts.js:139
 msgid "No casting engine"
 msgstr "Chybí program pro odesílání"
 
-#: src/ui/texts.js:134
+#: src/ui/texts.js:140
 msgid ""
 "It is a separate program that finds TVs and sends the picture. Install it "
 "and try again."
@@ -610,37 +619,37 @@ msgstr ""
 "Je to samostatný program, který hledá televize a odesílá obraz. Nainstalujte "
 "jej a zkuste to znovu."
 
-#: src/ui/texts.js:138
+#: src/ui/texts.js:144
 msgid "Versions do not match"
 msgstr "Verze si neodpovídají"
 
-#: src/ui/texts.js:139
+#: src/ui/texts.js:145
 msgid "Update both this extension and the casting engine, then try again."
 msgstr "Aktualizujte toto rozšíření i program pro odesílání a zkuste to znovu."
 
-#: src/ui/texts.js:143
+#: src/ui/texts.js:149
 msgid "Casting engine stopped"
 msgstr "Program pro odesílání se zastavil"
 
-#: src/ui/texts.js:144
+#: src/ui/texts.js:150
 msgid "Your windows and settings are safe. Try again to start it."
 msgstr "Vaše okna a nastavení jsou v bezpečí. Zkuste jej znovu spustit."
 
 #. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
-#: src/ui/tile.js:21
+#: src/ui/tile.js:23
 msgid "Cast"
 msgstr "Odesílání"
 
-#: src/ui/tile.js:33 src/ui/tile.js:90 src/ui/views/connect.js:28
+#: src/ui/tile.js:35 src/ui/tile.js:93 src/ui/views/connect.js:28
 msgid "Connecting…"
 msgstr "Připojování…"
 
-#: src/ui/tile.js:35 src/ui/tile.js:92
+#: src/ui/tile.js:37 src/ui/tile.js:95
 msgid "Reconnecting…"
 msgstr "Opětovné připojování…"
 
 #. Translators: Nothing is being cast; under “Cast” in Quick Settings
-#: src/ui/tile.js:43
+#: src/ui/tile.js:45
 msgid "Off"
 msgstr "Vypnuto"
 
@@ -807,11 +816,6 @@ msgstr "Vaše okna jsou v bezpečí."
 msgid "Try Again"
 msgstr "Zkusit znovu"
 
-#: src/ui/views/connect.js:157
-msgid "Screenlob was updated. Log out and back in to finish."
-msgstr ""
-"Screenlob byl aktualizován. Pro dokončení se odhlaste a znovu přihlaste."
-
 #: src/ui/views/list.js:20
 msgid "Looking for TVs…"
 msgstr "Hledají se televize…"
@@ -844,3 +848,10 @@ msgstr "Poprvé se zeptá na PIN"
 #: src/ui/views/list.js:91
 msgid "Ready"
 msgstr "Připraveno"
+
+#~ msgid "Log out and back in to use it."
+#~ msgstr "Aby se začal používat, odhlaste se a znovu přihlaste."
+
+#~ msgid "Screenlob was updated. Log out and back in to finish."
+#~ msgstr ""
+#~ "Screenlob byl aktualizován. Pro dokončení se odhlaste a znovu přihlaste."

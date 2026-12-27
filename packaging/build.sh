@@ -17,11 +17,10 @@ credits=${CREDITS:-$root/data/credits.txt}      # what the engine is built from
 revision=$(git -C "$root" log -1 --format=%h -- src Cargo.toml Cargo.lock)
 name=screenlob-$version
 rm -rf "${out:?}/$name"
-mkdir -p "$out/$name/extension"
+mkdir -p "$out/$name"
 
 "$root/extension/tools/build.sh" >/dev/null
-python3 -m zipfile -e "$root"/extension/build/screenlob@*.zip "$out/$name/extension"
-glib-compile-schemas --strict "$out/$name/extension/schemas"
+cp -r "$root/extension/build/extension" "$out/$name/"
 strip --strip-debug -o "$out/$name/screenlob" "$engine"
 cp "$root"/packaging/{install.sh,update.sh,uninstall.sh,common.sh,README.txt} "$root"/LICENSE* "$out/$name/"
 receiver=${RECEIVER-}

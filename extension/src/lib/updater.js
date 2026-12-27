@@ -124,8 +124,7 @@ export class Updater {
         if (!release || this._caster.active)
             return;
         this._release = null;
-        if (this._caster.outdated ||
-            this._settings.get_string('offered-update') === release.version)
+        if (this._settings.get_string('offered-update') === release.version)
             return;
         this._settings.set_string('offered-update', release.version);
         this._notifier.show({
@@ -146,18 +145,28 @@ export class Updater {
             this._open(page);
             return;
         }
+        this._settings.set_string('updating-from', this._version);
+        // When it works, the new version takes over from here, at the latest after a cast.
         const {ok, problem} = await runScript(script);
-        if (this._cancellable.is_cancelled())
+        if (!ok && !this._cancellable.is_cancelled())
+            this.failed(problem);
+    }
+
+    /** The update that the user has asked for did not work. */
+    failed(problem = '') {
+        if (!this._settings.get_string('updating-from'))
             return;
-        if (ok) {
-            this._caster.lookForUpdate();
-            this._notifier.show({
-                title: _('Screenlob is updated'),
-                body: _('Log out and back in to use it.'),
-            });
-        } else {
-            this._notifier.show({title: _('Screenlob could not be updated'), body: problem});
-        }
+        this._settings.reset('updating-from');
+        this._notifier.show({title: _('Screenlob could not be updated'), body: problem});
+    }
+
+    /** Call when everything runs: if we are the new version, the update is done. */
+    welcome() {
+        const from = this._settings.get_string('updating-from');
+        if (!from || from === this._version)
+            return;
+        this._settings.reset('updating-from');
+        this._notifier.show({title: _('Screenlob is updated')});
     }
 
     _open(page) {

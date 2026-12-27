@@ -82,6 +82,8 @@ class Tv:
         script.write_text(code)
         # A real one is there again at once, also when only the purpose changes.
         command = [sys.executable, script, '--address', ADDRESS, '--port', str(CAST), '--again']
+        if self.lacks_app:
+            command += ['--unoffered', '--receiver-id', self.lacks_app]
         return command + (['--browser', self.browser] if self.browser else [])
 
     def airplay(self):

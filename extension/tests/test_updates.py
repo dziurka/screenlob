@@ -11,7 +11,6 @@ import driver
 PAGE = 'https://github.com/dziurka/screenlob/'
 NEW = {'tag_name': 'v7.1.0', 'html_url': PAGE + 'releases/tag/v7.1.0'}
 SCRIPT = driver.DIR / '.local/lib/screenlob/update.sh'
-METADATA = driver.SCHEMAS.parent / 'metadata.json'
 OFFER = 'Screenlob 7.1.0 is available'
 LIVING = {'device': 'living', 'mode': 'desktop', 'sound': 'tv', 'protocol': 'web'}
 
@@ -130,31 +129,27 @@ def test_update_fails(shell):
     assert told(shell)[0][1] == sentence
 
 
+def test_update_that_does_not_start(shell):
+    name = driver.add_build('7.1.0', lambda folder: (folder / 'extension.js').write_text('nonsense('))
+    script(f'echo {name} >"{driver.EXTENSION}/current.new"\n'
+           f'mv "{driver.EXTENSION}/current.new" "{driver.EXTENSION}/current"\n')
+    old = driver.build().name
+    ask_again(shell, 200, NEW)
+    shell.js('T.press_action("Update")')
+    shell.wait(lambda: told(shell) and told(shell)[0][0] == 'Screenlob could not be updated', 'the news')
+    assert shell.js('T.loader._running.name') == old
+    driver.choose_build(old)
+
+
 def test_update_works(shell):
-    text = METADATA.read_text()
-    newer = re.sub(r'"version-name": "[^"]*"', '"version-name": "7.1.0"', text)
-    copy = driver.DIR / 'newer.json'
-    copy.write_text(newer)
-    script(f'cp "{copy}" "{METADATA}"\n')
+    name = driver.add_build('7.1.0')
+    script(f'echo {name} >"{driver.EXTENSION}/current.new"\n'
+           f'mv "{driver.EXTENSION}/current.new" "{driver.EXTENSION}/current"\n')
     ask_again(shell, 200, NEW)
     shell.js('T.press_action("Update")')
     shell.wait(lambda: told(shell) and told(shell)[0][0] == 'Screenlob is updated', 'the news')
-    assert told(shell)[0][1] == 'Log out and back in to use it.'
-
-
-def test_no_casting_until_the_next_login(shell):
-    shell.setting('remembered-tvs', "{'living': ('Living Room TV', 'desktop')}")
-    before = len(shell.calls('Start'))
-    shell.open_menu()
-    shell.see('Screenlob was updated. Log out and back in to finish.')
-    assert 'Living Room TV' not in shell.menu()
-    time.sleep(1.5)
-    assert shell.js('T.tile()')[1] == 'Off'
-    shell.js('T.ext._startAgain()')
-    assert len(shell.calls('Start')) == before
-    shell.close_menu()
-    ask_again(shell, 200, {**NEW, 'tag_name': 'v7.2.0'})
-    assert told(shell) == [], 'after the next login'
+    assert told(shell)[0][1] == '' and shell.js('T.loader._running.name') == name
+    assert shell.setting('updating-from') == "''"
 
 
 def test_switched_off(shell):
@@ -166,7 +161,7 @@ def test_switched_off(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints()
+    complaints = shell.complaints('does not start', 'SyntaxError')
     assert not complaints, '\n'.join(complaints)
 
 

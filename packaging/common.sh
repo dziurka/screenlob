@@ -60,6 +60,20 @@ stop_one() { # BUS NAME
     die "The Screenlob engine does not want to stop (process $pid). End it and try again."
 }
 
+# A build is one version of the extension, in its own folder: v/0.5.0-1a2b3c4d.
+# The file "current" names up to three, best first. The loader runs the first one
+# and falls back to the others.
+BUILD_NAME='^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{8}$'
+
+builds_in() { # EXTENSION FOLDER: the builds its "current" names and that are there
+    local build
+    [ -f "$1/current" ] || return 0
+    while read -r build; do
+        [[ $build =~ $BUILD_NAME ]] && [ -d "$1/v/$build" ] || continue
+        printf '%s\n' "$build"
+    done <"$1/current"
+}
+
 without_us() { # KEY: that list of extensions, without any of our names
     local list uuid
     list=$(gsettings get org.gnome.shell "$1" | sed 's/^@as //')
@@ -67,6 +81,11 @@ without_us() { # KEY: that list of extensions, without any of our names
         list=$(printf '%s' "$list" | sed "s/, *'$uuid'//g; s/'$uuid', *//g; s/'$uuid'//g")
     done
     printf '%s' "$list"
+}
+
+is_enabled() {
+    [[ $(gsettings get org.gnome.shell enabled-extensions) == *"'$UUID'"* ]] &&
+        [[ $(gsettings get org.gnome.shell disabled-extensions) != *"'$UUID'"* ]]
 }
 
 set_enabled() { # yes | no

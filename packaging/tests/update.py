@@ -24,7 +24,7 @@ def old_names(shell, on):
     before, after = (driver.UUID, OLD_UUID) if on else (OLD_UUID, NEW_UUID)
     driver.HELPERS = driver.HELPERS.replace(before, after)
     driver.UUID = after
-    driver.SCHEMAS = EXTENSION.parent / after / 'schemas'
+    driver.EXTENSION = EXTENSION.parent / after
 
 
 NEW_UUID = driver.UUID

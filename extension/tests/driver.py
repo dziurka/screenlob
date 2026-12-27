@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Starts the hidden Shell and the fake engine, and clicks like a user would."""
+import itertools
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -15,7 +17,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DIR = Path(os.environ['TEST_DIR'])
 UUID = 'screenlob@dziurka.github.io'
 SCHEMA = 'org.gnome.shell.extensions.screenlob'
-SCHEMAS = DIR / '.local/share/gnome-shell/extensions' / UUID / 'schemas'
+EXTENSION = DIR / '.local/share/gnome-shell/extensions' / UUID
+
+numbers = itertools.count(1)
 
 # The hidden Shell has an empty system bus, and says so.
 NOT_OURS = ('Could not get a proxy for user', 'Using Wayland display name')
@@ -35,7 +39,9 @@ const walk = (actor, out = []) => {
 };
 globalThis.T = {
     get qs() { return Main.panel.statusArea.quickSettings; },
-    get ext() { return Main.extensionManager.lookup('%s').stateObj; },
+    get loader() { return Main.extensionManager.lookup('%s').stateObj; },
+    // Before 0.5.0 there was no loader.
+    get ext() { return '_running' in T.loader ? T.loader._running?.build : T.loader; },
     texts(root) {
         return walk(root).map(a => a.constructor.name === 'St_Button' ? a.label
             : a.constructor.name.includes('Label') ? a.text : '').filter(text => text);
@@ -108,6 +114,32 @@ globalThis.T = {
 };
 return true;
 })()''' % UUID
+
+
+def build(name=None):
+    """The folder of a build, or of the one that runs or will run."""
+    notes = [EXTENSION / note for note in ('running', 'current') if (EXTENSION / note).exists()]
+    if not notes:       # before 0.5.0
+        return EXTENSION
+    return EXTENSION / 'v' / (name or notes[0].read_text().split()[0])
+
+
+def add_build(version, change=lambda folder: None):
+    """Copies the installed build under another version, as if it was new."""
+    name = f'{version}-{next(numbers):08x}'
+    folder = EXTENSION / 'v' / name
+    shutil.copytree(build(), folder)
+    metadata = json.loads((folder / 'metadata.json').read_text())
+    (folder / 'metadata.json').write_text(json.dumps({**metadata, 'version-name': version}))
+    change(folder)
+    return name
+
+
+def choose_build(*names):
+    """What install.sh does last."""
+    new = EXTENSION / 'current.new'
+    new.write_text(''.join(f'{name}\n' for name in names))
+    new.rename(EXTENSION / 'current')
 
 
 class Shell:
@@ -293,7 +325,7 @@ class Shell:
         return there is None or there == saved
 
     def setting(self, key, value=None):
-        where = ['--schemadir', str(SCHEMAS)]
+        where = ['--schemadir', str(build() / 'schemas')]
         if value is None:
             return self.gsettings(*where, 'get', SCHEMA, key)
         return self.gsettings(*where, 'set', SCHEMA, key, value)
@@ -313,10 +345,17 @@ class Shell:
         """Lines of the log that are about us, or script errors of any kind."""
         bad = re.compile(r'screenlob|JS ERROR|CRITICAL|already disposed|'
                          r'St-WARNING|Clutter-WARNING', re.I)
-        return [line for line in self.log_path.read_text().splitlines()
-                # The folder of the test may have our name too.
-                if bad.search(line.replace(str(DIR), '')) and
-                not any(text in line for text in (*NOT_OURS, *expected))]
+        found, skipping = [], False
+        for line in self.log_path.read_text().splitlines():
+            # Where an error came from belongs to the line before.
+            if not re.search(r'^\s*\S*@(file|resource):', line):
+                skipping = (skipping and line in (
+                    '', 'Stack trace:', '  ### Promise created here: ###') or
+                            any(text in line for text in (*NOT_OURS, *expected)))
+            # The folder of the test may have our name too.
+            if not skipping and bad.search(line.replace(str(DIR), '')):
+                found.append(line)
+        return found
 
 
 def preferences(*args):

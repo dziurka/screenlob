@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 00:18+0100\n"
+"POT-Creation-Date: 2026-12-28 00:39+0100\n"
 "PO-Revision-Date: 2026-12-28 00:15+0100\n"
 "Last-Translator: \n"
 "Language-Team: Italian\n"
@@ -15,15 +15,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/extension.js:105
+#: src/extension.js:129
 msgid "The casting engine has stopped working."
 msgstr "Il motore di trasmissione ha smesso di funzionare."
 
-#: src/extension.js:112
+#: src/extension.js:137
 msgid "Casting has ended"
 msgstr "Trasmissione terminata"
 
-#: src/extension.js:115
+#: src/extension.js:140
 msgid "Connect Again"
 msgstr "Connetti di nuovo"
 
@@ -69,32 +69,28 @@ msgid "Manual: %s"
 msgstr "Manuale: %s"
 
 #. Translators: %s is a version, such as “0.4.0”
-#: src/lib/updater.js:133
+#: src/lib/updater.js:132
 #, javascript-format
 msgid "Screenlob %s is available"
 msgstr "È disponibile Screenlob %s"
 
 #. Translators: Button: install the new version
-#: src/lib/updater.js:136
+#: src/lib/updater.js:135
 msgid "Update"
 msgstr "Aggiorna"
 
 #. Translators: Button: opens a page about the new version
-#: src/lib/updater.js:138
+#: src/lib/updater.js:137
 msgid "What’s New"
 msgstr "Novità"
 
-#: src/lib/updater.js:155
-msgid "Screenlob is updated"
-msgstr "Screenlob è stato aggiornato"
-
-#: src/lib/updater.js:156
-msgid "Log out and back in to use it."
-msgstr "Terminare la sessione e accedere di nuovo per usarlo."
-
-#: src/lib/updater.js:159
+#: src/lib/updater.js:160
 msgid "Screenlob could not be updated"
 msgstr "Impossibile aggiornare Screenlob"
+
+#: src/lib/updater.js:169
+msgid "Screenlob is updated"
+msgstr "Screenlob è stato aggiornato"
 
 #: src/prefs/about.js:30
 msgid "Check for updates once a day"
@@ -443,40 +439,40 @@ msgstr "Una finestra"
 msgid "Ask every time"
 msgstr "Chiedi ogni volta"
 
-#: src/prefs/tvs.js:86 src/ui/menu.js:233
+#: src/prefs/tvs.js:86 src/ui/menu.js:228
 msgid "What to show?"
 msgstr "Che cosa mostrare?"
 
-#: src/prefs/tvs.js:128 src/ui/menu.js:228
+#: src/prefs/tvs.js:128 src/ui/menu.js:224
 msgid "What are you casting?"
 msgstr "Che cosa si trasmette?"
 
-#: src/ui/menu.js:225 src/ui/tile.js:34 src/ui/tile.js:91
+#: src/ui/menu.js:221 src/ui/tile.js:36 src/ui/tile.js:94
 msgid "Enter the PIN"
 msgstr "Inserire il PIN"
 
-#: src/ui/menu.js:226
+#: src/ui/menu.js:222
 msgid "Connection lost"
 msgstr "Connessione persa"
 
 #. Translators: Title of a list of ways to send the picture; the name of the TV is below
-#: src/ui/menu.js:230
+#: src/ui/menu.js:226
 msgid "Connection"
 msgstr "Connessione"
 
-#: src/ui/menu.js:234
+#: src/ui/menu.js:229
 msgid "Which window?"
 msgstr "Quale finestra?"
 
-#: src/ui/menu.js:235 src/ui/tile.js:22
+#: src/ui/menu.js:230 src/ui/tile.js:24
 msgid "Choose a TV"
 msgstr "Scegli una TV"
 
-#: src/ui/menu.js:250
+#: src/ui/menu.js:245
 msgid "Casting could not start. Try again."
 msgstr "Impossibile avviare la trasmissione. Riprovare."
 
-#: src/ui/menu.js:283
+#: src/ui/menu.js:278
 #, javascript-format
 msgid "%s cannot be found. Check that it is on."
 msgstr "%s non è stata trovata. Controllare che sia accesa."
@@ -493,56 +489,69 @@ msgstr "Apertura dell’immagine sulla TV…"
 msgid "Waiting for the picture…"
 msgstr "In attesa dell’immagine…"
 
-#: src/ui/texts.js:59
+#: src/ui/texts.js:60
 #, javascript-format
 msgid "Could not connect to %s. Your windows are on the computer screen."
 msgstr ""
 "Impossibile connettersi a %s. Le finestre sono sullo schermo del computer."
 
-#: src/ui/texts.js:60
+#: src/ui/texts.js:61
 #, javascript-format
 msgid "Could not connect to %s."
 msgstr "Impossibile connettersi a %s."
 
-#: src/ui/texts.js:62
+#: src/ui/texts.js:63
 #, javascript-format
 msgid "%s did not accept the PIN."
 msgstr "%s non ha accettato il PIN."
 
-#: src/ui/texts.js:64
+#: src/ui/texts.js:65
 #, javascript-format
 msgid "%s refused the connection."
 msgstr "%s ha rifiutato la connessione."
 
-#: src/ui/texts.js:68
+#: src/ui/texts.js:69
+#, fuzzy, javascript-format
+msgid ""
+"%s asks for a protection that Screenlob does not support. Try another "
+"connection."
+msgstr ""
+"%s non è riuscita ad aprire l’app Screenlob. Provare un’altra connessione."
+
+#: src/ui/texts.js:70
+#, javascript-format
+msgid "%s asks for a protection that Screenlob does not support."
+msgstr ""
+
+#: src/ui/texts.js:74
 #, javascript-format
 msgid "This computer cannot prepare the picture for %s."
 msgstr "Questo computer non può preparare l’immagine per %s."
 
-#: src/ui/texts.js:70
+#: src/ui/texts.js:76
 msgid "GNOME did not allow the screen to be captured."
 msgstr "GNOME non ha consentito di acquisire lo schermo."
 
-#: src/ui/texts.js:72
+#: src/ui/texts.js:78
 #, javascript-format
 msgid "Casting was ended on %s."
 msgstr "La trasmissione è stata terminata su %s."
 
-#: src/ui/texts.js:74
+#: src/ui/texts.js:80
 #, javascript-format
 msgid "The picture could not be sent to %s."
 msgstr "Impossibile inviare l’immagine a %s."
 
-#: src/ui/texts.js:76
+#: src/ui/texts.js:82
 msgid "The window you were showing has been closed."
 msgstr "La finestra mostrata è stata chiusa."
 
-#: src/ui/texts.js:78
+#: src/ui/texts.js:84
 #, javascript-format
 msgid "Something went wrong while casting to %s."
 msgstr "Qualcosa è andato storto durante la trasmissione a %s."
 
-#: src/ui/texts.js:84
+#: src/ui/texts.js:90
 #, javascript-format
 msgid ""
 "%s could not open DashCast. Try another connection, or switch DashCast off "
@@ -551,7 +560,7 @@ msgstr ""
 "%s non è riuscita ad aprire DashCast. Provare un’altra connessione o "
 "disattivare DashCast nelle impostazioni di trasmissione."
 
-#: src/ui/texts.js:86
+#: src/ui/texts.js:92
 #, javascript-format
 msgid ""
 "%s could not open the Screenlob app. Try another connection, or check the "
@@ -560,51 +569,51 @@ msgstr ""
 "%s non è riuscita ad aprire l’app Screenlob. Provare un’altra connessione o "
 "controllare l’ID dell’app nelle impostazioni di trasmissione."
 
-#: src/ui/texts.js:87
+#: src/ui/texts.js:93
 #, javascript-format
 msgid "%s could not open the Screenlob app. Try another connection."
 msgstr ""
 "%s non è riuscita ad aprire l’app Screenlob. Provare un’altra connessione."
 
 #. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
-#: src/ui/texts.js:105
+#: src/ui/texts.js:111
 #, javascript-format
 msgid "%s did not work. Still using %s."
 msgstr "%s non ha funzionato. È ancora in uso %s."
 
-#: src/ui/texts.js:109
+#: src/ui/texts.js:115
 msgid "The PIN was wrong."
 msgstr "Il PIN era errato."
 
-#: src/ui/texts.js:111
+#: src/ui/texts.js:117
 msgid "Switch DashCast off in the casting settings."
 msgstr "Disattivare DashCast nelle impostazioni di trasmissione."
 
-#: src/ui/texts.js:113
+#: src/ui/texts.js:119
 msgid "Check the app ID in the casting settings."
 msgstr "Controllare l’ID dell’app nelle impostazioni di trasmissione."
 
-#: src/ui/texts.js:120
+#: src/ui/texts.js:126
 msgid "Measuring the picture…"
 msgstr "Misurazione dell’immagine…"
 
 #. Translators: Frames per second
-#: src/ui/texts.js:123
+#: src/ui/texts.js:129
 #, javascript-format
 msgid "%d fps"
 msgstr "%d fps"
 
 #. Translators: Milliseconds from the computer screen to the network
-#: src/ui/texts.js:125
+#: src/ui/texts.js:131
 #, javascript-format
 msgid "about %d ms delay"
 msgstr "circa %d ms di ritardo"
 
-#: src/ui/texts.js:133
+#: src/ui/texts.js:139
 msgid "No casting engine"
 msgstr "Nessun motore di trasmissione"
 
-#: src/ui/texts.js:134
+#: src/ui/texts.js:140
 msgid ""
 "It is a separate program that finds TVs and sends the picture. Install it "
 "and try again."
@@ -612,39 +621,39 @@ msgstr ""
 "È un programma separato che trova le TV e invia l’immagine. Installarlo e "
 "riprovare."
 
-#: src/ui/texts.js:138
+#: src/ui/texts.js:144
 msgid "Versions do not match"
 msgstr "Le versioni non corrispondono"
 
-#: src/ui/texts.js:139
+#: src/ui/texts.js:145
 msgid "Update both this extension and the casting engine, then try again."
 msgstr ""
 "Aggiornare sia questa estensione sia il motore di trasmissione, poi "
 "riprovare."
 
-#: src/ui/texts.js:143
+#: src/ui/texts.js:149
 msgid "Casting engine stopped"
 msgstr "Motore di trasmissione fermo"
 
-#: src/ui/texts.js:144
+#: src/ui/texts.js:150
 msgid "Your windows and settings are safe. Try again to start it."
 msgstr "Finestre e impostazioni sono al sicuro. Riprovare ad avviarlo."
 
 #. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
-#: src/ui/tile.js:21
+#: src/ui/tile.js:23
 msgid "Cast"
 msgstr "Trasmetti"
 
-#: src/ui/tile.js:33 src/ui/tile.js:90 src/ui/views/connect.js:28
+#: src/ui/tile.js:35 src/ui/tile.js:93 src/ui/views/connect.js:28
 msgid "Connecting…"
 msgstr "Connessione…"
 
-#: src/ui/tile.js:35 src/ui/tile.js:92
+#: src/ui/tile.js:37 src/ui/tile.js:95
 msgid "Reconnecting…"
 msgstr "Riconnessione…"
 
 #. Translators: Nothing is being cast; under “Cast” in Quick Settings
-#: src/ui/tile.js:43
+#: src/ui/tile.js:45
 msgid "Off"
 msgstr "Spenta"
 
@@ -810,12 +819,6 @@ msgstr "Le finestre sono al sicuro."
 msgid "Try Again"
 msgstr "Riprova"
 
-#: src/ui/views/connect.js:157
-msgid "Screenlob was updated. Log out and back in to finish."
-msgstr ""
-"Screenlob è stato aggiornato. Terminare la sessione e accedere di nuovo per "
-"completare."
-
 #: src/ui/views/list.js:20
 msgid "Looking for TVs…"
 msgstr "Ricerca di TV…"
@@ -848,3 +851,11 @@ msgstr "Chiederà un PIN la prima volta"
 #: src/ui/views/list.js:91
 msgid "Ready"
 msgstr "Pronta"
+
+#~ msgid "Log out and back in to use it."
+#~ msgstr "Terminare la sessione e accedere di nuovo per usarlo."
+
+#~ msgid "Screenlob was updated. Log out and back in to finish."
+#~ msgstr ""
+#~ "Screenlob è stato aggiornato. Terminare la sessione e accedere di nuovo "
+#~ "per completare."

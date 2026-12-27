@@ -12,9 +12,11 @@ import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/q
 import {CastMenu} from './menu.js';
 import {stateIcon} from './icons.js';
 import {modeName} from './texts.js';
+import {typeName} from './types.js';
 
-export const CastTile = GObject.registerClass(
-class ScreenlobTile extends QuickMenuToggle {
+export const CastTile = GObject.registerClass({
+    GTypeName: typeName('Tile'),
+}, class ScreenlobTile extends QuickMenuToggle {
     _init(caster, muter, actions) {
         super._init({
             // Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
@@ -55,7 +57,7 @@ class ScreenlobTile extends QuickMenuToggle {
     get _oneClickTv() {
         const last = this._caster.currentTv;
         const tv = last && this._caster.findTv(last.id);
-        return tv && !this._caster.outdated && this._caster.modeFor(tv.id) ? tv : null;
+        return tv && this._caster.modeFor(tv.id) ? tv : null;
     }
 
     _onClicked() {
@@ -68,8 +70,9 @@ class ScreenlobTile extends QuickMenuToggle {
     }
 });
 
-export const CastIndicator = GObject.registerClass(
-class ScreenlobIndicator extends SystemIndicator {
+export const CastIndicator = GObject.registerClass({
+    GTypeName: typeName('Indicator'),
+}, class ScreenlobIndicator extends SystemIndicator {
     _init(caster) {
         super._init();
         this._caster = caster;

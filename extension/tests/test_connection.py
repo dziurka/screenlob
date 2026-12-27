@@ -39,10 +39,14 @@ def test_same_again_does_nothing(shell):
 
 
 def test_film(shell):
+    # Over the web only the delay changes, and the picture stays.
+    shell.js('''T.states = []; T.ext._caster.connect('changed',
+        () => T.states.push(T.ext._caster.state.state)); true''')
     shell.click('Work')
     shell.click('Film')
     shell.see('Click to change')
     shell.see('Film')
+    assert set(shell.js('T.states')) == {'casting'}, shell.js('T.states')
     assert shell.calls('SetPurpose') == [['film', '']]
     shell.wait(lambda: '"choice":"film"' in shell.connection('living'), 'the choice to stay')
 

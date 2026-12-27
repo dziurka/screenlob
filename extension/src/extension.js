@@ -11,6 +11,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Caster} from './lib/caster.js';
 import {tvDetails} from './lib/details.js';
 import {Health} from './lib/engine.js';
+import {Farewell} from './lib/farewell.js';
 import {Muter} from './lib/muter.js';
 import {Notifier} from './lib/notifier.js';
 import {Updater} from './lib/updater.js';
@@ -18,13 +19,16 @@ import {appIcon} from './ui/icons.js';
 import {endingText} from './ui/texts.js';
 import {CastIndicator, CastTile} from './ui/tile.js';
 
+const theme = () => St.ThemeContext.get_for_stage(global.stage).get_theme();
+
 export default class ScreenlobExtension extends Extension {
     enable() {
+        // GNOME only looks for one next to the loader.
+        this._stylesheet = this.dir.get_child('stylesheet.css');
+        theme().load_stylesheet(this._stylesheet);
+
         this._settings = this.getSettings();
-        this._caster = new Caster(this._settings, this.getLogger(), {
-            version: this.metadata['version-name'],
-            metadataPath: this.dir.get_child('metadata.json').get_path(),
-        });
+        this._caster = new Caster(this._settings, this.getLogger());
         this._muter = new Muter(this._settings, this._caster);
         this._notifier = new Notifier(this.metadata.name, appIcon());
         this._updater = new Updater(this._settings, this._caster,
@@ -38,6 +42,7 @@ export default class ScreenlobExtension extends Extension {
         this._indicator.quickSettingsItems.push(this._tile);
         const {quickSettings} = Main.panel.statusArea;
         quickSettings.addExternalIndicator(this._indicator);
+        this._farewell = new Farewell(this._caster, quickSettings.menu);
         // The tile names a TV only if it is there, so look as soon as it is seen.
         quickSettings.menu.connectObject('open-state-changed',
             (_menu, open) => this._lookForTvs(open), this);
@@ -47,7 +52,7 @@ export default class ScreenlobExtension extends Extension {
         // Only now ask what is going on: a cast may have been running all along,
         // and until we know, hidden notifications have to stay hidden.
         const caster = this._caster;
-        this._caster.open().then(() => {
+        this._opened = this._caster.open().then(() => {
             if (this._caster !== caster)
                 return;
             caster.connectObject(
@@ -56,20 +61,29 @@ export default class ScreenlobExtension extends Extension {
                 'ended', (_caster, state, previous) => this._onEnded(state, previous),
                 this);
             this._sync();
+            this._updater.welcome();
         });
     }
 
     disable() {
+        // Also after an enable() that has failed halfway, so any of them can be missing.
+        this._farewell?.destroy();
         Main.panel.statusArea.quickSettings.menu.disconnectObject(this);
-        this._caster.disconnectObject(this);
-        this._updater.destroy();
-        this._muter.destroy();
-        this._tile.destroyWithMenu();
-        this._indicator.destroy();
-        this._notifier.clear();
+        this._caster?.disconnectObject(this);
+        this._updater?.destroy();
+        this._muter?.destroy();
+        this._tile?.destroyWithMenu();
+        this._indicator?.destroy();
+        this._notifier?.clear();
         // The cast goes on without us; only the search for TVs stops.
-        this._caster.close();
+        this._caster?.close();
 
+        if (this._stylesheet)
+            theme().unload_stylesheet(this._stylesheet);
+
+        this._stylesheet = null;
+        this._farewell = null;
+        this._opened = null;
         this._caster = null;
         this._updater = null;
         this._muter = null;
@@ -77,6 +91,18 @@ export default class ScreenlobExtension extends Extension {
         this._indicator = null;
         this._notifier = null;
         this._settings = null;
+    }
+
+    /** Called by the loader, before another build takes our place. */
+    async readyToSwap() {
+        // Before that we do not know about a cast.
+        await this._opened;
+        await this._farewell?.ready();
+    }
+
+    /** Called by the loader: another build was to take our place, and could not. */
+    swapFailed() {
+        this._updater.failed();
     }
 
     _sync() {
@@ -87,7 +113,6 @@ export default class ScreenlobExtension extends Extension {
 
     _lookForTvs(looking) {
         if (looking) {
-            this._caster.lookForUpdate();
             this._caster.engine.startDiscovery();
         } else {
             this._caster.engine.stopDiscovery();
@@ -105,6 +130,7 @@ export default class ScreenlobExtension extends Extension {
             ? _('The casting engine has stopped working.')
             : endingText(state.reason, {
                 tvName, mode: previous.mode, receiver: this._caster.receiver,
+                otherWays: this._caster.ways.length > 1,
             });
 
         this._tile.castMenu.showProblem(text);

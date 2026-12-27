@@ -13,6 +13,7 @@ import {Spinner} from 'resource:///org/gnome/shell/ui/animation.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {waitingIcon} from './icons.js';
+import {typeName} from './types.js';
 
 const SPINNER_SIZE = 16;
 const BIG_SPINNER_SIZE = 32;
@@ -63,8 +64,9 @@ export class ScrollingList extends View {
 }
 
 /** A clickable row: icon, title and a quieter second line. */
-export const Row = GObject.registerClass(
-class ScreenlobRow extends PopupMenu.PopupBaseMenuItem {
+export const Row = GObject.registerClass({
+    GTypeName: typeName('Row'),
+}, class ScreenlobRow extends PopupMenu.PopupBaseMenuItem {
     _init({icon = null, title = '', subtitle = '', wrap = false, onClick}) {
         super._init({style_class: 'screenlob-row'});
 
@@ -117,8 +119,9 @@ class ScreenlobRow extends PopupMenu.PopupBaseMenuItem {
  * A spinner and one line about what is going on. It turns only while somebody
  * can see it, and not at all for those who asked GNOME for less motion.
  */
-export const Loader = GObject.registerClass(
-class ScreenlobLoader extends St.BoxLayout {
+export const Loader = GObject.registerClass({
+    GTypeName: typeName('Loader'),
+}, class ScreenlobLoader extends St.BoxLayout {
     /** @param {object} params - big: on a screen that has nothing else to show */
     _init({text = '', big = false} = {}) {
         super._init({
@@ -221,6 +224,7 @@ export function buttonRow(...buttons) {
  * them: it takes the clicks and the keys, and screen readers know what it is.
  */
 export const Digits = GObject.registerClass({
+    GTypeName: typeName('Digits'),
     Signals: {'filled': {}},
 }, class ScreenlobDigits extends St.Widget {
     _init(length, name) {

@@ -51,8 +51,9 @@ export function stepText(step) {
  * @param {string} about.tvName
  * @param {string} [about.mode] - what was on the TV
  * @param {string} [about.receiver] - the app the TV had to open, see receiver.js
+ * @param {boolean} [about.otherWays] - the TV can be reached in more than one way
  */
-export function endingText(reason, {tvName, mode = '', receiver = ''}) {
+export function endingText(reason, {tvName, mode = '', receiver = '', otherWays = false}) {
     switch (reason) {
     case 'tv_unreachable':
         return mode === Mode.DESKTOP
@@ -62,6 +63,11 @@ export function endingText(reason, {tvName, mode = '', receiver = ''}) {
         return _('%s did not accept the PIN.').format(tvName);
     case 'refused':
         return _('%s refused the connection.').format(tvName);
+    case 'not_supported':
+        // Translators: %s is the name of a TV. It demands a kind of encryption that we do not have
+        return (otherWays
+            ? _('%s asks for a protection that Screenlob does not support. Try another connection.')
+            : _('%s asks for a protection that Screenlob does not support.')).format(tvName);
     case 'receiver_unavailable':
         return receiverText(receiver).format(tvName);
     case 'no_encoder':

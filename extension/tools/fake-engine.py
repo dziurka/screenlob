@@ -74,7 +74,7 @@ MODELS = {'living': {'model': 'Example QE55', 'software': '1.2.3'},
 BROKEN = ('living', 'airplay')
 
 # What is tried first; a TV that lacks it gets the next one.
-ORDER = {'work': ('web', 'airplay', 'cast'), 'film': ('airplay', 'web', 'cast')}
+ORDER = {'work': ('web', 'airplay', 'cast'), 'film': ('web', 'airplay', 'cast')}
 
 
 def variant(value):
@@ -263,7 +263,8 @@ class Engine:
         self.state.update(protocol_wanted=wanted, purpose=purpose)
         self.state.pop('suggested', None)
         self.forget_failure()
-        if same or not purpose and new == before[0]:
+        # In the web browser only the delay changes.
+        if same or new == before[0] and (not purpose or new == 'web'):
             self.announce('State', self.state_variant())
             return
         self.before = before

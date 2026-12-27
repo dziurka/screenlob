@@ -99,6 +99,10 @@
       <default>''</default>
       <summary>The version that the user has been told about</summary>
     </key>
+    <key name="updating-from" type="s">
+      <default>''</default>
+      <summary>The version that was running when the user chose to update, until that is done</summary>
+    </key>
     <key name="update-address-for-tests" type="s">
       <default>''</default>
       <summary>Only for tests: ask here instead of GitHub, and without waiting</summary>

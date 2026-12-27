@@ -51,6 +51,11 @@ export const Health = {
     INCOMPATIBLE: 'incompatible',
 };
 
+const pause = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+    resolve();
+    return GLib.SOURCE_REMOVE;
+}));
+
 // Outlives switching off and on, which GNOME does at every lock of the screen.
 let wokenSinceLogin = false;
 
@@ -70,6 +75,8 @@ export class Engine extends EventEmitter {
         this._discovering = false;
         this._asked = false;
         this._wasRunning = false;
+        // It was told to leave, so that is no crash.
+        this._quitting = false;
         this.health = Health.OK;
         this.devices = [];
         this.state = parseState(null);
@@ -177,6 +184,33 @@ export class Engine extends EventEmitter {
         return this._running ? this._call('Stop') : true;
     }
 
+    /** Ends an engine that has nothing to do. Resolves when it has left. */
+    async quit() {
+        if (!this._running || isActive(this.state))
+            return;
+        this._quitting = true;
+        try {
+            const bus = (method, name) => Gio.DBus.session.call(
+                'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                method, new GLib.Variant('(s)', [name]), null,
+                Gio.DBusCallFlags.NONE, -1, null);
+            const owner = this._proxy.g_name_owner;
+            const [pid] = (await bus('GetConnectionUnixProcessID', owner)).deepUnpack();
+            // Asked last, as it may have been started on something.
+            if (isActive(this.state))
+                return;
+            Gio.Subprocess.new(['kill', `${pid}`], Gio.SubprocessFlags.STDERR_SILENCE);
+            for (let i = 0; i < 50 && this._proxy?.g_name_owner === owner; i++)
+                // eslint-disable-next-line no-await-in-loop
+                await pause(100);
+        } catch (e) {
+            // It has left by itself.
+            this._logger.log(`The engine was not ended: ${e.message}`);
+        } finally {
+            this._quitting = false;
+        }
+    }
+
     get _running() {
         return !!this._proxy?.g_name_owner;
     }
@@ -276,7 +310,7 @@ export class Engine extends EventEmitter {
         const previous = this.state;
         // An idle engine may leave when it likes, but not in the middle of work.
         // Checked here, as the properties vanish before the owner does.
-        if (this._wasRunning && !this._running && (isActive(previous) || this._discovering))
+        if (this._wasRunning && !this._running && !this._quitting && (isActive(previous) || this._discovering))
             this.health = Health.CRASHED;
         this._wasRunning = this._running;
         this.devices = parseDevices(this._get('Devices'));

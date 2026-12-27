@@ -10,7 +10,6 @@ import {
 } from './connections.js';
 import {ASK, Mode, StartOption} from './constants.js';
 import {Engine, Health} from './engine.js';
-import {readText} from './installed.js';
 import {rememberedMode, rememberedTvs, rememberTv} from './memory.js';
 import {chosenReceiver} from './receiver.js';
 import {isActive, parseState} from './state.js';
@@ -25,17 +24,9 @@ export class Caster extends EventEmitter {
     /**
      * @param {Gio.Settings} settings
      * @param {object} logger
-     * @param {object} running
-     * @param {string} running.version - of the code that is running
-     * @param {string} running.metadataPath - tells the version that is installed
      */
-    constructor(settings, logger, {version, metadataPath}) {
+    constructor(settings, logger) {
         super();
-        this._version = version;
-        this._metadataPath = metadataPath;
-        // Another version is installed. This one goes on until the next login,
-        // but it does not match the new engine.
-        this.outdated = false;
         this._settings = settings;
         this.engine = new Engine(logger);
         // The engine refused the last thing the user asked for.
@@ -63,24 +54,7 @@ export class Caster extends EventEmitter {
     }
 
     open() {
-        this.lookForUpdate();
         return this.engine.open();
-    }
-
-    /** Reads which version is installed now. */
-    async lookForUpdate() {
-        const text = await readText(this._metadataPath);
-        let installed = '';
-        try {
-            installed = JSON.parse(text)['version-name'];
-        } catch {
-            // Just being replaced, or gone.
-        }
-        const outdated = !!installed && installed !== this._version;
-        if (outdated === this.outdated)
-            return;
-        this.outdated = outdated;
-        this.emit('changed');
     }
 
     close() {
@@ -129,7 +103,7 @@ export class Caster extends EventEmitter {
 
     /** False when the TV is not there, and then nothing happens. */
     start(tv, mode, windowId = 0) {
-        if (this.outdated || !this.findTv(tv.id))
+        if (!this.findTv(tv.id))
             return false;
         const options = {
             ...this._modeOptions(mode, windowId),
@@ -143,7 +117,7 @@ export class Caster extends EventEmitter {
     startAgain() {
         const {id, options} = this._lastCast();
         const tv = this.findTv(id);
-        if (this.outdated || !tv)
+        if (!tv)
             return false;
         return this._start(tv, options);
     }
