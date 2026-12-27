@@ -15,6 +15,9 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {waitingIcon} from './icons.js';
 
 const SPINNER_SIZE = 16;
+const BIG_SPINNER_SIZE = 32;
+// Second lines are quieter, but still easy to read on light and dark.
+const QUIET = 190;
 
 /** One screen of the menu. Clicking inside keeps the menu open. */
 export class View extends PopupMenu.PopupMenuSection {
@@ -33,6 +36,10 @@ export class View extends PopupMenu.PopupMenuSection {
     add(actor) {
         this.box.add_child(actor);
         return actor;
+    }
+
+    /** The menu was opened with this screen in it. */
+    onOpened() {
     }
 
     /** The place the keyboard should start from, or null for the top. */
@@ -75,6 +82,7 @@ class ScreenlobRow extends PopupMenu.PopupBaseMenuItem {
         this._title = wrap ? paragraph('', '') : new St.Label();
         lines.add_child(this._title);
         this._subtitle = paragraph('', 'screenlob-subtitle');
+        this._subtitle.opacity = QUIET;
         lines.add_child(this._subtitle);
 
         this.label_actor = this._title;
@@ -111,20 +119,34 @@ class ScreenlobRow extends PopupMenu.PopupBaseMenuItem {
  */
 export const Loader = GObject.registerClass(
 class ScreenlobLoader extends St.BoxLayout {
-    _init(text = '') {
-        super._init({style_class: 'screenlob-loader', x_expand: true});
+    /** @param {object} params - big: on a screen that has nothing else to show */
+    _init({text = '', big = false} = {}) {
+        super._init({
+            style_class: `screenlob-loader ${big ? 'big' : ''}`,
+            orientation: big
+                ? Clutter.Orientation.VERTICAL : Clutter.Orientation.HORIZONTAL,
+            x_expand: true,
+        });
 
-        this._spinner = new Spinner(SPINNER_SIZE, {hideOnStop: true});
-        this._spinner.y_align = Clutter.ActorAlign.CENTER;
+        const place = {
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        };
+        this._spinner = new Spinner(big ? BIG_SPINNER_SIZE : SPINNER_SIZE, {hideOnStop: true});
+        this._spinner.set(place);
         this.add_child(this._spinner);
         this._still = new St.Icon({
             style_class: 'popup-menu-icon',
             gicon: waitingIcon(),
-            y_align: Clutter.ActorAlign.CENTER,
+            ...place,
         });
         this.add_child(this._still);
         this._label = paragraph(text, '');
         this._label.y_align = Clutter.ActorAlign.CENTER;
+        if (big) {
+            this._label.set({x_expand: false, x_align: Clutter.ActorAlign.CENTER});
+            this._still.icon_size = BIG_SPINNER_SIZE;
+        }
         this.add_child(this._label);
 
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.interface'});
@@ -193,3 +215,79 @@ export function buttonRow(...buttons) {
     buttons.forEach(child => row.add_child(child));
     return row;
 }
+
+/**
+ * One box for each digit. An entry that shows nothing itself lies on top of
+ * them: it takes the clicks and the keys, and screen readers know what it is.
+ */
+export const Digits = GObject.registerClass({
+    Signals: {'filled': {}},
+}, class ScreenlobDigits extends St.Widget {
+    _init(length, name) {
+        super._init({layout_manager: new Clutter.BinLayout(), x_expand: true});
+        this._length = length;
+
+        const row = new St.BoxLayout({
+            style_class: 'screenlob-digits',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.CENTER,
+        });
+        this.add_child(row);
+        this._boxes = Array.from({length}, () => {
+            const box = new St.Label({
+                style_class: 'screenlob-digit',
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            box.clutter_text.x_align = Clutter.ActorAlign.CENTER;
+            row.add_child(box);
+            return box;
+        });
+
+        this.entry = new St.Entry({
+            style_class: 'screenlob-digits-entry',
+            can_focus: true,
+            x_expand: true,
+            y_expand: true,
+            accessible_name: name,
+            input_purpose: Clutter.InputContentPurpose.DIGITS,
+        });
+        this.entry.clutter_text.set({max_length: length, cursor_visible: false});
+        this.entry.clutter_text.connect('text-changed', () => this._onChanged());
+        this.entry.clutter_text.connect('key-focus-in', () => this._sync());
+        this.entry.clutter_text.connect('key-focus-out', () => this._sync());
+        this.add_child(this.entry);
+        this._sync();
+    }
+
+    get text() {
+        return this.entry.text;
+    }
+
+    clear() {
+        this.entry.text = '';
+    }
+
+    _onChanged() {
+        const digits = this.entry.text.replace(/\D/g, '');
+        if (digits !== this.entry.text) {
+            this.entry.text = digits;
+            return;
+        }
+        this._sync();
+        if (digits.length === this._length)
+            this.emit('filled');
+    }
+
+    /** The box that waits for the next digit has a frame. */
+    _sync() {
+        const {text} = this.entry;
+        const focused = this.entry.clutter_text.has_key_focus();
+        this._boxes.forEach((box, i) => {
+            box.text = text[i] ?? '';
+            if (focused && i === Math.min(text.length, this._length - 1))
+                box.add_style_pseudo_class('focus');
+            else
+                box.remove_style_pseudo_class('focus');
+        });
+    }
+});

@@ -42,7 +42,7 @@ export function advancedGroup(settings) {
 
     const quality = new Adw.SwitchRow({
         title: _('Show the delay and frame rate'),
-        subtitle: _('In the menu, while casting'),
+        subtitle: _('In the menu, while casting. A still screen needs only a few frames, and the delay is without the network.'),
     });
     settings.bind('show-quality', quality, 'active', Gio.SettingsBindFlags.DEFAULT);
     expander.add_row(quality);

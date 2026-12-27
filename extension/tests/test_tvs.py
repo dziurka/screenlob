@@ -51,7 +51,7 @@ def test_pin_in_the_middle(shell):
         leave()
         shell.see('Manual: TV web browser')
         # Whoever has cancelled does not need to hear about it.
-        shell.see('AirPlay did not work, back to TV web browser' if sent else 'Click to change')
+        shell.see('AirPlay did not work. Still using TV web browser. The PIN was wrong.' if sent else 'Click to change')
         assert shell.calls('SubmitPin')[-1] == [sent]
     assert len(shell.calls('Stop')) == stops, 'the cast has to go on'
     assert '"choice":"web"' in shell.connection('pin')

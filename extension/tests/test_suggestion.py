@@ -39,7 +39,7 @@ def test_suggestion_that_fails(shell):
     suggest(shell, 'airplay')
     shell.see(SUGGESTION + 'AirPlay.')
     shell.click('Try')
-    shell.see('AirPlay did not work, back to TV web browser')
+    shell.see('AirPlay did not work. Still using TV web browser.')
     assert shell.calls('SetPurpose')[-1] == ['work', 'airplay']
     assert '"prefer":{}' in shell.connection('living')
     suggest(shell, 'airplay')

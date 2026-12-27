@@ -17,9 +17,9 @@ export class ListView extends View {
 
         this._problem = this.add(paragraph('', 'screenlob-text screenlob-problem'));
         this._copy = this.add(button(_('Copy TV Details'), () => this._copyDetails()));
-        this._loader = this.add(new Loader(_('Looking for TVs…')));
+        this._loader = this.add(new Loader({text: _('Looking for TVs…')}));
         this._hint = this.add(paragraph(
-            _('Make sure the TV is on and in the same network as this computer.')));
+            _('Make sure the TV is on and on the same network as this computer.')));
 
         this._list = new ScrollingList();
         this.addMenuItem(this._list);

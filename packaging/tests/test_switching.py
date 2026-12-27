@@ -48,12 +48,12 @@ def test_airplay_next(shell):
 def test_sound_refused(shell):
     wait_state(shell, 'casting', sound='computer')
     shell.see('Sound: computer')
-    shell.see('The TV refused it')
+    shell.see('The TV refused.')
     shell.screenshot('1-sound-refused')
     assert package.chosen_output() != 'screenlob-output'
     shell.click('Sound: computer')
     driver.time.sleep(1)
-    shell.see('The TV refused it')
+    shell.see('The TV refused.')
 
 
 def test_and_back(shell):

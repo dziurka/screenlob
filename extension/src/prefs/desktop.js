@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Where the extra desktop is: four buttons around the computer screen.
+// Where the extra desktop is, with four buttons around the computer screen, and its scale.
 
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+import {choiceRow} from './choiceRow.js';
 
 export function desktopGroup(settings) {
     const row = new Adw.ActionRow({
@@ -15,6 +17,21 @@ export function desktopGroup(settings) {
 
     const group = new Adw.PreferencesGroup({title: _('Extra Desktop')});
     group.add(row);
+    group.add(choiceRow({
+        // Translators: How large texts and buttons are, like in the display settings of GNOME
+        title: _('Scale'),
+        subtitle: _('How large things look on the TV'),
+        choices: [
+            // Translators: The scale of the computer screen is used for the TV too
+            [0, _('Same as the main screen')],
+            [1, '100%'],
+            [1.25, '125%'],
+            [1.5, '150%'],
+            [2, '200%'],
+        ],
+        value: settings.get_double('scale'),
+        onChanged: value => settings.set_double('scale', value),
+    }));
     return group;
 }
 

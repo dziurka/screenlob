@@ -24,6 +24,11 @@
       <default>'above'</default>
       <summary>Where the extra desktop is, seen from the computer screen</summary>
     </key>
+    <key name="scale" type="d">
+      <range min="0" max="4"/>
+      <default>0</default>
+      <summary>How large things look on the extra desktop, 0 for the same as on the main screen</summary>
+    </key>
     <key name="sound" type="s">
       <choices>
         <choice value="tv"/>

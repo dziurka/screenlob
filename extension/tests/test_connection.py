@@ -50,11 +50,12 @@ def test_film(shell):
 def test_manual(shell):
     shell.click('Film')
     shell.click('Manual')
-    for text in ('Connection to Living Room TV', 'Same TV, another way to send the picture.',
+    for text in ('Connection', 'Same TV, another way to send the picture.',
                  'TV web browser', 'Fastest response', 'AirPlay', 'Smooth picture',
                  'Google Cast', 'Works with most TVs'):
         shell.see(text)
-    assert chosen(shell) == [], 'the engine has chosen the browser, not the user'
+    assert chosen(shell) == ['TV web browser'], 'in use, although the engine has chosen it'
+    assert not any('Automatic' in text for text in shell.menu())
     shell.click('Back')
     shell.see('What are you casting?')
     shell.click('Manual')
@@ -75,8 +76,8 @@ def test_manual(shell):
 def test_failed(shell):
     for count in (2, 3):
         shell.pick('Manual: Google Cast', 'AirPlay')
-        shell.see('AirPlay did not work, back to Google Cast')
-        shell.see('Living Room TV refused the connection.')
+        shell.see('AirPlay did not work. Still using Google Cast.')
+        assert 'refused the connection' not in ' '.join(shell.menu())
         shell.see('Manual: Google Cast')
         assert len(shell.calls('SetProtocol')) == count
     assert '"choice":"cast"' in shell.connection('living')
@@ -114,12 +115,11 @@ def test_back_to_work(shell):
 def test_purpose_failed(shell):
     shell.set_state('casting', purpose='work', purpose_failed='film',
                     protocol_failed='airplay', protocol_failed_reason='refused', **LIVING)
-    shell.see('Film did not work, back to Work')
-    shell.see('Living Room TV refused the connection.')
+    shell.see('Film did not work. Still using Work.')
 
 
 def test_choice_goes_away_with_the_cast(shell):
-    for clicks, title in ((1, 'What are you casting?'), (2, 'Connection to Living Room TV')):
+    for clicks, title in ((1, 'What are you casting?'), (2, 'Same TV, another way to send the picture.')):
         shell.set_state('casting', purpose='work', **LIVING)
         shell.click('Work')
         if clicks == 2:

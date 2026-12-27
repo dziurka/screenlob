@@ -41,6 +41,31 @@ def test_first_click_asks(shell):
     assert 'Notifications: muted' not in shell.menu()
 
 
+def set_scale(shell, value):
+    shell.setting('scale', str(value))
+    shell.wait(lambda: shell.js("T.ext._caster._settings.get_double('scale')") == value,
+               'the Shell to notice')
+
+
+def test_scale(shell):
+    """Only when chosen, and only for the extra desktop."""
+    shell.stop_casting()
+    set_scale(shell, 1.25)
+    shell.click('Living Room TV')
+    shell.see('Stop Casting')
+    assert shell.start_options()['scale'] == 1.25, shell.start_options()
+    shell.click('Copy of the screen')
+    shell.see('Notifications: muted')
+    assert 'scale' not in shell.calls('SetMode')[-1][0]
+    shell.click('Extra desktop')
+    shell.wait(lambda: shell.calls('SetMode')[-1][0].get('scale') == 1.25, 'the scale')
+    set_scale(shell, 0)
+    shell.stop_casting()
+    shell.click('Living Room TV')
+    shell.see('Stop Casting')
+    assert 'scale' not in shell.start_options()
+
+
 def test_change_mode(shell):
     shell.click('Copy of the screen')
     shell.see('Notifications: muted')
@@ -50,24 +75,22 @@ def test_change_mode(shell):
 
 
 def test_quality(shell):
-    assert 'Frames per' not in ' '.join(shell.menu()), 'off until somebody wants it'
+    assert ' fps' not in ' '.join(shell.menu()), 'off until somebody wants it'
     shell.setting('show-quality', 'true')
     shell.set_quality()
     shell.see('Measuring the picture')
     shell.set_quality(fps=58, delay=45)
-    shell.see('Frames per second: 58, delay: about 45 ms')
-    shell.see('without the network')
+    shell.see('58 fps · about 45 ms delay')
     shell.set_quality(fps=1)
-    shell.see('Frames per second: 1')
-    assert 'delay:' not in ' '.join(shell.menu())
-    shell.see('A still screen needs only a few frames')
+    shell.wait(lambda: '1 fps' in shell.menu(), 'one frame')
+    assert ' delay' not in ' '.join(shell.menu())
     shell.close_menu()
     shell.set_quality(fps=30)       # nobody looks
     shell.open_menu()
-    shell.see('Frames per second: 30')
+    shell.see('30 fps')
     shell.setting('show-quality', 'false')
     shell.set_quality(fps=31)
-    shell.wait(lambda: 'Frames per' not in ' '.join(shell.menu()), 'the line to go')
+    shell.wait(lambda: ' fps' not in ' '.join(shell.menu()), 'the line to go')
 
 
 def test_window(shell):
@@ -99,7 +122,7 @@ def test_sound(shell):
 def test_sound_refused_by_the_tv(shell):
     shell.set_state('casting', device='living', mode='mirror', sound='computer', protocol='web')
     shell.see('Sound: computer')
-    shell.see('The TV refused it')
+    shell.see('The TV refused.')
     shell.click('Sound: computer')
     assert shell.calls('SetSound')[-1] == ['tv']
     shell.see('Sound: TV')
@@ -143,7 +166,7 @@ def test_unticked_is_not_remembered(shell):
 
 def test_no_sound(shell):
     shell.see('Sound: computer')
-    shell.see('sends the picture only')
+    shell.see('Not available with this connection')
     shell.click('Sound: computer')
     assert len(shell.calls('SetSound')) == 3, 'the row must not react'
     shell.click('Stop Casting')

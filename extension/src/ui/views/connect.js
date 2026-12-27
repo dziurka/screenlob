@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The screens before the picture is on the TV, or after it was lost.
 
-import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
-import St from 'gi://St';
 
 import {gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {BarLevel} from 'resource:///org/gnome/shell/ui/barLevel.js';
 
 import {Mode} from '../../lib/constants.js';
 import {healthText, stepText} from '../texts.js';
-import {button, buttonRow, Loader, paragraph, View} from '../widgets.js';
+import {button, buttonRow, Digits, Loader, paragraph, View} from '../widgets.js';
 
 const PIN_LENGTH = 4;
 // How long the engine tries to get the TV back, for the bar only.
@@ -20,7 +18,7 @@ export class ConnectingView extends View {
     constructor(caster, {onStop}) {
         super();
         this._caster = caster;
-        this._loader = this.add(new Loader());
+        this._loader = this.add(new Loader({big: true}));
         // In the middle of a cast this ends more than the connecting.
         this.add(button(caster.switching ? _('Stop Casting') : _('Cancel'), onStop));
         this.update();
@@ -36,39 +34,42 @@ export class PinView extends View {
         super();
         this._caster = caster;
 
-        this.add(paragraph(
-            _('The TV is showing four digits. You only have to type them once.')));
-
-        this._entry = this.add(new St.Entry({
-            style_class: 'screenlob-pin',
-            hint_text: '0000',
-            can_focus: true,
-            x_expand: true,
-            accessible_name: _('PIN from the TV'),
-            input_purpose: Clutter.InputContentPurpose.DIGITS,
-        }));
-        this._entry.clutter_text.set({
-            x_align: Clutter.ActorAlign.CENTER,
-            max_length: PIN_LENGTH,
-        });
-        this._entry.clutter_text.connect('text-changed', () => this._onTyped());
+        this._text = this.add(paragraph());
+        this._digits = this.add(new Digits(PIN_LENGTH, _('PIN from the TV')));
+        this._digits.connect('filled', () => this._send());
 
         this._problem = this.add(paragraph('', 'screenlob-text screenlob-problem'));
         this.add(button(_('Cancel'), onCancel));
 
         this._sending = false;
+        this._ask();
         this.update();
     }
 
     get initialFocus() {
-        return this._entry;
+        return this._digits.entry;
+    }
+
+    /** Whatever was typed before may be out of date by now. */
+    onOpened() {
+        this._ask();
     }
 
     update() {
         // The engine keeps the old state until it has checked the digits, so
         // an update that arrives while we are sending says nothing new.
-        if (!this._sending)
-            this._showProblem(this._caster.state.reason === 'wrong_pin');
+        if (this._sending)
+            return;
+        const wrong = this._caster.state.reason === 'wrong_pin';
+        if (wrong)
+            this._ask();
+        this._showProblem(wrong);
+    }
+
+    _ask() {
+        this._sending = false;
+        this._digits.clear();
+        this._text.text = _('The TV is showing four digits. You only have to type them once.');
     }
 
     _showProblem(wrong) {
@@ -76,29 +77,22 @@ export class PinView extends View {
         this._problem.visible = wrong;
     }
 
-    _onTyped() {
-        const digits = this._entry.text.replace(/\D/g, '');
-        if (digits !== this._entry.text) {
-            this._entry.text = digits;
-            return;
-        }
-        if (digits.length === PIN_LENGTH && !this._sending)
-            this._send(digits);
-    }
-
-    async _send(digits) {
+    async _send() {
         this._sending = true;
-        await this._caster.engine.submitPin(digits);
+        this._showProblem(false);
+        this._text.text = _('Checking the PIN…');
+        const accepted = await this._caster.engine.submitPin(this._digits.text);
         this._sending = false;
         // The answer may have replaced this screen in the meantime.
-        if (!this._entry)
+        if (!this._digits)
             return;
-        this._entry.text = '';
+        if (!accepted)
+            this._ask();
         this.update();
     }
 
     destroy() {
-        this._entry = null;
+        this._digits = null;
         super.destroy();
     }
 }

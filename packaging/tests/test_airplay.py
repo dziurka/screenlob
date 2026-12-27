@@ -38,7 +38,7 @@ def test_right_pin(shell):
 def test_sound_as_the_engine_says(shell):
     if package.state(shell)['sound'] == 'computer':
         shell.see('Sound: computer')
-        shell.see('sends the picture only')
+        shell.see('Not available with this connection')
     else:
         shell.see('Sound: TV')
 

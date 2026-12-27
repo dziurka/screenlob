@@ -45,6 +45,7 @@ export class CastMenu {
         // Replaced screens that still have to be destroyed.
         this._oldViews = [];
         this._cleanUpId = 0;
+        this._focusId = 0;
 
         menu.connectObject('open-state-changed',
             (_menu, open) => this._onOpenChanged(open), this);
@@ -53,6 +54,9 @@ export class CastMenu {
 
     destroy() {
         this._stopTicking();
+        if (this._focusId)
+            GLib.source_remove(this._focusId);
+        this._focusId = 0;
         this._menu.disconnectObject(this);
         this._view?.destroy();
         this._view = null;
@@ -121,7 +125,7 @@ export class CastMenu {
 
     _createView(name) {
         const {_caster: caster, _page: page} = this;
-        const onStop = () => caster.engine.stop();
+        const onStop = () => caster.stop();
         const onRetry = () => caster.startAgain();
 
         switch (name) {
@@ -222,8 +226,8 @@ export class CastMenu {
             reconnecting: [_('Connection lost'), tvName],
             casting: [tvName, modeName(state.mode)],
             purpose: [_('What are you casting?'), tvName],
-            // Translators: %s is the name of the TV
-            connection: [_('Connection to %s').format(tvName), ''],
+            // Translators: Title of a list of ways to send the picture; the name of the TV is below
+            connection: [_('Connection'), tvName],
             updated: ['Screenlob', ''],
             problem: [healthText(engine.health).title, ''],
             mode: [_('What to show?'), this._page?.tv?.name],
@@ -254,6 +258,16 @@ export class CastMenu {
         // The same kind of page may now be about another TV.
         this._viewName = '';
         this.sync();
+    }
+
+    /** The screen says where the keyboard belongs, each time it is opened. */
+    _focusLater() {
+        this._focusId ||= GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._focusId = 0;
+            if (this._menu.isOpen)
+                this._view.initialFocus?.grab_key_focus();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _start(tv, mode, windowId) {
@@ -310,6 +324,11 @@ export class CastMenu {
             this._page = null;
         }
         this.sync();
+        if (open) {
+            this._view.onOpened();
+            // GNOME moves the focus to the menu itself right after this.
+            this._focusLater();
+        }
     }
 
     _startTicking() {

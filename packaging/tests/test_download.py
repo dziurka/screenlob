@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -38,13 +39,16 @@ def address():
 def test_no_network(shell):
     global server
     package.unpack()
-    refused(pipe(None), 'Could not download https://github.com/dziurka/screenlob/')
-    # The same as a file somewhere, without the rest.
     alone = HOME / 'alone'
     alone.mkdir()
     shutil.copy(package.FOLDER / 'install.sh', alone)
-    refused(subprocess.run([alone / 'install.sh'], text=True, capture_output=True),
-            'Could not download')
+    # This network swallows everything, so each of them tries for 45 seconds.
+    # The second is the same as a file somewhere, without the rest.
+    with ThreadPoolExecutor() as pool:
+        piped = pool.submit(pipe, None)
+        file = pool.submit(subprocess.run, [alone / 'install.sh'], text=True, capture_output=True)
+    refused(piped.result(), 'Could not download https://github.com/dziurka/screenlob/')
+    refused(file.result(), 'Could not download')
     SITE.mkdir()
     server = ThreadingHTTPServer(
         ('127.0.0.1', 0), functools.partial(SimpleHTTPRequestHandler, directory=SITE))

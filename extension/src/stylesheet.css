@@ -13,6 +13,7 @@
 
 .screenlob-text { padding: 6px 12px 12px; }
 .screenlob-loader { spacing: 12px; padding: 6px 12px 12px; }
+.screenlob-loader.big { padding: 18px 12px 24px; }
 .screenlob-problem { font-weight: bold; }
 
 .screenlob-remember { padding: 9px 12px 12px; }
@@ -22,11 +23,28 @@
 .screenlob-mode { padding: 9px 3px; }
 .screenlob-mode-content { spacing: 6px; }
 
-.screenlob-pin {
-    font-size: 1.8em;
+.screenlob-digits { spacing: 9px; padding: 3px 0 12px; }
+.screenlob-digit {
+    font-size: 1.6em;
     font-weight: bold;
-    letter-spacing: 0.4em;
-    margin: 0 0 12px;
+    width: 1.6em;
+    height: 1.6em;
+    padding: 0.15em 0;
+    text-align: center;
+    border: 2px solid transparent;
+    border-radius: 9px;
+    /* Grey shows on light and on dark. */
+    background-color: rgba(128, 128, 128, 0.35);
+}
+.screenlob-digit:focus { border-color: -st-accent-color; }
+.screenlob-digits-entry, .screenlob-digits-entry:focus, .screenlob-digits-entry:hover {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: transparent;
+    caret-color: transparent;
+    selected-color: transparent;
+    selection-background-color: transparent;
 }
 
 .screenlob-countdown { height: 6px; margin: 0 12px 15px; }

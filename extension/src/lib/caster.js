@@ -9,11 +9,11 @@ import {
     choiceInForce, connectionOf, isPurpose, moveOldChoice, noteConnection,
 } from './connections.js';
 import {ASK, Mode, StartOption} from './constants.js';
-import {Engine} from './engine.js';
+import {Engine, Health} from './engine.js';
 import {readText} from './installed.js';
 import {rememberedMode, rememberedTvs, rememberTv} from './memory.js';
 import {chosenReceiver} from './receiver.js';
-import {isActive} from './state.js';
+import {isActive, parseState} from './state.js';
 import {primaryConnector, windowExists} from './windows.js';
 
 const s = value => new GLib.Variant('s', value);
@@ -40,6 +40,8 @@ export class Caster extends EventEmitter {
         this.engine = new Engine(logger);
         // The engine refused the last thing the user asked for.
         this.refused = false;
+        // Shown until the engine tells its own state.
+        this._starting = null;
         // A running cast is being moved to another protocol.
         this.switching = false;
         this._wasCasting = false;
@@ -86,8 +88,9 @@ export class Caster extends EventEmitter {
         this.engine.close();
     }
 
+    /** The engine's state, or "connecting" from the click until it has heard of it. */
     get state() {
-        return this.engine.state;
+        return this._starting ?? this.engine.state;
     }
 
     get active() {
@@ -154,6 +157,13 @@ export class Caster extends EventEmitter {
         this._noteLastCast(tv, noted, {
             choice, used: '', model: tv.model, software: tv.software,
         });
+        if (!isActive(this.engine.state)) {
+            this._before = JSON.stringify(this.engine.state);
+            this._starting = parseState({
+                state: 'connecting', device: tv.id, mode: noted.mode.unpack(),
+            });
+            this.emit('changed');
+        }
         return this._ask(this.engine.start(tv.id, {...noted, ...connection}));
     }
 
@@ -250,10 +260,16 @@ export class Caster extends EventEmitter {
         this.emit('changed');
     }
 
+    stop() {
+        this._starting = null;
+        this.emit('changed');
+        return this.engine.stop();
+    }
+
     /** Leaves the question for a PIN: back to the old protocol, if there is one. */
     cancelPin() {
         if (!this.switching)
-            return this.engine.stop();
+            return this.stop();
         this._cancelled = true;
         return this.engine.submitPin('');
     }
@@ -286,6 +302,10 @@ export class Caster extends EventEmitter {
     }
 
     _onEngineChanged() {
+        // Any news will do: a start can also fail before it was "connecting".
+        if (this.engine.health !== Health.OK ||
+            JSON.stringify(this.engine.state) !== this._before)
+            this._starting = null;
         const {state} = this.state;
         const switched = this.switching && state === 'casting';
         if (state === 'connecting' || state === 'needs_pin')
@@ -379,16 +399,21 @@ export class Caster extends EventEmitter {
         this.refused = false;
         const accepted = await call;
         this.refused = !accepted;
-        if (this.refused)
+        if (this.refused) {
+            this._starting = null;
             this.emit('changed');
+        }
         return accepted;
     }
 
     _modeOptions(mode, windowId) {
         const options = {mode: s(mode)};
-        if (mode === Mode.DESKTOP)
+        if (mode === Mode.DESKTOP) {
             options.position = s(this._settings.get_string('position'));
-        else if (mode === Mode.MIRROR)
+            const scale = this._settings.get_double('scale');
+            if (scale)
+                options.scale = new GLib.Variant('d', scale);
+        } else if (mode === Mode.MIRROR)
             options.connector = s(primaryConnector());
         else if (mode === Mode.WINDOW)
             options.window = t(windowId);

@@ -36,6 +36,53 @@ def test_pin(shell):
     shell.click('Stop Casting')
 
 
+def boxes(shell):
+    return shell.js('T.ext._tile.castMenu._view._digits._boxes.map(b => b.text).join("")')
+
+
+def leave_and_return(shell):
+    """A click next to the menu, and back through the bar."""
+    shell.js('T.wiggle(1)')
+    time.sleep(0.1)
+    shell.js('T.press()')
+    shell.wait(lambda: not shell.js('T.ext._tile.menu.isOpen'), 'the menu to close')
+    shell.js('T.qs.menu.close()')
+    time.sleep(0.5)
+    shell.js('T.qs.menu.open()')
+    time.sleep(0.5)
+    shell.js('T.ext._tile.emit("clicked", 1)')
+    shell.see('Enter the PIN')
+    time.sleep(0.5)
+
+
+def test_pin_after_a_click_outside(shell):
+    shell.gsettings('set', 'org.gnome.desktop.interface', 'enable-animations', 'true')
+    shell.click('Office TV (PIN 1234)')
+    shell.see('Enter the PIN')
+    for _ in range(2):
+        shell.js('T.type("12")')
+        shell.wait(lambda: boxes(shell) == '12', 'two digits')
+        leave_and_return(shell)
+        assert boxes(shell) == '', 'old digits'
+    shell.js('T.type("1234")')
+    shell.see('Stop Casting')
+    assert shell.calls('SubmitPin')[-1] == ['1234']
+    shell.click('Stop Casting')
+    shell.see('Choose a TV')
+    shell.gsettings('set', 'org.gnome.desktop.interface', 'enable-animations', 'false')
+
+
+def test_pin_never_stuck_in_sending(shell):
+    shell.click('Office TV (PIN 1234)')
+    shell.see('Enter the PIN')
+    shell.fake('FailNextCall')
+    shell.js('T.type("1234")')
+    shell.wait(lambda: boxes(shell) == '', 'empty boxes after an error')
+    shell.js('T.type("1234")')
+    shell.see('Stop Casting')
+    shell.click('Stop Casting')
+
+
 def test_pin_cancelled(shell):
     shell.click('Office TV (PIN 1234)')
     shell.see('Enter the PIN')
@@ -172,7 +219,7 @@ def test_unreadable_engine(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints('Start failed: ', 'only for the log', 'fake: ')
+    complaints = shell.complaints('Start failed: ', 'SubmitPin failed: ', 'only for the log', 'fake: ')
     assert not complaints, '\n'.join(complaints)
 
 

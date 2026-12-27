@@ -109,6 +109,12 @@ async function test() {
         same(settings.get_string('position'), value, 'position');
     }
 
+    same(row('Scale').selected, 0, 'the scale at first');
+    for (const [index, value] of [[1, 1], [2, 1.25], [3, 1.5], [4, 2], [0, 0]]) {
+        row('Scale').selected = index;
+        same(settings.get_double('scale'), value, 'scale');
+    }
+
     // Icons follow the settings.
     same(iconOf('Play sound on'), 'audio-speakers-symbolic', 'icon');
     row('Play sound on').selected = 1;

@@ -25,6 +25,35 @@ def test_loader_in_the_list(shell):
     assert shell.js('T.turning()') is None
 
 
+def test_from_the_click_to_the_picture(shell):
+    """The spinner is there at once, and nothing closes the menu."""
+    shell.click('Living Room TV')
+    shell.see('What to show?')
+    shell.js("""(() => {
+        T.seen = [];
+        T.watch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 5, () => {
+            const tile = T.ext._tile;
+            const now = `${tile.castMenu._viewName} ${T.turning()} ` +
+                `${tile.menu.isOpen && T.qs.menu.isOpen} ${tile.subtitle}`;
+            if (now !== T.seen.at(-1))
+                T.seen.push(now);
+            return true;
+        });
+        return true;
+    })()""")
+    shell.click('Extra desktop')
+    shell.see('Stop Casting')
+    shell.js('GLib.source_remove(T.watch)')
+    seen = shell.js('T.seen')
+    assert [line.split()[0] for line in seen][-1] == 'casting', seen
+    connecting = [line for line in seen if line.startswith('connecting ')]
+    assert connecting and all(line == 'connecting true true Connecting…'
+                              for line in connecting), seen
+    assert not any(line.startswith('list') for line in seen), seen
+    shell.click('Stop Casting')
+    shell.see('Choose a TV')
+
+
 def test_steps(shell):
     for step, text in (('finding', 'Looking for the TV…'),
                        ('opening', 'Opening the picture on the TV…'),

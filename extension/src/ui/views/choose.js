@@ -127,10 +127,11 @@ export class ConnectionView extends View {
     }
 
     update() {
-        const {choice, ways} = this._caster;
+        const {state, ways} = this._caster;
         for (const [way, row] of this._rows) {
             row.visible = ways.includes(way);
-            row.setChosen(way === choice);
+            // In use, whoever has picked it.
+            row.setChosen(way === state.protocol);
         }
     }
 }

@@ -9,7 +9,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {choiceName} from '../../lib/connections.js';
 import {Mode} from '../../lib/constants.js';
 import {connectionIcon, modeIcon, notificationsIcon, soundIcon} from '../icons.js';
-import {endingText, modeName, protocolName, qualityText} from '../texts.js';
+import {failedChangeText, modeName, protocolName, qualityText} from '../texts.js';
 import {button, buttonRow, paragraph, Row, View} from '../widgets.js';
 
 export class CastingView extends View {
@@ -53,6 +53,7 @@ export class CastingView extends View {
             button(_('Keep'), () => this._caster.keepConnection())));
 
         this._quality = this.add(paragraph());
+        this._notice = this.add(paragraph());
 
         this.add(button(_('Stop Casting'), onStop, 'screenlob-stop'));
         this.update();
@@ -112,9 +113,9 @@ export class CastingView extends View {
 
         let explanation = _('Click to switch');
         if (!hasSound)
-            explanation = _('This way of connecting sends the picture only');
+            explanation = _('Not available with this connection');
         else if (soundRefused)
-            explanation = _('The TV refused it. Click to try again');
+            explanation = _('The TV refused. Click to try again');
 
         this._sound.setIcon(soundIcon(onComputer ? 'computer' : 'tv'));
         this._sound.setTexts(
@@ -131,22 +132,13 @@ export class CastingView extends View {
     }
 
     _updateConnection() {
-        const {changeFailed, choice, currentTv, hasChoice, receiver, state, suggestion} = this._caster;
-        const {purposeFailed} = state;
-        // Within one purpose, or between two connections, the connection is the news.
-        const names = purposeFailed && purposeFailed !== choice
-            ? [purposeFailed, choice].map(name => choiceName(_, name))
-            : [state.protocolFailed, state.protocol].map(protocolName);
-        // Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
-        const failure = [_('%s did not work, back to %s').format(...names)];
-        if (state.protocolFailedReason) {
-            failure.push(endingText(state.protocolFailedReason,
-                {tvName: currentTv?.name ?? '', receiver}));
-        }
-
+        const {changeFailed, choice, hasChoice, receiver, state, suggestion} = this._caster;
         this._connection.visible = hasChoice;
-        this._connection.setTexts(choiceName(_, choice),
-            changeFailed ? failure.join('\n') : _('Click to change'));
+        this._connection.setTexts(choiceName(_, choice), _('Click to change'));
+
+        this._notice.visible = changeFailed;
+        if (changeFailed)
+            this._notice.text = failedChangeText(state, choice, receiver);
 
         this._suggestion.visible = this._answers.visible = !!suggestion;
         // Translators: %s is another way to send the picture, such as “AirPlay”

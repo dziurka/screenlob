@@ -3,7 +3,7 @@
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {wayName} from '../lib/connections.js';
+import {choiceName, wayName} from '../lib/connections.js';
 import {Mode} from '../lib/constants.js';
 import {Health} from '../lib/engine.js';
 import {DASHCAST} from '../lib/receiver.js';
@@ -87,17 +87,42 @@ function receiverText(receiver) {
     return _('%s could not open the Screenlob app. Try another connection.');
 }
 
+/**
+ * That a change during a cast did not work. The reason is there only when it
+ * helps to do something about it.
+ *
+ * @param {object} state - see parseState()
+ * @param {string} choice - in force again, see connections.js
+ * @param {string} receiver - the app the TV had to open, see receiver.js
+ */
+export function failedChangeText(state, choice, receiver) {
+    const {purposeFailed, protocolFailed, protocolFailedReason: reason, protocol} = state;
+    // Within one purpose, or between two connections, the connection is the news.
+    const names = purposeFailed && purposeFailed !== choice
+        ? [purposeFailed, choice].map(name => choiceName(_, name))
+        : [protocolFailed, protocol].map(protocolName);
+    // Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+    const text = _('%s did not work. Still using %s.').format(...names);
+
+    let hint = '';
+    if (reason === 'wrong_pin')
+        hint = _('The PIN was wrong.');
+    else if (reason === 'receiver_unavailable' && receiver === DASHCAST)
+        hint = _('Switch DashCast off in the casting settings.');
+    else if (reason === 'receiver_unavailable' && receiver)
+        hint = _('Check the app ID in the casting settings.');
+    return hint ? `${text} ${hint}` : text;
+}
+
 /** @param {?object} quality - see parseQuality() */
 export function qualityText(quality) {
     if (!quality)
         return _('Measuring the picture…');
     const {fps, delay} = quality;
-    // Few frames are no fault: a still screen has nothing new to send.
-    const still = _('A still screen needs only a few frames.');
-    if (delay === null)
-        return `${_('Frames per second: %d').format(fps)}\n${still}`;
-    return `${_('Frames per second: %d, delay: about %d ms').format(fps, delay)}\n` +
-        `${_('The delay is without the network.')} ${still}`;
+    // Translators: Frames per second
+    const frames = _('%d fps').format(fps);
+    // Translators: Milliseconds from the computer screen to the network
+    return delay === null ? frames : `${frames} · ${_('about %d ms delay').format(delay)}`;
 }
 
 /** What to say, and what to do about it, when there is no working engine. */

@@ -58,6 +58,8 @@ def menu(shell):
     shell.set_state('connecting', step='waiting_for_picture', **LIVING)
     shell.screenshot('06-connecting')
     shell.gsettings(*MOTION, 'false')
+    shell.set_state('needs_pin', **{**LIVING, 'device': 'pin'})
+    shell.screenshot('07-pin-empty')
     shell.set_state('needs_pin', reason='wrong_pin', **{**LIVING, 'device': 'pin'})
     shell.js('T.type("12")')
     shell.screenshot('07-pin')

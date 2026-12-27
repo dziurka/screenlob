@@ -285,7 +285,8 @@ fetch() { # FILE FOLDER
     http://127.0.0.1:*) allowed='=http' ;;
     esac
     curl --proto "$allowed" --proto-redir "$allowed" --fail --location --silent --show-error \
-        --retry 2 --output "$2/$1" "$RELEASES/$1" ||
+        --connect-timeout 15 --speed-limit 1000 --speed-time 20 --retry 2 \
+        --output "$2/$1" "$RELEASES/$1" ||
         stop "Could not download $RELEASES/$1. Nothing was changed."
 }
 
