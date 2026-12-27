@@ -6,6 +6,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {Mode} from '../lib/constants.js';
 import {Health} from '../lib/engine.js';
 import {protocolChoices} from '../lib/protocols.js';
+import {DASHCAST} from '../lib/receiver.js';
 
 export function modeName(mode) {
     switch (mode) {
@@ -43,13 +44,16 @@ export function stepText(step) {
 }
 
 /**
- * Why a cast is over. The engine's own "detail" goes to the log only.
+ * Why a cast is over, or why a protocol did not work. The engine's own
+ * "detail" goes to the log only.
  *
  * @param {string} reason - the engine's reason code
- * @param {string} tvName
- * @param {string} mode - what was on the TV
+ * @param {object} about
+ * @param {string} about.tvName
+ * @param {string} [about.mode] - what was on the TV
+ * @param {string} [about.receiver] - the app the TV had to open, see receiver.js
  */
-export function endingText(reason, tvName, mode) {
+export function endingText(reason, {tvName, mode = '', receiver = ''}) {
     switch (reason) {
     case 'tv_unreachable':
         return mode === Mode.DESKTOP
@@ -59,6 +63,8 @@ export function endingText(reason, tvName, mode) {
         return _('%s did not accept the PIN.').format(tvName);
     case 'refused':
         return _('%s refused the connection.').format(tvName);
+    case 'receiver_unavailable':
+        return receiverText(receiver).format(tvName);
     case 'no_encoder':
         return _('This computer cannot prepare the picture for %s.').format(tvName);
     case 'capture_denied':
@@ -72,6 +78,15 @@ export function endingText(reason, tvName, mode) {
     default:
         return _('Something went wrong while casting to %s.').format(tvName);
     }
+}
+
+function receiverText(receiver) {
+    if (receiver === DASHCAST)
+        return _('%s could not open DashCast. Try another connection, or switch DashCast off in the casting settings.');
+    if (receiver)
+        return _('%s could not open the Screenlob app. Try another connection, or check the app ID in the casting settings.');
+    // Which app is built in, only the engine knows.
+    return _('%s could not open the app that shows the picture. Try another connection.');
 }
 
 /** @param {?object} quality - see parseQuality() */

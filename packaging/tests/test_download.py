@@ -35,16 +35,16 @@ def address():
     return f'http://127.0.0.1:{server.server_address[1]}'
 
 
-def test_switched_off(shell):
+def test_no_network(shell):
     global server
     package.unpack()
-    refused(pipe(None), 'nie jest jeszcze włączone')
+    refused(pipe(None), 'Could not download https://github.com/dziurka/screenlob/')
     # The same as a file somewhere, without the rest.
     alone = HOME / 'alone'
     alone.mkdir()
     shutil.copy(package.FOLDER / 'install.sh', alone)
     refused(subprocess.run([alone / 'install.sh'], text=True, capture_output=True),
-            'nie jest jeszcze włączone')
+            'Could not download')
     SITE.mkdir()
     server = ThreadingHTTPServer(
         ('127.0.0.1', 0), functools.partial(SimpleHTTPRequestHandler, directory=SITE))

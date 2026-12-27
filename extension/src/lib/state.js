@@ -26,6 +26,7 @@ export function parseState(raw) {
         protocolWanted: text(raw?.[StateField.WANTED]),
         // The one that did not work, so the engine went back to the old one.
         protocolFailed: text(raw?.[StateField.FAILED]),
+        protocolFailedReason: text(raw?.[StateField.FAILED_REASON]),
         step: text(raw?.[StateField.STEP]),
         reason: text(raw?.reason),
         detail: text(raw?.detail),

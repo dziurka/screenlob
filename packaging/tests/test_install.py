@@ -15,7 +15,7 @@ OTHERS = "['other@example.org', 'another@example.org']"
 def files():
     skip = ('unpacked', 'run', 'screenshots', '.cache', 'shell.log', 'tv.log')
     return {str(p.relative_to(HOME)) for p in HOME.rglob('*')
-            if p.relative_to(HOME).parts[0] not in skip and 'screenlob' in str(p).lower()}
+            if p.relative_to(HOME).parts[0] not in skip and 'screenlob' in str(p.relative_to(HOME)).lower()}
 
 
 def enabled(shell):
@@ -28,14 +28,14 @@ def test_says_what_is_missing(shell):
     poor = HOME / 'unpacked/poor'
     poor.mkdir()
     for name in ('bash', 'id', 'uname', 'grep', 'head', 'ldd', 'sort', 'tr', 'cat',
-                 'dirname', 'readlink'):
+                 'dirname', 'readlink', 'gdbus'):
         (poor / name).symlink_to(f'/usr/bin/{name}')
     (poor / 'gnome-shell').write_text('#!/bin/sh\necho GNOME Shell 48.2\n')
     (poor / 'gnome-shell').chmod(0o755)
     result = run(HOME / 'unpacked/install.sh', env={**os.environ, 'PATH': str(poor)})
     assert result.returncode == 1
     for text in ('Screenlob needs GNOME 50 or 51, and this computer has 48', 'gst-inspect-1.0', 'pw-cli',
-                 'sudo eopkg install gstreamer pipewire'):
+                 'sudo eopkg install gstreamer ', ' pipewire'):
         assert text in result.stdout, text
     assert not SERVICE.exists() and not EXTENSION.exists()
 
@@ -127,6 +127,23 @@ def test_uninstall_after_a_crash(shell):
     result = run(package.ENGINE / 'uninstall.sh')
     assert 'so they are back on' in result.stdout
     assert shell.banners() is True
+
+
+def test_keep_settings(shell):
+    run(HOME / 'unpacked/install.sh')
+    shell.setting('position', 'left')
+    package.STATE.mkdir(parents=True, exist_ok=True)
+    known = package.STATE / 'tvs.json'
+    known.write_text('{}')
+    result = run(package.ENGINE / 'uninstall.sh', '--keep-settings')
+    assert result.returncode == 0 and 'are kept for next time' in result.stdout, result
+    assert not EXTENSION.exists() and not SERVICE.exists() and not package.ENGINE.exists()
+    assert known.exists()
+    run(HOME / 'unpacked/install.sh')
+    assert shell.setting('position') == "'left'"
+    result = run(package.ENGINE / 'uninstall.sh')
+    assert result.returncode == 0 and not package.STATE.exists(), result
+    assert 'screenlob' not in subprocess.check_output(['dconf', 'dump', '/'], text=True)
 
 
 def test_remove_in_the_preferences(shell):

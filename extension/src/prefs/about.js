@@ -16,6 +16,7 @@ const OTHERS = [
     ['Moonshine', 'https://github.com/hgaiser/moonshine', 'LICENSE-moonshine'],
     ['omarchy-airplay', 'https://github.com/jonspinks/omarchy-airplay', 'LICENSE-omarchy-airplay'],
     ['DashCast', 'https://github.com/madmod/dashcast', 'LICENSE-dashcast'],
+    ['Open Screen', 'https://chromium.googlesource.com/openscreen/', 'LICENSE-openscreen'],
 ];
 
 /** The list of every library, with the licences in full; made for the engine. */

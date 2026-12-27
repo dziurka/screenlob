@@ -8,6 +8,7 @@ import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 import {ASK, Mode} from './constants.js';
 import {Engine} from './engine.js';
 import {rememberedMode, rememberTv} from './memory.js';
+import {chosenReceiver} from './receiver.js';
 import {isActive} from './state.js';
 import {primaryConnector, windowExists} from './windows.js';
 
@@ -98,7 +99,14 @@ export class Caster extends EventEmitter {
     /** The last cast once more, with the same options, if the TV is there. */
     startAgain() {
         const {id, options} = this._lastCast();
-        return this.findTv(id) ? this._ask(this.engine.start(id, options)) : false;
+        const tv = this.findTv(id);
+        if (!tv)
+            return false;
+        // Another app may have been chosen because this one did not work.
+        const {receiver: _old, ...others} = options;
+        const now = {...others, ...this._receiverOption()};
+        this._noteLastCast(tv, now);
+        return this._ask(this.engine.start(id, now));
     }
 
     /** Whether the TV of the last cast is there to be started once more. */
@@ -118,8 +126,8 @@ export class Caster extends EventEmitter {
         const tv = this.currentTv;
         const accepted = await this._ask(this.engine.setMode(options));
         if (accepted) {
-            const {sound, protocol, resolution, bitrate} = this._lastCast().options;
-            const kept = Object.entries({sound, protocol, resolution, bitrate})
+            const {sound, protocol, receiver, resolution, bitrate} = this._lastCast().options;
+            const kept = Object.entries({sound, protocol, receiver, resolution, bitrate})
                 .filter(([, value]) => value);
             this._noteLastCast(tv, {...Object.fromEntries(kept), ...options});
         }
@@ -169,6 +177,11 @@ export class Caster extends EventEmitter {
         return this.hasSound && this.state.state === 'casting' &&
             this.state.sound === 'computer' &&
             this._lastCast().options.sound?.unpack() === 'tv';
+    }
+
+    /** The app that the TV was asked to open, empty for the built-in one. */
+    get receiver() {
+        return this._lastCast().options.receiver?.unpack() ?? '';
     }
 
     /** For the curious, who have switched it on. */
@@ -221,8 +234,13 @@ export class Caster extends EventEmitter {
         return options;
     }
 
+    _receiverOption() {
+        const receiver = chosenReceiver(this._settings);
+        return receiver ? {receiver: s(receiver)} : {};
+    }
+
     _advancedOptions(tv) {
-        const options = {};
+        const options = this._receiverOption();
         // A TV that lacks the preferred protocol falls back to automatic.
         const protocol = this._settings.get_string('protocol');
         if (protocol && tv.protocols[protocol])

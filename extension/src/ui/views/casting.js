@@ -8,7 +8,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 
 import {Mode} from '../../lib/constants.js';
 import {connectionIcon, modeIcon, notificationsIcon, soundIcon} from '../icons.js';
-import {modeName, protocolName, qualityText} from '../texts.js';
+import {endingText, modeName, protocolName, qualityText} from '../texts.js';
 import {button, buttonRow, paragraph, Row, View} from '../widgets.js';
 
 export class CastingView extends View {
@@ -120,19 +120,23 @@ export class CastingView extends View {
     }
 
     _updateConnection() {
-        const {engine, state, chosenProtocol} = this._caster;
+        const {engine, state, chosenProtocol, currentTv, receiver} = this._caster;
         const used = protocolName(state.protocol);
         const automatic = used
             ? _('Automatic (%s)').format(used) : _('Automatic');
+
+        const failure = [_('%s did not work, back to %s').format(
+            protocolName(state.protocolFailed), used)];
+        if (state.protocolFailedReason) {
+            failure.push(endingText(state.protocolFailedReason,
+                {tvName: currentTv?.name ?? '', receiver}));
+        }
 
         this._connection.visible = engine.canSetProtocol;
         this._connection.setTexts(
             _('Connection: %s').format(
                 chosenProtocol ? protocolName(chosenProtocol) : automatic),
-            state.protocolFailed
-                ? _('%s did not work, back to %s').format(
-                    protocolName(state.protocolFailed), used)
-                : _('Click to change'));
+            state.protocolFailed ? failure.join('\n') : _('Click to change'));
     }
 
     _updateNotifications(mode) {

@@ -86,7 +86,9 @@ export default class ScreenlobExtension extends Extension {
         const tvName = this._caster.currentTv?.name ?? previous.device;
         const text = crashed
             ? _('The casting engine has stopped working.')
-            : endingText(state.reason, tvName, previous.mode);
+            : endingText(state.reason, {
+                tvName, mode: previous.mode, receiver: this._caster.receiver,
+            });
 
         this._tile.castMenu.showProblem(text);
         this._notifier.castEnded(text,

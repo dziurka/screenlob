@@ -66,6 +66,7 @@ def menu(shell):
     shell.screenshot('08-connection')
     shell.js('T.ext._tile.castMenu._go(null)')
     shell.set_state('casting', protocol_wanted='airplay', protocol_failed='airplay',
+                    protocol_failed_reason='wrong_pin',
                     **{**LIVING, 'mode': 'desktop'})
     shell.screenshot('08-connection-failed')
     shell.set_state('casting', **LIVING)
@@ -105,7 +106,8 @@ def pretend_installed():
     root = driver.ROOT.parent
     folder = driver.DIR / '.local/lib/screenlob'
     folder.mkdir(parents=True)
-    for name in ('LICENSE-moonshine', 'LICENSE-omarchy-airplay', 'LICENSE-dashcast'):
+    for name in ('LICENSE-moonshine', 'LICENSE-omarchy-airplay', 'LICENSE-dashcast',
+                 'LICENSE-openscreen'):
         shutil.copy(root / name, folder)
     credits = Path(os.environ.get('CREDITS', root / 'data/credits.txt'))
     if credits.exists():
@@ -143,6 +145,7 @@ def main():
     shell.setting('remembered-tvs',
                   "{'living': ('Living Room TV', 'desktop'), 'silent': ('Bedroom TV', 'mirror')}")
     shell.setting('protocol', 'web')
+    shell.setting('cast-app-id', "'0123ABCD'")
     pretend_installed()
     for number, screen in enumerate(
             ('top', 'bottom', 'connection', 'tv', 'about', 'details', 'legal', 'licences', 'remove'), 17):

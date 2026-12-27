@@ -169,6 +169,8 @@ class Engine:
         if device not in TVS:
             raise ValueError(f'no such device: {device}')
         self.check_mode(options)
+        if not re.fullmatch('([0-9A-Z]{8}|dashcast)?', options.get('receiver', '')):
+            raise ValueError('no such receiver')
         self.before = None
         retry = self.state['state'] == 'reconnecting'
         self.options = options
@@ -214,7 +216,7 @@ class Engine:
         if protocol and protocol not in TVS[device][1]:
             raise ValueError(f'this TV has no {protocol}')
         self.state['protocol_wanted'] = protocol
-        self.state.pop('protocol_failed', None)
+        self.forget_failure()
         new = protocol or next(iter(TVS[device][1]))
         if new == self.state['protocol']:
             self.announce('State', self.state_variant())
@@ -223,20 +225,24 @@ class Engine:
         self.state['protocol'] = new
         self.connect()
         if (device, new) == BROKEN:
-            self.after(CONNECT_SECONDS, self.go_back)
+            self.after(CONNECT_SECONDS, lambda: self.go_back('refused'))
         elif TVS[device][1][new][1]:
             self.after(CONNECT_SECONDS, lambda: self.set_state('needs_pin'))
         else:
             self.after(CONNECT_SECONDS, self.arrive)
 
+    def forget_failure(self):
+        self.state.pop('protocol_failed', None)
+        self.state.pop('protocol_failed_reason', None)
+
     def arrive(self):
         self.before = None
         self.set_state('casting')
 
-    def go_back(self):
+    def go_back(self, reason):
         failed, self.state['protocol'] = self.state['protocol'], self.before
         self.before = None
-        self.set_state('casting', protocol_failed=failed)
+        self.set_state('casting', protocol_failed=failed, protocol_failed_reason=reason)
 
     def lose_signal(self):
         self.set_state('reconnecting', deadline=int(time.time()) + RECONNECT_SECONDS)
@@ -246,21 +252,21 @@ class Engine:
     def SetMode(self, options):
         self.check_mode(options)
         self.state['mode'] = options['mode']
-        self.state.pop('protocol_failed', None)
+        self.forget_failure()
         self.announce('State', self.state_variant())
 
     def SetSound(self, sound):
         if sound not in ('tv', 'computer'):
             raise ValueError(sound)
         self.state['sound'] = sound
-        self.state.pop('protocol_failed', None)
+        self.forget_failure()
         self.announce('State', self.state_variant())
 
     def SubmitPin(self, pin):
         if pin == PIN:
             self.arrive()
         elif self.before:
-            self.go_back()
+            self.go_back('wrong_pin')
         else:
             self.set_state('needs_pin', reason='wrong_pin')
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 22:35+0100\n"
+"POT-Creation-Date: 2026-12-27 22:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -30,7 +30,7 @@ msgstr ""
 msgid "Connect Again"
 msgstr ""
 
-#: src/lib/protocols.js:12 src/prefs/advanced.js:23 src/prefs/advanced.js:34
+#: src/lib/protocols.js:12 src/prefs/advanced.js:25 src/prefs/advanced.js:36
 #: src/ui/views/casting.js:126
 msgid "Automatic"
 msgstr ""
@@ -55,39 +55,39 @@ msgstr ""
 msgid "Works with most TVs, longer delay"
 msgstr ""
 
-#: src/prefs/about.js:27
+#: src/prefs/about.js:28
 msgid "About Screenlob"
 msgstr ""
 
-#: src/prefs/about.js:28
+#: src/prefs/about.js:29
 #, javascript-format
 msgid "Version %s"
 msgstr ""
 
-#: src/prefs/about.js:35 src/prefs/about.js:37
+#: src/prefs/about.js:36 src/prefs/about.js:38
 msgid "Open-Source Licences"
 msgstr ""
 
-#: src/prefs/about.js:36
+#: src/prefs/about.js:37
 msgid "Everything Screenlob is built from"
 msgstr ""
 
-#: src/prefs/about.js:56
+#: src/prefs/about.js:57
 msgid ""
 "Shows your screen, an extra desktop or a single window on a TV, straight "
 "from Quick Settings."
 msgstr ""
 
-#: src/prefs/about.js:67
+#: src/prefs/about.js:68
 #, javascript-format
 msgid "Casting engine: %s"
 msgstr ""
 
-#: src/prefs/about.js:69
+#: src/prefs/about.js:70
 msgid "Trademarks"
 msgstr ""
 
-#: src/prefs/about.js:70
+#: src/prefs/about.js:71
 msgid ""
 "Screenlob is an independent project, not affiliated with or endorsed by "
 "Google, Apple or Samsung. Google Cast and Chromecast are trademarks of "
@@ -95,91 +95,91 @@ msgid ""
 "Samsung Electronics Co., Ltd."
 msgstr ""
 
-#: src/prefs/about.js:105
+#: src/prefs/about.js:106
 msgid "Remove Screenlob"
 msgstr ""
 
-#: src/prefs/about.js:106
+#: src/prefs/about.js:107
 #, javascript-format
 msgid "Also from a terminal: %s"
 msgstr ""
 
-#: src/prefs/about.js:110
+#: src/prefs/about.js:111
 msgid "Remove…"
 msgstr ""
 
-#: src/prefs/about.js:128
+#: src/prefs/about.js:129
 msgid "Remove Screenlob?"
 msgstr ""
 
-#: src/prefs/about.js:129
+#: src/prefs/about.js:130
 msgid ""
 "This removes the extension, the casting engine, all settings, and the "
 "remembered TVs with their pairing. If you are casting now, casting will end."
 msgstr ""
 
-#: src/prefs/about.js:133 src/ui/views/connect.js:25 src/ui/views/connect.js:57
+#: src/prefs/about.js:134 src/ui/views/connect.js:25 src/ui/views/connect.js:57
 msgid "Cancel"
 msgstr ""
 
-#: src/prefs/about.js:134
+#: src/prefs/about.js:135
 msgid "Remove"
 msgstr ""
 
-#: src/prefs/about.js:143
+#: src/prefs/about.js:144
 msgid "Screenlob Is Removed"
 msgstr ""
 
-#: src/prefs/about.js:144
+#: src/prefs/about.js:145
 msgid "Nothing of it is left. You do not have to log out."
 msgstr ""
 
-#: src/prefs/about.js:147
+#: src/prefs/about.js:148
 msgid "Could Not Remove Everything"
 msgstr ""
 
-#: src/prefs/about.js:148
+#: src/prefs/about.js:149
 msgid "Try the command in a terminal. It will say what is wrong."
 msgstr ""
 
-#: src/prefs/about.js:150
+#: src/prefs/about.js:151
 msgid "Close"
 msgstr ""
 
-#: src/prefs/advanced.js:14
+#: src/prefs/advanced.js:15
 msgid "For the Curious"
 msgstr ""
 
-#: src/prefs/advanced.js:15
+#: src/prefs/advanced.js:16
 msgid "Everything here is automatic. Changes apply to the next cast."
 msgstr ""
 
-#: src/prefs/advanced.js:20
+#: src/prefs/advanced.js:22
 msgid "Resolution"
 msgstr ""
 
-#: src/prefs/advanced.js:21
+#: src/prefs/advanced.js:23
 msgid "A higher one can add delay"
 msgstr ""
 
-#: src/prefs/advanced.js:31
+#: src/prefs/advanced.js:33
 msgid "Bitrate"
 msgstr ""
 
-#: src/prefs/advanced.js:32
+#: src/prefs/advanced.js:34
 msgid "A lower one helps when the picture stutters"
 msgstr ""
 
-#: src/prefs/advanced.js:35 src/prefs/advanced.js:36 src/prefs/advanced.js:37
+#: src/prefs/advanced.js:37 src/prefs/advanced.js:38 src/prefs/advanced.js:39
 #, javascript-format
 msgid "%d Mbit/s"
 msgstr ""
 
-#: src/prefs/advanced.js:44
+#: src/prefs/advanced.js:46
 msgid "Show the delay and frame rate"
 msgstr ""
 
-#: src/prefs/advanced.js:45
+#: src/prefs/advanced.js:47
 msgid "In the menu, while casting"
 msgstr ""
 
@@ -257,6 +257,26 @@ msgstr ""
 msgid "So nobody reads your messages on the TV"
 msgstr ""
 
+#: src/prefs/receiver.js:13
+msgid "Cast app ID, empty for the built-in one"
+msgstr ""
+
+#: src/prefs/receiver.js:18
+msgid ""
+"That is not an app ID. It has eight characters: digits and the letters A to "
+"F."
+msgstr ""
+
+#: src/prefs/receiver.js:43
+msgid "Use DashCast"
+msgstr ""
+
+#: src/prefs/receiver.js:44
+msgid ""
+"Only if the Screenlob app stops working on your TV. DashCast is somebody "
+"else’s app."
+msgstr ""
+
 #: src/prefs/tvs.js:20
 msgid "Remembered TVs"
 msgstr ""
@@ -273,15 +293,15 @@ msgstr ""
 msgid "A TV appears here when you cast to it with “Remember my choice” on"
 msgstr ""
 
-#: src/prefs/tvs.js:61 src/ui/texts.js:13
+#: src/prefs/tvs.js:61 src/ui/texts.js:14
 msgid "Extra desktop"
 msgstr ""
 
-#: src/prefs/tvs.js:62 src/ui/texts.js:15
+#: src/prefs/tvs.js:62 src/ui/texts.js:16
 msgid "Copy of the screen"
 msgstr ""
 
-#: src/prefs/tvs.js:63 src/ui/texts.js:17
+#: src/prefs/tvs.js:63 src/ui/texts.js:18
 msgid "One window"
 msgstr ""
 
@@ -326,111 +346,131 @@ msgstr ""
 msgid "%s cannot be found. Check that it is on."
 msgstr ""
 
-#: src/ui/texts.js:35
+#: src/ui/texts.js:36
 msgid "Looking for the TV…"
 msgstr ""
 
-#: src/ui/texts.js:37
+#: src/ui/texts.js:38
 msgid "Opening the picture on the TV…"
 msgstr ""
 
-#: src/ui/texts.js:39
+#: src/ui/texts.js:40
 msgid "Waiting for the picture…"
 msgstr ""
 
-#: src/ui/texts.js:56
+#: src/ui/texts.js:60
 #, javascript-format
 msgid "Could not connect to %s. Your windows are on the computer screen."
 msgstr ""
 
-#: src/ui/texts.js:57
+#: src/ui/texts.js:61
 #, javascript-format
 msgid "Could not connect to %s."
 msgstr ""
 
-#: src/ui/texts.js:59
+#: src/ui/texts.js:63
 #, javascript-format
 msgid "%s did not accept the PIN."
 msgstr ""
 
-#: src/ui/texts.js:61
+#: src/ui/texts.js:65
 #, javascript-format
 msgid "%s refused the connection."
 msgstr ""
 
-#: src/ui/texts.js:63
+#: src/ui/texts.js:69
 #, javascript-format
 msgid "This computer cannot prepare the picture for %s."
 msgstr ""
 
-#: src/ui/texts.js:65
-msgid "GNOME did not allow the screen to be captured."
-msgstr ""
-
-#: src/ui/texts.js:67
-#, javascript-format
-msgid "Casting was ended on %s."
-msgstr ""
-
-#: src/ui/texts.js:69
-#, javascript-format
-msgid "The picture could not be sent to %s."
-msgstr ""
-
 #: src/ui/texts.js:71
-msgid "The window you were showing has been closed."
+msgid "GNOME did not allow the screen to be captured."
 msgstr ""
 
 #: src/ui/texts.js:73
 #, javascript-format
+msgid "Casting was ended on %s."
+msgstr ""
+
+#: src/ui/texts.js:75
+#, javascript-format
+msgid "The picture could not be sent to %s."
+msgstr ""
+
+#: src/ui/texts.js:77
+msgid "The window you were showing has been closed."
+msgstr ""
+
+#: src/ui/texts.js:79
+#, javascript-format
 msgid "Something went wrong while casting to %s."
-msgstr ""
-
-#: src/ui/texts.js:80
-msgid "Measuring the picture…"
-msgstr ""
-
-#: src/ui/texts.js:83
-msgid "A still screen needs only a few frames."
 msgstr ""
 
 #: src/ui/texts.js:85
 #, javascript-format
+msgid ""
+"%s could not open DashCast. Try another connection, or switch DashCast off "
+"in the casting settings."
+msgstr ""
+
+#: src/ui/texts.js:87
+#, javascript-format
+msgid ""
+"%s could not open the Screenlob app. Try another connection, or check the "
+"app ID in the casting settings."
+msgstr ""
+
+#: src/ui/texts.js:89
+#, javascript-format
+msgid ""
+"%s could not open the app that shows the picture. Try another connection."
+msgstr ""
+
+#: src/ui/texts.js:95
+msgid "Measuring the picture…"
+msgstr ""
+
+#: src/ui/texts.js:98
+msgid "A still screen needs only a few frames."
+msgstr ""
+
+#: src/ui/texts.js:100
+#, javascript-format
 msgid "Frames per second: %d"
 msgstr ""
 
-#: src/ui/texts.js:86
+#: src/ui/texts.js:101
 #, javascript-format
 msgid "Frames per second: %d, delay: about %d ms"
 msgstr ""
 
-#: src/ui/texts.js:87
+#: src/ui/texts.js:102
 msgid "The delay is without the network."
 msgstr ""
 
-#: src/ui/texts.js:95
+#: src/ui/texts.js:110
 msgid "No casting engine"
 msgstr ""
 
-#: src/ui/texts.js:96
+#: src/ui/texts.js:111
 msgid ""
 "It is a separate program that finds TVs and sends the picture. Install it "
 "and try again."
 msgstr ""
 
-#: src/ui/texts.js:100
+#: src/ui/texts.js:115
 msgid "Versions do not match"
 msgstr ""
 
-#: src/ui/texts.js:101
+#: src/ui/texts.js:116
 msgid "Update both this extension and the casting engine, then try again."
 msgstr ""
 
-#: src/ui/texts.js:105
+#: src/ui/texts.js:120
 msgid "Casting engine stopped"
 msgstr ""
 
-#: src/ui/texts.js:106
+#: src/ui/texts.js:121
 msgid "Your windows and settings are safe. Try again to start it."
 msgstr ""
 
@@ -474,7 +514,7 @@ msgstr ""
 msgid "Stop Casting"
 msgstr ""
 
-#: src/ui/views/casting.js:103 src/ui/views/casting.js:146
+#: src/ui/views/casting.js:103 src/ui/views/casting.js:150
 msgid "Click to switch"
 msgstr ""
 
@@ -499,29 +539,29 @@ msgstr ""
 msgid "Automatic (%s)"
 msgstr ""
 
-#: src/ui/views/casting.js:130
-#, javascript-format
-msgid "Connection: %s"
-msgstr ""
-
-#: src/ui/views/casting.js:133
+#: src/ui/views/casting.js:128
 #, javascript-format
 msgid "%s did not work, back to %s"
 msgstr ""
 
-#: src/ui/views/casting.js:135
+#: src/ui/views/casting.js:137
+#, javascript-format
+msgid "Connection: %s"
+msgstr ""
+
+#: src/ui/views/casting.js:139
 msgid "Click to change"
 msgstr ""
 
-#: src/ui/views/casting.js:143
+#: src/ui/views/casting.js:147
 msgid "Notifications: muted"
 msgstr ""
 
-#: src/ui/views/casting.js:143
+#: src/ui/views/casting.js:147
 msgid "Notifications: on"
 msgstr ""
 
-#: src/ui/views/casting.js:145
+#: src/ui/views/casting.js:149
 msgid "Do Not Disturb is on"
 msgstr ""
 

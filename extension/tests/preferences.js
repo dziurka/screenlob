@@ -105,6 +105,27 @@ async function test() {
         'Picture only, no sound: Bedroom TV (no sound)',
         'From the next cast on, if the TV supports it',
     ], 'connection');
+    // The app on the TV: only a real ID is kept.
+    const id = row('Cast app ID, empty for the built-in one');
+    const wrong = row('That is not an app ID. It has eight characters: digits and the letters A to F.');
+    for (const [typed, kept, refused] of [
+        ['0123abcd', '0123ABCD', false], ['0123', '0123ABCD', true],
+        ['0123ABCG', '0123ABCD', true], [' 89abcdef ', '89ABCDEF', false], ['', '', false]]) {
+        id.text = typed;
+        same(wrong.visible, false, 'no complaints while typing');
+        id.emit('apply');
+        same(settings.get_string('cast-app-id'), kept, `ID after "${typed}"`);
+        same(wrong.visible, refused, `complaint about "${typed}"`);
+        if (!refused)
+            same(id.text, kept, 'the ID as it is kept');
+    }
+    same(settings.get_boolean('use-dashcast'), false, 'DashCast is off at first');
+    row('Use DashCast').active = true;
+    same(settings.get_boolean('use-dashcast'), true, 'DashCast');
+    same(id.sensitive, false, 'the ID with DashCast on');
+    row('Use DashCast').active = false;
+    same(id.sensitive, true, 'the ID with DashCast off');
+
     same(settings.get_boolean('show-quality'), false, 'quality is off at first');
     row('Show the delay and frame rate').active = true;
     same(settings.get_boolean('show-quality'), true, 'quality');

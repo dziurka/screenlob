@@ -92,6 +92,7 @@ def test_failed(shell):
     shell.click('Connection: Google Cast')
     shell.click('AirPlay')
     shell.see('AirPlay did not work, back to Google Cast')
+    shell.see('Living Room TV refused the connection.')
     shell.see('Connection: Google Cast')
     assert "'protocol': <'cast'>" in shell.setting('last-cast')
 
@@ -168,6 +169,33 @@ def test_pin_in_the_middle(shell):
         assert shell.calls('SubmitPin')[-1] == [sent]
     assert len(shell.calls('Stop')) == stops, 'the cast has to go on'
     assert "'protocol': <'web'>" in shell.setting('last-cast')
+    shell.click('Stop Casting')
+
+
+def test_app_on_the_tv(shell):
+    """The one from the preferences goes with every start, and is named right."""
+    texts = {
+        '0123ABCD': 'could not open the Screenlob app. Try another connection, or check the app ID',
+        'dashcast': 'could not open DashCast.',
+        None: 'could not open the app that shows the picture.',
+    }
+    shell.click('Living Room TV')
+    shell.see('Stop Casting')
+    assert 'receiver' not in shell.start_options()
+    for receiver, text in texts.items():
+        shell.setting('use-dashcast', str(receiver == 'dashcast').lower())
+        shell.setting('cast-app-id', "'0123ABCD'" if receiver else "''")
+        time.sleep(1.5)     # the running Shell has to notice
+        shell.set_state('stopped', reason='receiver_unavailable', **LIVING)
+        shell.js('T.press_action("Connect Again")')
+        shell.see('Stop Casting')
+        assert shell.start_options().get('receiver') == receiver
+        shell.click('Copy of the screen')
+        shell.set_state('stopped', reason='receiver_unavailable', **LIVING)
+        shell.see(text)
+        shell.js('T.press_action("Connect Again")')
+        shell.see('Stop Casting')
+        assert shell.start_options().get('receiver') == receiver, 'kept with the mode'
     shell.click('Stop Casting')
 
 

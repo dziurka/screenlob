@@ -88,8 +88,7 @@ def test_window(shell):
 
 
 def test_reconnect(shell):
-    shell.click('Pretend TV')
-    shell.click('Extra desktop')
+    shell.click('Pretend TV')       # remembers the extra desktop
     wait_state(shell, 'casting')
     shell.wait(lambda: monitors(shell) == 2, 'the extra monitor')
     tv.switch_off()

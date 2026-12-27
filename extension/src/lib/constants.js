@@ -16,6 +16,7 @@ export const SET_PROTOCOL = 'SetProtocol';
 export const StateField = {
     WANTED: 'protocol_wanted',
     FAILED: 'protocol_failed',
+    FAILED_REASON: 'protocol_failed_reason',
     STEP: 'step',
 };
 

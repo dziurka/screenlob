@@ -55,6 +55,16 @@
       <summary>Bitrate in kbit/s, 0 for automatic</summary>
     </key>
 
+    <key name="cast-app-id" type="s">
+      <default>''</default>
+      <summary>ID of the app that the TV opens, empty for the built-in one</summary>
+      <description>Eight characters: digits and the letters A to F.</description>
+    </key>
+    <key name="use-dashcast" type="b">
+      <default>false</default>
+      <summary>Open DashCast on the TV instead of the Screenlob app</summary>
+    </key>
+
     <key name="show-quality" type="b">
       <default>false</default>
       <summary>Show the delay and the frame rate in the menu while casting</summary>

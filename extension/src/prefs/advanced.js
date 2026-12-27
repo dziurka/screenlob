@@ -8,6 +8,7 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 
 import {choiceRow} from './choiceRow.js';
 import {connectionRow} from './connection.js';
+import {receiverRows} from './receiver.js';
 
 export function advancedGroup(settings) {
     const expander = new Adw.ExpanderRow({
@@ -16,6 +17,7 @@ export function advancedGroup(settings) {
     });
 
     expander.add_row(connectionRow(settings));
+    receiverRows(settings).forEach(row => expander.add_row(row));
     expander.add_row(choiceRow({
         title: _('Resolution'),
         subtitle: _('A higher one can add delay'),
