@@ -3,12 +3,9 @@
 
 Started like with_engine.py.
 """
-from pathlib import Path
-
 import driver
 import real
-from real import wait_state
-from tvs import CAST
+from real import wait_for_tv, wait_state
 
 OURS, DASHCAST = '5FB39F59', '84912283'
 tv = real.pretend_tv(lacks_app=OURS)
@@ -23,8 +20,7 @@ def stop(shell):
     shell.click('Stop Casting')
     wait_state(shell, 'stopped', reason='user')
     shell.see('Choose a TV')
-    # It serves one visitor and starts again.
-    shell.wait(lambda: f':{CAST:04X} 00000000:0000 0A' in Path('/proc/net/tcp').read_text(), 'the TV')
+    wait_for_tv(shell)
 
 
 def test_start(shell):

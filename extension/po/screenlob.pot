@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 23:56+0100\n"
+"POT-Creation-Date: 2026-12-28 00:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -448,11 +448,11 @@ msgstr ""
 msgid "Choose a TV"
 msgstr ""
 
-#: src/ui/menu.js:244
+#: src/ui/menu.js:250
 msgid "Casting could not start. Try again."
 msgstr ""
 
-#: src/ui/menu.js:277
+#: src/ui/menu.js:283
 #, javascript-format
 msgid "%s cannot be found. Check that it is on."
 msgstr ""

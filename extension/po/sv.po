@@ -1,0 +1,842 @@
+# Swedish translation of Screenlob.
+# SPDX-License-Identifier: GPL-3.0-only
+# Not checked by a native speaker yet. Corrections are welcome.
+msgid ""
+msgstr ""
+"Project-Id-Version: screenlob\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 00:18+0100\n"
+"PO-Revision-Date: 2026-12-28 00:15+0100\n"
+"Last-Translator: \n"
+"Language-Team: Swedish\n"
+"Language: sv\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/extension.js:105
+msgid "The casting engine has stopped working."
+msgstr "Castingprogrammet har slutat fungera."
+
+#: src/extension.js:112
+msgid "Casting has ended"
+msgstr "Castningen har avslutats"
+
+#: src/extension.js:115
+msgid "Connect Again"
+msgstr "Anslut igen"
+
+#. Translators: What the TV is used for: work at the computer. A noun, next to “Film”
+#: src/lib/connections.js:26
+msgid "Work"
+msgstr "Arbete"
+
+#: src/lib/connections.js:26
+msgid "Fastest response to mouse and keyboard"
+msgstr "Snabbast respons på mus och tangentbord"
+
+#. Translators: What the TV is used for: watching films or videos. A noun, next to “Work”
+#: src/lib/connections.js:28
+msgid "Film"
+msgstr "Film"
+
+#: src/lib/connections.js:28
+msgid "Smooth picture for watching"
+msgstr "Jämn bild för tittande"
+
+#. Translators: One of the ways to send the picture: through the web browser that is built into the TV
+#: src/lib/connections.js:39
+msgid "TV web browser"
+msgstr "TV:ns webbläsare"
+
+#: src/lib/connections.js:39
+msgid "Fastest response"
+msgstr "Snabbast respons"
+
+#: src/lib/connections.js:40
+msgid "Smooth picture"
+msgstr "Jämn bild"
+
+#: src/lib/connections.js:41
+msgid "Works with most TVs"
+msgstr "Fungerar med de flesta TV-apparater"
+
+#. Translators: The user chose the connection. %s is its name, such as “AirPlay”
+#: src/lib/connections.js:56
+#, javascript-format
+msgid "Manual: %s"
+msgstr "Manuellt: %s"
+
+#. Translators: %s is a version, such as “0.4.0”
+#: src/lib/updater.js:133
+#, javascript-format
+msgid "Screenlob %s is available"
+msgstr "Screenlob %s är tillgängligt"
+
+#. Translators: Button: install the new version
+#: src/lib/updater.js:136
+msgid "Update"
+msgstr "Uppdatera"
+
+#. Translators: Button: opens a page about the new version
+#: src/lib/updater.js:138
+msgid "What’s New"
+msgstr "Nyheter"
+
+#: src/lib/updater.js:155
+msgid "Screenlob is updated"
+msgstr "Screenlob har uppdaterats"
+
+#: src/lib/updater.js:156
+msgid "Log out and back in to use it."
+msgstr "Logga ut och in igen för att använda det."
+
+#: src/lib/updater.js:159
+msgid "Screenlob could not be updated"
+msgstr "Det gick inte att uppdatera Screenlob"
+
+#: src/prefs/about.js:30
+msgid "Check for updates once a day"
+msgstr "Sök efter uppdateringar en gång om dagen"
+
+#: src/prefs/about.js:31
+msgid "Asks GitHub which version is the newest"
+msgstr "Frågar GitHub vilken version som är nyast"
+
+#: src/prefs/about.js:37
+msgid "About Screenlob"
+msgstr "Om Screenlob"
+
+#: src/prefs/about.js:38
+#, javascript-format
+msgid "Version %s"
+msgstr "Version %s"
+
+#: src/prefs/about.js:45 src/prefs/about.js:47
+msgid "Open-Source Licenses"
+msgstr "Licenser för öppen källkod"
+
+#: src/prefs/about.js:46
+msgid "Everything Screenlob is built from"
+msgstr "Allt som Screenlob är byggt av"
+
+#: src/prefs/about.js:67
+msgid ""
+"Shows your screen, an extra desktop or a single window on a TV, straight "
+"from Quick Settings."
+msgstr ""
+"Visar din skärm, ett extra skrivbord eller ett enda fönster på en TV, direkt "
+"från snabbinställningarna."
+
+#: src/prefs/about.js:68
+msgid ""
+"Screenlob is for showing your own screen on your own devices. It does not "
+"play or unlock protected films."
+msgstr ""
+"Screenlob är till för att visa din egen skärm på dina egna enheter. Det "
+"varken spelar upp eller låser upp skyddade filmer."
+
+#: src/prefs/about.js:69
+msgid ""
+"Cast only on a network you trust. Screenlob does not check that a TV is "
+"genuine, so another device on the same network could pretend to be your TV "
+"and receive your picture and sound."
+msgstr ""
+"Casta bara på ett nätverk som du litar på. Screenlob kontrollerar inte att "
+"en TV är äkta, så en annan enhet på samma nätverk kan utge sig för att vara "
+"din TV och ta emot din bild och ditt ljud."
+
+#. Translators: %s is the version of the program that sends the picture
+#: src/prefs/about.js:73
+#, javascript-format
+msgid "Casting engine: %s"
+msgstr "Castingprogram: %s"
+
+#: src/prefs/about.js:86
+msgid ""
+"Screenlob is an independent project. It is not affiliated with, authorized "
+"or endorsed by Google, Apple or Samsung."
+msgstr ""
+"Screenlob är ett oberoende projekt. Det är inte anslutet till, auktoriserat "
+"eller godkänt av Google, Apple eller Samsung."
+
+#: src/prefs/about.js:87
+msgid ""
+"Google Cast and Chromecast are trademarks of Google LLC. AirPlay and Apple "
+"TV are trademarks of Apple Inc. Samsung is a trademark of Samsung "
+"Electronics Co., Ltd. GNOME is a trademark of the GNOME Foundation."
+msgstr ""
+"Google Cast och Chromecast är varumärken som tillhör Google LLC. AirPlay och "
+"Apple TV är varumärken som tillhör Apple Inc. Samsung är ett varumärke som "
+"tillhör Samsung Electronics Co., Ltd. GNOME är ett varumärke som tillhör "
+"GNOME Foundation."
+
+#: src/prefs/about.js:88
+msgid "This program comes with absolutely no warranty."
+msgstr "Detta program har absolut ingen garanti."
+
+#: src/prefs/about.js:90
+msgid "Notices"
+msgstr "Juridisk information"
+
+#: src/prefs/about.js:125
+msgid "Remove Screenlob"
+msgstr "Ta bort Screenlob"
+
+#: src/prefs/about.js:126
+#, javascript-format
+msgid "Also from a terminal: %s"
+msgstr "Även från en terminal: %s"
+
+#: src/prefs/about.js:130
+msgid "Remove…"
+msgstr "Ta bort…"
+
+#: src/prefs/about.js:148
+msgid "Remove Screenlob?"
+msgstr "Ta bort Screenlob?"
+
+#: src/prefs/about.js:149
+msgid ""
+"This removes the extension, the casting engine, all settings, and the "
+"remembered TVs with their pairing. If you are casting now, casting will end."
+msgstr ""
+"Detta tar bort tillägget, castingprogrammet, alla inställningar och de "
+"ihågkomna TV-apparaterna med deras parkoppling. Om du castar nu avslutas det."
+
+#: src/prefs/about.js:153 src/ui/views/connect.js:23 src/ui/views/connect.js:42
+msgid "Cancel"
+msgstr "Avbryt"
+
+#: src/prefs/about.js:154
+msgid "Remove"
+msgstr "Ta bort"
+
+#: src/prefs/about.js:163
+msgid "Screenlob Is Removed"
+msgstr "Screenlob har tagits bort"
+
+#: src/prefs/about.js:164
+msgid "Nothing of it is left. You do not have to log out."
+msgstr "Inget finns kvar. Du behöver inte logga ut."
+
+#: src/prefs/about.js:167
+msgid "Could Not Remove Everything"
+msgstr "Det gick inte att ta bort allt"
+
+#: src/prefs/about.js:168
+msgid "Try the command in a terminal. It will say what is wrong."
+msgstr "Prova kommandot i en terminal. Det berättar vad som är fel."
+
+#: src/prefs/about.js:170
+msgid "Close"
+msgstr "Stäng"
+
+#: src/prefs/advanced.js:14
+msgid "For the Curious"
+msgstr "För den nyfikne"
+
+#: src/prefs/advanced.js:15
+msgid "Everything here is automatic. Changes apply to the next cast."
+msgstr "Allt här är automatiskt. Ändringar gäller från nästa castning."
+
+#: src/prefs/advanced.js:20
+msgid "Resolution"
+msgstr "Upplösning"
+
+#: src/prefs/advanced.js:21
+msgid "A higher one can add delay"
+msgstr "En högre kan öka fördröjningen"
+
+#: src/prefs/advanced.js:23 src/prefs/advanced.js:34
+msgid "Automatic"
+msgstr "Automatisk"
+
+#: src/prefs/advanced.js:31
+msgid "Bitrate"
+msgstr "Bithastighet"
+
+#: src/prefs/advanced.js:32
+msgid "A lower one helps when the picture stutters"
+msgstr "En lägre hjälper när bilden hackar"
+
+#: src/prefs/advanced.js:35 src/prefs/advanced.js:36 src/prefs/advanced.js:37
+#, javascript-format
+msgid "%d Mbit/s"
+msgstr "%d Mbit/s"
+
+#: src/prefs/advanced.js:44
+msgid "Show the delay and frame rate"
+msgstr "Visa fördröjning och bildfrekvens"
+
+#: src/prefs/advanced.js:45
+msgid ""
+"In the menu, while casting. A still screen needs only a few frames, and the "
+"delay is without the network."
+msgstr ""
+"I menyn, under castning. En stillastående skärm behöver bara några få "
+"bilder, och fördröjningen är utan nätverket."
+
+#: src/prefs/desktop.js:13
+msgid "Position of the TV"
+msgstr "TV:ns placering"
+
+#: src/prefs/desktop.js:14
+msgid ""
+"Drag windows over this edge of the computer screen to move them to the TV"
+msgstr ""
+"Dra fönster över den här kanten av datorskärmen för att flytta dem till TV:n"
+
+#: src/prefs/desktop.js:18
+msgid "Extra Desktop"
+msgstr "Extra skrivbord"
+
+#. Translators: How large texts and buttons are, like in the display settings of GNOME
+#: src/prefs/desktop.js:22
+msgid "Scale"
+msgstr "Skala"
+
+#: src/prefs/desktop.js:23
+msgid "How large things look on the TV"
+msgstr "Hur stort allt ser ut på TV:n"
+
+#. Translators: The scale of the computer screen is used for the TV too
+#: src/prefs/desktop.js:26
+msgid "Same as the main screen"
+msgstr "Samma som huvudskärmen"
+
+#. Translators: The computer screen, in the middle of the four places for the TV
+#. Translators: Where the sound plays
+#: src/prefs/desktop.js:49 src/prefs/privacy.js:32
+msgid "Computer"
+msgstr "Dator"
+
+#. Translators: Where the TV is, seen from the computer screen: above it
+#: src/prefs/desktop.js:57
+msgid "Above"
+msgstr "Ovanför"
+
+#. Translators: Where the TV is, seen from the computer screen: to the left of it
+#: src/prefs/desktop.js:59
+msgid "Left"
+msgstr "Till vänster"
+
+#. Translators: Where the TV is, seen from the computer screen: to the right of it
+#: src/prefs/desktop.js:61
+msgid "Right"
+msgstr "Till höger"
+
+#. Translators: Where the TV is, seen from the computer screen: below it
+#: src/prefs/desktop.js:63
+msgid "Below"
+msgstr "Nedanför"
+
+#: src/prefs/details.js:13 src/ui/views/list.js:19 src/ui/views/list.js:36
+msgid "Copy TV Details"
+msgstr "Kopiera TV-uppgifter"
+
+#: src/prefs/details.js:15
+msgid ""
+"For reporting a problem with the TV you used last. The name you gave it "
+"stays out."
+msgstr ""
+"För att rapportera ett problem med den TV du använde senast. Namnet du gav "
+"den följer inte med."
+
+#: src/prefs/details.js:16
+msgid "For reporting a problem. Cast to a TV first."
+msgstr "För att rapportera ett problem. Casta till en TV först."
+
+#. Translators: The details of the TV are in the clipboard now
+#: src/prefs/details.js:25 src/ui/views/list.js:69
+msgid "Copied"
+msgstr "Kopierat"
+
+#: src/prefs/privacy.js:13
+msgid "Sound and Privacy"
+msgstr "Ljud och integritet"
+
+#: src/prefs/privacy.js:26
+msgid "Play sound on"
+msgstr "Spela upp ljud på"
+
+#: src/prefs/privacy.js:27
+msgid "You can switch while casting"
+msgstr "Du kan byta under castning"
+
+#. Translators: Where the sound plays
+#: src/prefs/privacy.js:30
+msgid "TV"
+msgstr "TV"
+
+#: src/prefs/privacy.js:47
+msgid "Mute notifications during a copy of the screen"
+msgstr "Tysta aviseringar under en kopia av skärmen"
+
+#: src/prefs/privacy.js:48
+msgid "So nobody reads your messages on the TV"
+msgstr "Så att ingen läser dina meddelanden på TV:n"
+
+#: src/prefs/receiver.js:13
+msgid "Cast app ID, empty for the built-in one"
+msgstr "Cast-appens ID, tomt för det inbyggda"
+
+#: src/prefs/receiver.js:18
+msgid ""
+"That is not an app ID. It has eight characters: digits and the letters A to "
+"F."
+msgstr ""
+"Det är inte ett app-ID. Det har åtta tecken: siffror och bokstäverna A till "
+"F."
+
+#: src/prefs/receiver.js:43
+msgid "Use DashCast"
+msgstr "Använd DashCast"
+
+#: src/prefs/receiver.js:44
+msgid ""
+"Only if the Screenlob app stops working on your TV. DashCast is somebody "
+"else’s app."
+msgstr ""
+"Bara om Screenlob-appen slutar fungera på din TV. DashCast är någon annans "
+"app."
+
+#: src/prefs/tvs.js:23
+msgid "Remembered TVs"
+msgstr "Ihågkomna TV-apparater"
+
+#: src/prefs/tvs.js:24
+msgid "What one click on the TV shows"
+msgstr "Vad ett klick på TV:n visar"
+
+#: src/prefs/tvs.js:27
+msgid "None yet"
+msgstr "Inga ännu"
+
+#: src/prefs/tvs.js:28
+msgid "A TV appears here when you cast to it with “Remember my choice” on"
+msgstr ""
+"En TV visas här när du castar till den med ”Kom ihåg mitt val” aktiverat"
+
+#: src/prefs/tvs.js:72
+msgid "Forget This TV"
+msgstr "Glöm denna TV"
+
+#. Translators: What the TV shows: a new, empty desktop next to the computer screen
+#: src/prefs/tvs.js:80 src/ui/texts.js:15
+msgid "Extra desktop"
+msgstr "Extra skrivbord"
+
+#: src/prefs/tvs.js:81 src/ui/texts.js:17
+msgid "Copy of the screen"
+msgstr "Kopia av skärmen"
+
+#. Translators: What the TV shows: a single window of one app
+#: src/prefs/tvs.js:82 src/ui/texts.js:20
+msgid "One window"
+msgstr "Ett fönster"
+
+#: src/prefs/tvs.js:83
+msgid "Ask every time"
+msgstr "Fråga varje gång"
+
+#: src/prefs/tvs.js:86 src/ui/menu.js:233
+msgid "What to show?"
+msgstr "Vad ska visas?"
+
+#: src/prefs/tvs.js:128 src/ui/menu.js:228
+msgid "What are you casting?"
+msgstr "Vad castar du?"
+
+#: src/ui/menu.js:225 src/ui/tile.js:34 src/ui/tile.js:91
+msgid "Enter the PIN"
+msgstr "Ange PIN-koden"
+
+#: src/ui/menu.js:226
+msgid "Connection lost"
+msgstr "Anslutningen bröts"
+
+#. Translators: Title of a list of ways to send the picture; the name of the TV is below
+#: src/ui/menu.js:230
+msgid "Connection"
+msgstr "Anslutning"
+
+#: src/ui/menu.js:234
+msgid "Which window?"
+msgstr "Vilket fönster?"
+
+#: src/ui/menu.js:235 src/ui/tile.js:22
+msgid "Choose a TV"
+msgstr "Välj en TV"
+
+#: src/ui/menu.js:250
+msgid "Casting could not start. Try again."
+msgstr "Castningen kunde inte startas. Försök igen."
+
+#: src/ui/menu.js:283
+#, javascript-format
+msgid "%s cannot be found. Check that it is on."
+msgstr "%s kan inte hittas. Kontrollera att den är på."
+
+#: src/ui/texts.js:35
+msgid "Looking for the TV…"
+msgstr "Söker efter TV:n…"
+
+#: src/ui/texts.js:37
+msgid "Opening the picture on the TV…"
+msgstr "Öppnar bilden på TV:n…"
+
+#: src/ui/texts.js:39
+msgid "Waiting for the picture…"
+msgstr "Väntar på bilden…"
+
+#: src/ui/texts.js:59
+#, javascript-format
+msgid "Could not connect to %s. Your windows are on the computer screen."
+msgstr "Det gick inte att ansluta till %s. Dina fönster är på datorskärmen."
+
+#: src/ui/texts.js:60
+#, javascript-format
+msgid "Could not connect to %s."
+msgstr "Det gick inte att ansluta till %s."
+
+#: src/ui/texts.js:62
+#, javascript-format
+msgid "%s did not accept the PIN."
+msgstr "%s godtog inte PIN-koden."
+
+#: src/ui/texts.js:64
+#, javascript-format
+msgid "%s refused the connection."
+msgstr "%s nekade anslutningen."
+
+#: src/ui/texts.js:68
+#, javascript-format
+msgid "This computer cannot prepare the picture for %s."
+msgstr "Den här datorn kan inte förbereda bilden för %s."
+
+#: src/ui/texts.js:70
+msgid "GNOME did not allow the screen to be captured."
+msgstr "GNOME tillät inte att skärmen fångades."
+
+#: src/ui/texts.js:72
+#, javascript-format
+msgid "Casting was ended on %s."
+msgstr "Castningen avslutades på %s."
+
+#: src/ui/texts.js:74
+#, javascript-format
+msgid "The picture could not be sent to %s."
+msgstr "Bilden kunde inte skickas till %s."
+
+#: src/ui/texts.js:76
+msgid "The window you were showing has been closed."
+msgstr "Fönstret du visade har stängts."
+
+#: src/ui/texts.js:78
+#, javascript-format
+msgid "Something went wrong while casting to %s."
+msgstr "Något gick fel vid castning till %s."
+
+#: src/ui/texts.js:84
+#, javascript-format
+msgid ""
+"%s could not open DashCast. Try another connection, or switch DashCast off "
+"in the casting settings."
+msgstr ""
+"%s kunde inte öppna DashCast. Prova en annan anslutning eller stäng av "
+"DashCast i castinginställningarna."
+
+#: src/ui/texts.js:86
+#, javascript-format
+msgid ""
+"%s could not open the Screenlob app. Try another connection, or check the "
+"app ID in the casting settings."
+msgstr ""
+"%s kunde inte öppna Screenlob-appen. Prova en annan anslutning eller "
+"kontrollera app-ID:t i castinginställningarna."
+
+#: src/ui/texts.js:87
+#, javascript-format
+msgid "%s could not open the Screenlob app. Try another connection."
+msgstr "%s kunde inte öppna Screenlob-appen. Prova en annan anslutning."
+
+#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+#: src/ui/texts.js:105
+#, javascript-format
+msgid "%s did not work. Still using %s."
+msgstr "%s fungerade inte. Använder fortfarande %s."
+
+#: src/ui/texts.js:109
+msgid "The PIN was wrong."
+msgstr "PIN-koden var fel."
+
+#: src/ui/texts.js:111
+msgid "Switch DashCast off in the casting settings."
+msgstr "Stäng av DashCast i castinginställningarna."
+
+#: src/ui/texts.js:113
+msgid "Check the app ID in the casting settings."
+msgstr "Kontrollera app-ID:t i castinginställningarna."
+
+#: src/ui/texts.js:120
+msgid "Measuring the picture…"
+msgstr "Mäter bilden…"
+
+#. Translators: Frames per second
+#: src/ui/texts.js:123
+#, javascript-format
+msgid "%d fps"
+msgstr "%d b/s"
+
+#. Translators: Milliseconds from the computer screen to the network
+#: src/ui/texts.js:125
+#, javascript-format
+msgid "about %d ms delay"
+msgstr "ungefär %d ms fördröjning"
+
+#: src/ui/texts.js:133
+msgid "No casting engine"
+msgstr "Inget castingprogram"
+
+#: src/ui/texts.js:134
+msgid ""
+"It is a separate program that finds TVs and sends the picture. Install it "
+"and try again."
+msgstr ""
+"Det är ett separat program som hittar TV-apparater och skickar bilden. "
+"Installera det och försök igen."
+
+#: src/ui/texts.js:138
+msgid "Versions do not match"
+msgstr "Versionerna stämmer inte överens"
+
+#: src/ui/texts.js:139
+msgid "Update both this extension and the casting engine, then try again."
+msgstr "Uppdatera både tillägget och castingprogrammet och försök igen."
+
+#: src/ui/texts.js:143
+msgid "Casting engine stopped"
+msgstr "Castingprogrammet har stoppats"
+
+#: src/ui/texts.js:144
+msgid "Your windows and settings are safe. Try again to start it."
+msgstr ""
+"Dina fönster och inställningar är i säkerhet. Försök igen för att starta det."
+
+#. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
+#: src/ui/tile.js:21
+msgid "Cast"
+msgstr "Casta"
+
+#: src/ui/tile.js:33 src/ui/tile.js:90 src/ui/views/connect.js:28
+msgid "Connecting…"
+msgstr "Ansluter…"
+
+#: src/ui/tile.js:35 src/ui/tile.js:92
+msgid "Reconnecting…"
+msgstr "Återansluter…"
+
+#. Translators: Nothing is being cast; under “Cast” in Quick Settings
+#: src/ui/tile.js:43
+msgid "Off"
+msgstr "Frånkopplad"
+
+#. Translators: Short name on a narrow button: an extra desktop on the TV
+#: src/ui/views/casting.js:24
+msgid "Desktop"
+msgstr "Skrivbord"
+
+#. Translators: Short name on a narrow button: a copy of the computer screen on the TV. A noun
+#: src/ui/views/casting.js:26
+msgid "Copy"
+msgstr "Kopia"
+
+#. Translators: Short name on a narrow button: one window on the TV
+#: src/ui/views/casting.js:28
+msgid "Window"
+msgstr "Fönster"
+
+#: src/ui/views/casting.js:35
+msgid "That did not work. Try again."
+msgstr "Det fungerade inte. Försök igen."
+
+#. Translators: Button: try the other connection that was just suggested
+#: src/ui/views/casting.js:51
+msgid "Try"
+msgstr "Prova"
+
+#. Translators: Button: stay with the connection in use
+#: src/ui/views/casting.js:53
+msgid "Keep"
+msgstr "Behåll"
+
+#: src/ui/views/casting.js:58 src/ui/views/connect.js:23
+msgid "Stop Casting"
+msgstr "Sluta casta"
+
+#: src/ui/views/casting.js:114 src/ui/views/casting.js:157
+msgid "Click to switch"
+msgstr "Klicka för att byta"
+
+#: src/ui/views/casting.js:116
+msgid "Not available with this connection"
+msgstr "Inte tillgängligt med denna anslutning"
+
+#: src/ui/views/casting.js:118
+msgid "The TV refused. Click to try again"
+msgstr "TV:n nekade. Klicka för att försöka igen"
+
+#. Translators: Where the sound plays now
+#: src/ui/views/casting.js:123
+msgid "Sound: computer"
+msgstr "Ljud: dator"
+
+#: src/ui/views/casting.js:123
+msgid "Sound: TV"
+msgstr "Ljud: TV"
+
+#: src/ui/views/casting.js:137
+msgid "Click to change"
+msgstr "Klicka för att ändra"
+
+#. Translators: %s is another way to send the picture, such as “AirPlay”
+#: src/ui/views/casting.js:145
+#, javascript-format
+msgid "Is the picture falling behind? Try connecting through %s."
+msgstr "Hänger bilden inte med? Prova att ansluta via %s."
+
+#: src/ui/views/casting.js:154
+msgid "Notifications: muted"
+msgstr "Aviseringar: tystade"
+
+#: src/ui/views/casting.js:154
+msgid "Notifications: on"
+msgstr "Aviseringar: på"
+
+#: src/ui/views/casting.js:156
+msgid "Do Not Disturb is on"
+msgstr "”Stör ej” är på"
+
+#: src/ui/views/choose.js:23
+msgid "An empty screen to drag windows to"
+msgstr "En tom skärm att dra fönster till"
+
+#: src/ui/views/choose.js:24
+msgid "The same as on the computer"
+msgstr "Samma som på datorn"
+
+#: src/ui/views/choose.js:25
+msgid "Everything else stays private"
+msgstr "Allt annat förblir privat"
+
+#: src/ui/views/choose.js:36
+msgid "Remember my choice"
+msgstr "Kom ihåg mitt val"
+
+#: src/ui/views/choose.js:40 src/ui/views/choose.js:65
+#: src/ui/views/choose.js:94 src/ui/views/choose.js:125
+msgid "Back"
+msgstr "Tillbaka"
+
+#: src/ui/views/choose.js:51
+msgid "No windows are open. Open one and come back here."
+msgstr "Inga fönster är öppna. Öppna ett och kom tillbaka hit."
+
+#. Translators: Next to “Work” and “Film”: the user decides how to connect
+#: src/ui/views/choose.js:88
+msgid "Manual"
+msgstr "Manuellt"
+
+#: src/ui/views/choose.js:89
+msgid "Choose the connection yourself"
+msgstr "Välj anslutning själv"
+
+#: src/ui/views/choose.js:113
+msgid "Same TV, another way to send the picture."
+msgstr "Samma TV, ett annat sätt att skicka bilden."
+
+#: src/ui/views/connect.js:38
+msgid "PIN from the TV"
+msgstr "PIN-kod från TV:n"
+
+#: src/ui/views/connect.js:72
+msgid "The TV is showing four digits. You only have to type them once."
+msgstr "TV:n visar fyra siffror. Du behöver bara skriva dem en gång."
+
+#: src/ui/views/connect.js:76
+msgid "That is not the right PIN. Try again."
+msgstr "Det är inte rätt PIN-kod. Försök igen."
+
+#: src/ui/views/connect.js:83
+msgid "Checking the PIN…"
+msgstr "Kontrollerar PIN-koden…"
+
+#: src/ui/views/connect.js:110
+msgid "Time left"
+msgstr "Återstående tid"
+
+#: src/ui/views/connect.js:112
+msgid "Try Now"
+msgstr "Försök nu"
+
+#. Translators: Button: stop trying to get the TV back
+#: src/ui/views/connect.js:116
+msgid "Stop"
+msgstr "Stoppa"
+
+#: src/ui/views/connect.js:123
+msgid "Connecting again…"
+msgstr "Ansluter igen…"
+
+#: src/ui/views/connect.js:128
+#, javascript-format
+msgid "%d second left."
+msgid_plural "%d seconds left."
+msgstr[0] "%d sekund kvar."
+msgstr[1] "%d sekunder kvar."
+
+#: src/ui/views/connect.js:130
+msgid "Your windows are safe."
+msgstr "Dina fönster är i säkerhet."
+
+#: src/ui/views/connect.js:144
+msgid "Try Again"
+msgstr "Försök igen"
+
+#: src/ui/views/connect.js:157
+msgid "Screenlob was updated. Log out and back in to finish."
+msgstr "Screenlob har uppdaterats. Logga ut och in igen för att slutföra."
+
+#: src/ui/views/list.js:20
+msgid "Looking for TVs…"
+msgstr "Söker efter TV-apparater…"
+
+#: src/ui/views/list.js:22
+msgid "Make sure the TV is on and on the same network as this computer."
+msgstr "Kontrollera att TV:n är på och på samma nätverk som den här datorn."
+
+#: src/ui/views/list.js:27
+msgid "Casting Settings"
+msgstr "Castinginställningar"
+
+#. Translators: %s is what the TV shows, such as “Extra desktop”
+#: src/ui/views/list.js:80
+#, javascript-format
+msgid "Remembered: %s"
+msgstr "Ihågkommet: %s"
+
+#. Translators: Under the name of a TV: this kind may not work well yet
+#: src/ui/views/list.js:83
+msgid "Experimental"
+msgstr "Experimentell"
+
+#: src/ui/views/list.js:89
+msgid "Will ask for a PIN the first time"
+msgstr "Frågar efter en PIN-kod första gången"
+
+#. Translators: Under the name of a TV: one click and it can be used
+#: src/ui/views/list.js:91
+msgid "Ready"
+msgstr "Redo"

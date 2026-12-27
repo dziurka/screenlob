@@ -1,0 +1,849 @@
+# Dutch translation of Screenlob.
+# SPDX-License-Identifier: GPL-3.0-only
+# Not checked by a native speaker yet. Corrections are welcome.
+msgid ""
+msgstr ""
+"Project-Id-Version: screenlob\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 00:18+0100\n"
+"PO-Revision-Date: 2026-12-28 00:15+0100\n"
+"Last-Translator: \n"
+"Language-Team: Dutch\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/extension.js:105
+msgid "The casting engine has stopped working."
+msgstr "Het castprogramma werkt niet meer."
+
+#: src/extension.js:112
+msgid "Casting has ended"
+msgstr "Casten is beëindigd"
+
+#: src/extension.js:115
+msgid "Connect Again"
+msgstr "Opnieuw verbinden"
+
+#. Translators: What the TV is used for: work at the computer. A noun, next to “Film”
+#: src/lib/connections.js:26
+msgid "Work"
+msgstr "Werk"
+
+#: src/lib/connections.js:26
+msgid "Fastest response to mouse and keyboard"
+msgstr "Snelste reactie op muis en toetsenbord"
+
+#. Translators: What the TV is used for: watching films or videos. A noun, next to “Work”
+#: src/lib/connections.js:28
+msgid "Film"
+msgstr "Film"
+
+#: src/lib/connections.js:28
+msgid "Smooth picture for watching"
+msgstr "Vloeiend beeld om naar te kijken"
+
+#. Translators: One of the ways to send the picture: through the web browser that is built into the TV
+#: src/lib/connections.js:39
+msgid "TV web browser"
+msgstr "Webbrowser van de tv"
+
+#: src/lib/connections.js:39
+msgid "Fastest response"
+msgstr "Snelste reactie"
+
+#: src/lib/connections.js:40
+msgid "Smooth picture"
+msgstr "Vloeiend beeld"
+
+#: src/lib/connections.js:41
+msgid "Works with most TVs"
+msgstr "Werkt met de meeste tv’s"
+
+#. Translators: The user chose the connection. %s is its name, such as “AirPlay”
+#: src/lib/connections.js:56
+#, javascript-format
+msgid "Manual: %s"
+msgstr "Handmatig: %s"
+
+#. Translators: %s is a version, such as “0.4.0”
+#: src/lib/updater.js:133
+#, javascript-format
+msgid "Screenlob %s is available"
+msgstr "Screenlob %s is beschikbaar"
+
+#. Translators: Button: install the new version
+#: src/lib/updater.js:136
+msgid "Update"
+msgstr "Bijwerken"
+
+#. Translators: Button: opens a page about the new version
+#: src/lib/updater.js:138
+msgid "What’s New"
+msgstr "Wat is er nieuw"
+
+#: src/lib/updater.js:155
+msgid "Screenlob is updated"
+msgstr "Screenlob is bijgewerkt"
+
+#: src/lib/updater.js:156
+msgid "Log out and back in to use it."
+msgstr "Meld u af en weer aan om het te gebruiken."
+
+#: src/lib/updater.js:159
+msgid "Screenlob could not be updated"
+msgstr "Screenlob kon niet worden bijgewerkt"
+
+#: src/prefs/about.js:30
+msgid "Check for updates once a day"
+msgstr "Eenmaal per dag controleren op updates"
+
+#: src/prefs/about.js:31
+msgid "Asks GitHub which version is the newest"
+msgstr "Vraagt GitHub welke versie de nieuwste is"
+
+#: src/prefs/about.js:37
+msgid "About Screenlob"
+msgstr "Over Screenlob"
+
+#: src/prefs/about.js:38
+#, javascript-format
+msgid "Version %s"
+msgstr "Versie %s"
+
+#: src/prefs/about.js:45 src/prefs/about.js:47
+msgid "Open-Source Licenses"
+msgstr "Opensourcelicenties"
+
+#: src/prefs/about.js:46
+msgid "Everything Screenlob is built from"
+msgstr "Alles waaruit Screenlob is opgebouwd"
+
+#: src/prefs/about.js:67
+msgid ""
+"Shows your screen, an extra desktop or a single window on a TV, straight "
+"from Quick Settings."
+msgstr ""
+"Toont uw scherm, een extra bureaublad of één venster op een tv, rechtstreeks "
+"vanuit de snelle instellingen."
+
+#: src/prefs/about.js:68
+msgid ""
+"Screenlob is for showing your own screen on your own devices. It does not "
+"play or unlock protected films."
+msgstr ""
+"Screenlob is bedoeld om uw eigen scherm op uw eigen apparaten te tonen. Het "
+"kan beveiligde films niet afspelen of ontgrendelen."
+
+#: src/prefs/about.js:69
+msgid ""
+"Cast only on a network you trust. Screenlob does not check that a TV is "
+"genuine, so another device on the same network could pretend to be your TV "
+"and receive your picture and sound."
+msgstr ""
+"Cast alleen op een netwerk dat u vertrouwt. Screenlob controleert niet of "
+"een tv echt is. Een ander apparaat op hetzelfde netwerk kan zich dus als uw "
+"tv voordoen en uw beeld en geluid ontvangen."
+
+#. Translators: %s is the version of the program that sends the picture
+#: src/prefs/about.js:73
+#, javascript-format
+msgid "Casting engine: %s"
+msgstr "Castprogramma: %s"
+
+#: src/prefs/about.js:86
+msgid ""
+"Screenlob is an independent project. It is not affiliated with, authorized "
+"or endorsed by Google, Apple or Samsung."
+msgstr ""
+"Screenlob is een onafhankelijk project. Het is niet verbonden aan Google, "
+"Apple of Samsung en wordt door hen niet geautoriseerd of ondersteund."
+
+#: src/prefs/about.js:87
+msgid ""
+"Google Cast and Chromecast are trademarks of Google LLC. AirPlay and Apple "
+"TV are trademarks of Apple Inc. Samsung is a trademark of Samsung "
+"Electronics Co., Ltd. GNOME is a trademark of the GNOME Foundation."
+msgstr ""
+"Google Cast en Chromecast zijn handelsmerken van Google LLC. AirPlay en "
+"Apple TV zijn handelsmerken van Apple Inc. Samsung is een handelsmerk van "
+"Samsung Electronics Co., Ltd. GNOME is een handelsmerk van de GNOME "
+"Foundation."
+
+#: src/prefs/about.js:88
+msgid "This program comes with absolutely no warranty."
+msgstr "Voor dit programma geldt geen enkele garantie."
+
+#: src/prefs/about.js:90
+msgid "Notices"
+msgstr "Juridische informatie"
+
+#: src/prefs/about.js:125
+msgid "Remove Screenlob"
+msgstr "Screenlob verwijderen"
+
+#: src/prefs/about.js:126
+#, javascript-format
+msgid "Also from a terminal: %s"
+msgstr "Ook vanuit een terminal: %s"
+
+#: src/prefs/about.js:130
+msgid "Remove…"
+msgstr "Verwijderen…"
+
+#: src/prefs/about.js:148
+msgid "Remove Screenlob?"
+msgstr "Screenlob verwijderen?"
+
+#: src/prefs/about.js:149
+msgid ""
+"This removes the extension, the casting engine, all settings, and the "
+"remembered TVs with their pairing. If you are casting now, casting will end."
+msgstr ""
+"Dit verwijdert de uitbreiding, het castprogramma, alle instellingen en de "
+"onthouden tv’s met hun koppeling. Als u nu cast, stopt dat."
+
+#: src/prefs/about.js:153 src/ui/views/connect.js:23 src/ui/views/connect.js:42
+msgid "Cancel"
+msgstr "Annuleren"
+
+#: src/prefs/about.js:154
+msgid "Remove"
+msgstr "Verwijderen"
+
+#: src/prefs/about.js:163
+msgid "Screenlob Is Removed"
+msgstr "Screenlob is verwijderd"
+
+#: src/prefs/about.js:164
+msgid "Nothing of it is left. You do not have to log out."
+msgstr "Er is niets van overgebleven. U hoeft zich niet af te melden."
+
+#: src/prefs/about.js:167
+msgid "Could Not Remove Everything"
+msgstr "Niet alles kon worden verwijderd"
+
+#: src/prefs/about.js:168
+msgid "Try the command in a terminal. It will say what is wrong."
+msgstr "Probeer de opdracht in een terminal. Die vertelt wat er mis is."
+
+#: src/prefs/about.js:170
+msgid "Close"
+msgstr "Sluiten"
+
+#: src/prefs/advanced.js:14
+msgid "For the Curious"
+msgstr "Voor nieuwsgierigen"
+
+#: src/prefs/advanced.js:15
+msgid "Everything here is automatic. Changes apply to the next cast."
+msgstr ""
+"Alles hier gaat automatisch. Wijzigingen gelten vanaf de volgende keer "
+"casten."
+
+#: src/prefs/advanced.js:20
+msgid "Resolution"
+msgstr "Resolutie"
+
+#: src/prefs/advanced.js:21
+msgid "A higher one can add delay"
+msgstr "Een hogere kan de vertraging vergroten"
+
+#: src/prefs/advanced.js:23 src/prefs/advanced.js:34
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: src/prefs/advanced.js:31
+msgid "Bitrate"
+msgstr "Bitsnelheid"
+
+#: src/prefs/advanced.js:32
+msgid "A lower one helps when the picture stutters"
+msgstr "Een lagere helpt als het beeld hapert"
+
+#: src/prefs/advanced.js:35 src/prefs/advanced.js:36 src/prefs/advanced.js:37
+#, javascript-format
+msgid "%d Mbit/s"
+msgstr "%d Mbit/s"
+
+#: src/prefs/advanced.js:44
+msgid "Show the delay and frame rate"
+msgstr "Vertraging en beeldsnelheid tonen"
+
+#: src/prefs/advanced.js:45
+msgid ""
+"In the menu, while casting. A still screen needs only a few frames, and the "
+"delay is without the network."
+msgstr ""
+"In het menu, tijdens het casten. Een stilstaand scherm heeft maar enkele "
+"beelden nodig, en de vertraging is zonder het netwerk."
+
+#: src/prefs/desktop.js:13
+msgid "Position of the TV"
+msgstr "Positie van de tv"
+
+#: src/prefs/desktop.js:14
+msgid ""
+"Drag windows over this edge of the computer screen to move them to the TV"
+msgstr ""
+"Sleep vensters over deze rand van het computerscherm om ze naar de tv te "
+"verplaatsen"
+
+#: src/prefs/desktop.js:18
+msgid "Extra Desktop"
+msgstr "Extra bureaublad"
+
+#. Translators: How large texts and buttons are, like in the display settings of GNOME
+#: src/prefs/desktop.js:22
+msgid "Scale"
+msgstr "Schaal"
+
+#: src/prefs/desktop.js:23
+msgid "How large things look on the TV"
+msgstr "Hoe groot alles op de tv wordt getoond"
+
+#. Translators: The scale of the computer screen is used for the TV too
+#: src/prefs/desktop.js:26
+msgid "Same as the main screen"
+msgstr "Zelfde als het hoofdscherm"
+
+#. Translators: The computer screen, in the middle of the four places for the TV
+#. Translators: Where the sound plays
+#: src/prefs/desktop.js:49 src/prefs/privacy.js:32
+msgid "Computer"
+msgstr "Computer"
+
+#. Translators: Where the TV is, seen from the computer screen: above it
+#: src/prefs/desktop.js:57
+msgid "Above"
+msgstr "Boven"
+
+#. Translators: Where the TV is, seen from the computer screen: to the left of it
+#: src/prefs/desktop.js:59
+msgid "Left"
+msgstr "Links"
+
+#. Translators: Where the TV is, seen from the computer screen: to the right of it
+#: src/prefs/desktop.js:61
+msgid "Right"
+msgstr "Rechts"
+
+#. Translators: Where the TV is, seen from the computer screen: below it
+#: src/prefs/desktop.js:63
+msgid "Below"
+msgstr "Onder"
+
+#: src/prefs/details.js:13 src/ui/views/list.js:19 src/ui/views/list.js:36
+msgid "Copy TV Details"
+msgstr "Tv-gegevens kopiëren"
+
+#: src/prefs/details.js:15
+msgid ""
+"For reporting a problem with the TV you used last. The name you gave it "
+"stays out."
+msgstr ""
+"Om een probleem te melden met de laatst gebruikte tv. De naam die u de tv "
+"gaf, staat er niet bij."
+
+#: src/prefs/details.js:16
+msgid "For reporting a problem. Cast to a TV first."
+msgstr "Om een probleem te melden. Cast eerst naar een tv."
+
+#. Translators: The details of the TV are in the clipboard now
+#: src/prefs/details.js:25 src/ui/views/list.js:69
+msgid "Copied"
+msgstr "Gekopieerd"
+
+#: src/prefs/privacy.js:13
+msgid "Sound and Privacy"
+msgstr "Geluid en privacy"
+
+#: src/prefs/privacy.js:26
+msgid "Play sound on"
+msgstr "Geluid afspelen op"
+
+#: src/prefs/privacy.js:27
+msgid "You can switch while casting"
+msgstr "U kunt tijdens het casten wisselen"
+
+#. Translators: Where the sound plays
+#: src/prefs/privacy.js:30
+msgid "TV"
+msgstr "Tv"
+
+#: src/prefs/privacy.js:47
+msgid "Mute notifications during a copy of the screen"
+msgstr "Meldingen dempen tijdens een kopie van het scherm"
+
+#: src/prefs/privacy.js:48
+msgid "So nobody reads your messages on the TV"
+msgstr "Zodat niemand uw berichten op de tv leest"
+
+#: src/prefs/receiver.js:13
+msgid "Cast app ID, empty for the built-in one"
+msgstr "Cast-app-ID, leeg voor de ingebouwde"
+
+#: src/prefs/receiver.js:18
+msgid ""
+"That is not an app ID. It has eight characters: digits and the letters A to "
+"F."
+msgstr ""
+"Dat is geen app-ID. Een app-ID heeft acht tekens: cijfers en de letters A "
+"tot en met F."
+
+#: src/prefs/receiver.js:43
+msgid "Use DashCast"
+msgstr "DashCast gebruiken"
+
+#: src/prefs/receiver.js:44
+msgid ""
+"Only if the Screenlob app stops working on your TV. DashCast is somebody "
+"else’s app."
+msgstr ""
+"Alleen als de Screenlob-app niet meer werkt op uw tv. DashCast is een app "
+"van iemand anders."
+
+#: src/prefs/tvs.js:23
+msgid "Remembered TVs"
+msgstr "Onthouden tv’s"
+
+#: src/prefs/tvs.js:24
+msgid "What one click on the TV shows"
+msgstr "Wat één klik op de tv toont"
+
+#: src/prefs/tvs.js:27
+msgid "None yet"
+msgstr "Nog geen"
+
+#: src/prefs/tvs.js:28
+msgid "A TV appears here when you cast to it with “Remember my choice” on"
+msgstr ""
+"Een tv verschijnt hier wanneer u ernaar cast met ‘Mijn keuze onthouden’ "
+"ingeschakeld"
+
+#: src/prefs/tvs.js:72
+msgid "Forget This TV"
+msgstr "Deze tv vergeten"
+
+#. Translators: What the TV shows: a new, empty desktop next to the computer screen
+#: src/prefs/tvs.js:80 src/ui/texts.js:15
+msgid "Extra desktop"
+msgstr "Extra bureaublad"
+
+#: src/prefs/tvs.js:81 src/ui/texts.js:17
+msgid "Copy of the screen"
+msgstr "Kopie van het scherm"
+
+#. Translators: What the TV shows: a single window of one app
+#: src/prefs/tvs.js:82 src/ui/texts.js:20
+msgid "One window"
+msgstr "Eén venster"
+
+#: src/prefs/tvs.js:83
+msgid "Ask every time"
+msgstr "Elke keer vragen"
+
+#: src/prefs/tvs.js:86 src/ui/menu.js:233
+msgid "What to show?"
+msgstr "Wat wilt u tonen?"
+
+#: src/prefs/tvs.js:128 src/ui/menu.js:228
+msgid "What are you casting?"
+msgstr "Wat cast u?"
+
+#: src/ui/menu.js:225 src/ui/tile.js:34 src/ui/tile.js:91
+msgid "Enter the PIN"
+msgstr "Voer de pincode in"
+
+#: src/ui/menu.js:226
+msgid "Connection lost"
+msgstr "Verbinding verbroken"
+
+#. Translators: Title of a list of ways to send the picture; the name of the TV is below
+#: src/ui/menu.js:230
+msgid "Connection"
+msgstr "Verbinding"
+
+#: src/ui/menu.js:234
+msgid "Which window?"
+msgstr "Welk venster?"
+
+#: src/ui/menu.js:235 src/ui/tile.js:22
+msgid "Choose a TV"
+msgstr "Kies een tv"
+
+#: src/ui/menu.js:250
+msgid "Casting could not start. Try again."
+msgstr "Casten kon niet worden gestart. Probeer het opnieuw."
+
+#: src/ui/menu.js:283
+#, javascript-format
+msgid "%s cannot be found. Check that it is on."
+msgstr "%s is niet gevonden. Controleer of het apparaat aanstaat."
+
+#: src/ui/texts.js:35
+msgid "Looking for the TV…"
+msgstr "Tv zoeken…"
+
+#: src/ui/texts.js:37
+msgid "Opening the picture on the TV…"
+msgstr "Beeld openen op de tv…"
+
+#: src/ui/texts.js:39
+msgid "Waiting for the picture…"
+msgstr "Wachten op het beeld…"
+
+#: src/ui/texts.js:59
+#, javascript-format
+msgid "Could not connect to %s. Your windows are on the computer screen."
+msgstr ""
+"Kan geen verbinding maken met %s. Uw vensters staan op het computerscherm."
+
+#: src/ui/texts.js:60
+#, javascript-format
+msgid "Could not connect to %s."
+msgstr "Kan geen verbinding maken met %s."
+
+#: src/ui/texts.js:62
+#, javascript-format
+msgid "%s did not accept the PIN."
+msgstr "%s heeft de pincode niet geaccepteerd."
+
+#: src/ui/texts.js:64
+#, javascript-format
+msgid "%s refused the connection."
+msgstr "%s heeft de verbinding geweigerd."
+
+#: src/ui/texts.js:68
+#, javascript-format
+msgid "This computer cannot prepare the picture for %s."
+msgstr "Deze computer kan het beeld voor %s niet voorbereiden."
+
+#: src/ui/texts.js:70
+msgid "GNOME did not allow the screen to be captured."
+msgstr "GNOME stond niet toe dat het scherm werd opgenomen."
+
+#: src/ui/texts.js:72
+#, javascript-format
+msgid "Casting was ended on %s."
+msgstr "Het casten is beëindigd op %s."
+
+#: src/ui/texts.js:74
+#, javascript-format
+msgid "The picture could not be sent to %s."
+msgstr "Het beeld kon niet naar %s worden gestuurd."
+
+#: src/ui/texts.js:76
+msgid "The window you were showing has been closed."
+msgstr "Het getoonde venster is gesloten."
+
+#: src/ui/texts.js:78
+#, javascript-format
+msgid "Something went wrong while casting to %s."
+msgstr "Er ging iets mis tijdens het casten naar %s."
+
+#: src/ui/texts.js:84
+#, javascript-format
+msgid ""
+"%s could not open DashCast. Try another connection, or switch DashCast off "
+"in the casting settings."
+msgstr ""
+"%s kon DashCast niet openen. Probeer een andere verbinding of schakel "
+"DashCast uit in de castinstellingen."
+
+#: src/ui/texts.js:86
+#, javascript-format
+msgid ""
+"%s could not open the Screenlob app. Try another connection, or check the "
+"app ID in the casting settings."
+msgstr ""
+"%s kon de Screenlob-app niet openen. Probeer een andere verbinding of "
+"controleer de app-ID in de castinstellingen."
+
+#: src/ui/texts.js:87
+#, javascript-format
+msgid "%s could not open the Screenlob app. Try another connection."
+msgstr "%s kon de Screenlob-app niet openen. Probeer een andere verbinding."
+
+#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+#: src/ui/texts.js:105
+#, javascript-format
+msgid "%s did not work. Still using %s."
+msgstr "%s werkte niet. Nog steeds in gebruik: %s."
+
+#: src/ui/texts.js:109
+msgid "The PIN was wrong."
+msgstr "De pincode was onjuist."
+
+#: src/ui/texts.js:111
+msgid "Switch DashCast off in the casting settings."
+msgstr "Schakel DashCast uit in de castinstellingen."
+
+#: src/ui/texts.js:113
+msgid "Check the app ID in the casting settings."
+msgstr "Controleer de app-ID in de castinstellingen."
+
+#: src/ui/texts.js:120
+msgid "Measuring the picture…"
+msgstr "Beeld meten…"
+
+#. Translators: Frames per second
+#: src/ui/texts.js:123
+#, javascript-format
+msgid "%d fps"
+msgstr "%d fps"
+
+#. Translators: Milliseconds from the computer screen to the network
+#: src/ui/texts.js:125
+#, javascript-format
+msgid "about %d ms delay"
+msgstr "ongeveer %d ms vertraging"
+
+#: src/ui/texts.js:133
+msgid "No casting engine"
+msgstr "Geen castprogramma"
+
+#: src/ui/texts.js:134
+msgid ""
+"It is a separate program that finds TVs and sends the picture. Install it "
+"and try again."
+msgstr ""
+"Dit is een apart programma dat tv’s vindt en het beeld verstuurt. Installeer "
+"het en probeer het opnieuw."
+
+#: src/ui/texts.js:138
+msgid "Versions do not match"
+msgstr "Versies komen niet overeen"
+
+#: src/ui/texts.js:139
+msgid "Update both this extension and the casting engine, then try again."
+msgstr ""
+"Werk zowel deze uitbreiding als het castprogramma bij en probeer het opnieuw."
+
+#: src/ui/texts.js:143
+msgid "Casting engine stopped"
+msgstr "Castprogramma gestopt"
+
+#: src/ui/texts.js:144
+msgid "Your windows and settings are safe. Try again to start it."
+msgstr ""
+"Uw vensters en instellingen zijn veilig. Probeer het opnieuw te starten."
+
+#. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
+#: src/ui/tile.js:21
+msgid "Cast"
+msgstr "Casten"
+
+#: src/ui/tile.js:33 src/ui/tile.js:90 src/ui/views/connect.js:28
+msgid "Connecting…"
+msgstr "Verbinden…"
+
+#: src/ui/tile.js:35 src/ui/tile.js:92
+msgid "Reconnecting…"
+msgstr "Opnieuw verbinden…"
+
+#. Translators: Nothing is being cast; under “Cast” in Quick Settings
+#: src/ui/tile.js:43
+msgid "Off"
+msgstr "Uit"
+
+#. Translators: Short name on a narrow button: an extra desktop on the TV
+#: src/ui/views/casting.js:24
+msgid "Desktop"
+msgstr "Bureaublad"
+
+#. Translators: Short name on a narrow button: a copy of the computer screen on the TV. A noun
+#: src/ui/views/casting.js:26
+msgid "Copy"
+msgstr "Kopie"
+
+#. Translators: Short name on a narrow button: one window on the TV
+#: src/ui/views/casting.js:28
+msgid "Window"
+msgstr "Venster"
+
+#: src/ui/views/casting.js:35
+msgid "That did not work. Try again."
+msgstr "Dat werkte niet. Probeer het opnieuw."
+
+#. Translators: Button: try the other connection that was just suggested
+#: src/ui/views/casting.js:51
+msgid "Try"
+msgstr "Proberen"
+
+#. Translators: Button: stay with the connection in use
+#: src/ui/views/casting.js:53
+msgid "Keep"
+msgstr "Behouden"
+
+#: src/ui/views/casting.js:58 src/ui/views/connect.js:23
+msgid "Stop Casting"
+msgstr "Stoppen met casten"
+
+#: src/ui/views/casting.js:114 src/ui/views/casting.js:157
+msgid "Click to switch"
+msgstr "Klik om te wisselen"
+
+#: src/ui/views/casting.js:116
+msgid "Not available with this connection"
+msgstr "Niet beschikbaar met deze verbinding"
+
+#: src/ui/views/casting.js:118
+msgid "The TV refused. Click to try again"
+msgstr "De tv weigerde. Klik om opnieuw te proberen"
+
+#. Translators: Where the sound plays now
+#: src/ui/views/casting.js:123
+msgid "Sound: computer"
+msgstr "Geluid: computer"
+
+#: src/ui/views/casting.js:123
+msgid "Sound: TV"
+msgstr "Geluid: tv"
+
+#: src/ui/views/casting.js:137
+msgid "Click to change"
+msgstr "Klik om te wijzigen"
+
+#. Translators: %s is another way to send the picture, such as “AirPlay”
+#: src/ui/views/casting.js:145
+#, javascript-format
+msgid "Is the picture falling behind? Try connecting through %s."
+msgstr "Loopt het beeld achter? Probeer verbinding te maken via %s."
+
+#: src/ui/views/casting.js:154
+msgid "Notifications: muted"
+msgstr "Meldingen: gedempt"
+
+#: src/ui/views/casting.js:154
+msgid "Notifications: on"
+msgstr "Meldingen: aan"
+
+#: src/ui/views/casting.js:156
+msgid "Do Not Disturb is on"
+msgstr "‘Niet storen’ staat aan"
+
+#: src/ui/views/choose.js:23
+msgid "An empty screen to drag windows to"
+msgstr "Een leeg scherm om vensters naartoe te slepen"
+
+#: src/ui/views/choose.js:24
+msgid "The same as on the computer"
+msgstr "Hetzelfde als op de computer"
+
+#: src/ui/views/choose.js:25
+msgid "Everything else stays private"
+msgstr "Al het andere blijft privé"
+
+#: src/ui/views/choose.js:36
+msgid "Remember my choice"
+msgstr "Mijn keuze onthouden"
+
+#: src/ui/views/choose.js:40 src/ui/views/choose.js:65
+#: src/ui/views/choose.js:94 src/ui/views/choose.js:125
+msgid "Back"
+msgstr "Terug"
+
+#: src/ui/views/choose.js:51
+msgid "No windows are open. Open one and come back here."
+msgstr "Er zijn geen vensters open. Open er een en kom hier terug."
+
+#. Translators: Next to “Work” and “Film”: the user decides how to connect
+#: src/ui/views/choose.js:88
+msgid "Manual"
+msgstr "Handmatig"
+
+#: src/ui/views/choose.js:89
+msgid "Choose the connection yourself"
+msgstr "Kies zelf de verbinding"
+
+#: src/ui/views/choose.js:113
+msgid "Same TV, another way to send the picture."
+msgstr "Dezelfde tv, een andere manier om het beeld te sturen."
+
+#: src/ui/views/connect.js:38
+msgid "PIN from the TV"
+msgstr "Pincode van de tv"
+
+#: src/ui/views/connect.js:72
+msgid "The TV is showing four digits. You only have to type them once."
+msgstr "De tv toont vier cijfers. U hoeft ze maar één keer in te voeren."
+
+#: src/ui/views/connect.js:76
+msgid "That is not the right PIN. Try again."
+msgstr "Dat is niet de juiste pincode. Probeer het opnieuw."
+
+#: src/ui/views/connect.js:83
+msgid "Checking the PIN…"
+msgstr "Pincode controleren…"
+
+#: src/ui/views/connect.js:110
+msgid "Time left"
+msgstr "Resterende tijd"
+
+#: src/ui/views/connect.js:112
+msgid "Try Now"
+msgstr "Nu proberen"
+
+#. Translators: Button: stop trying to get the TV back
+#: src/ui/views/connect.js:116
+msgid "Stop"
+msgstr "Stoppen"
+
+#: src/ui/views/connect.js:123
+msgid "Connecting again…"
+msgstr "Opnieuw verbinding maken…"
+
+#: src/ui/views/connect.js:128
+#, javascript-format
+msgid "%d second left."
+msgid_plural "%d seconds left."
+msgstr[0] "Nog %d seconde."
+msgstr[1] "Nog %d seconden."
+
+#: src/ui/views/connect.js:130
+msgid "Your windows are safe."
+msgstr "Uw vensters zijn veilig."
+
+#: src/ui/views/connect.js:144
+msgid "Try Again"
+msgstr "Opnieuw proberen"
+
+#: src/ui/views/connect.js:157
+msgid "Screenlob was updated. Log out and back in to finish."
+msgstr "Screenlob is bijgewerkt. Meld u af en weer aan om te voltooien."
+
+#: src/ui/views/list.js:20
+msgid "Looking for TVs…"
+msgstr "Tv’s zoeken…"
+
+#: src/ui/views/list.js:22
+msgid "Make sure the TV is on and on the same network as this computer."
+msgstr ""
+"Controleer of de tv aanstaat en op hetzelfde netwerk zit als deze computer."
+
+#: src/ui/views/list.js:27
+msgid "Casting Settings"
+msgstr "Castinstellingen"
+
+#. Translators: %s is what the TV shows, such as “Extra desktop”
+#: src/ui/views/list.js:80
+#, javascript-format
+msgid "Remembered: %s"
+msgstr "Onthouden: %s"
+
+#. Translators: Under the name of a TV: this kind may not work well yet
+#: src/ui/views/list.js:83
+msgid "Experimental"
+msgstr "Experimenteel"
+
+#: src/ui/views/list.js:89
+msgid "Will ask for a PIN the first time"
+msgstr "Vraagt de eerste keer om een pincode"
+
+#. Translators: Under the name of a TV: one click and it can be used
+#: src/ui/views/list.js:91
+msgid "Ready"
+msgstr "Gereed"

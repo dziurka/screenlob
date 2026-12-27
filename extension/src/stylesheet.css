@@ -5,6 +5,8 @@
  * the Shell has no class for a red button, so it uses GNOME's own red.
  */
 
+.quick-toggle-menu .header .screenlob-long-title { font-size: 1.05em; }
+
 .screenlob-list { max-height: 24em; }
 
 .screenlob-row { padding-top: 9px; padding-bottom: 9px; spacing: 12px; }

@@ -10,9 +10,13 @@ import time
 
 import driver
 import real
-from real import state, wait_state
+from real import state, wait_for_tv, wait_state
 
 tv = real.pretend_tv()
+
+
+def scales(shell):
+    return shell.js('Main.layoutManager.monitors.map((_m, i) => global.display.get_monitor_scale(i))')
 
 
 def monitors(shell):
@@ -35,6 +39,24 @@ def test_tile_before_and_after_the_tv(shell):
     tv.switch_on()
     shell.see('Pretend TV', 10)
     assert state(shell)['state'] == 'idle'
+
+
+def test_scale(shell):
+    """GNOME gives the extra desktop what was chosen in the preferences."""
+    shell.setting('scale', '1.25')
+    shell.click('Pretend TV')
+    wait_state(shell, 'casting', protocol='web', purpose='work')
+    shell.wait(lambda: 1.25 in scales(shell), f'the scale: {scales(shell)}')
+    shell.click('Copy of the screen')
+    wait_state(shell, 'casting', mode='mirror')
+    shell.setting('scale', '2')
+    shell.click('Extra desktop')
+    shell.wait(lambda: 2 in scales(shell), 'the other scale')
+    shell.setting('scale', '0')
+    shell.click('Stop Casting')
+    wait_state(shell, 'stopped', reason='user')
+    shell.see('Choose a TV')
+    wait_for_tv(shell)
 
 
 def test_work(shell):

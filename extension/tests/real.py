@@ -8,7 +8,7 @@ from pathlib import Path
 import driver
 
 sys.path.insert(0, str(driver.ROOT.parent / 'packaging/tests'))
-from tvs import Tv  # noqa: E402
+from tvs import CAST, Tv  # noqa: E402
 
 ENGINE = Path(os.environ['ENGINE']).resolve()
 PROFILE = driver.DIR / 'browser'
@@ -43,3 +43,9 @@ def wait_state(shell, wanted, seconds=30, **more):
         shell.wait(check, wanted, seconds)
     except AssertionError as error:
         raise AssertionError(f'{error}\n  engine: {state(shell)}') from None
+
+
+def wait_for_tv(shell):
+    """It serves one visitor and starts again."""
+    listening = f':{CAST:04X} 00000000:0000 0A'
+    shell.wait(lambda: listening in Path('/proc/net/tcp').read_text(), 'the TV')

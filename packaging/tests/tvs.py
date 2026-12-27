@@ -43,9 +43,10 @@ class Tv:
     """One TV that speaks both Cast and AirPlay, and can be switched off."""
 
     def __init__(self, title='Pretend TV', cast=True, airplay=False, browser=None,
-                 takes_sound=True, lacks_app=None):
+                 takes_sound=True, lacks_app=None, says_nothing=False):
         self.takes_sound = takes_sound
         self.lacks_app = lacks_app      # the ID of an app this TV cannot open
+        self.says_nothing = says_nothing        # not even that it cannot
         self.browser = browser
         self.log = DIR / 'tv.log'
         self.log.touch()
@@ -74,10 +75,13 @@ class Tv:
                         refuse = "NOT_FOUND"
                     print("asked for", body["appId"], refuse or "", flush=True)
                     if refuse:
+                        if {self.says_nothing}:
+                            continue
                         reply({{"type": "LAUNCH_ERROR", "requestId": rid, "reason": refuse}})""")
         script = DIR / 'fake_tv.py'
         script.write_text(code)
-        command = [sys.executable, script, '--address', ADDRESS, '--port', str(CAST)]
+        # A real one is there again at once, also when only the purpose changes.
+        command = [sys.executable, script, '--address', ADDRESS, '--port', str(CAST), '--again']
         return command + (['--browser', self.browser] if self.browser else [])
 
     def airplay(self):

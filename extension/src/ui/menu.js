@@ -235,6 +235,12 @@ export class CastMenu {
             list: [_('Choose a TV'), ''],
         };
         this._menu.setHeader(stateIcon(state), ...headers[name]);
+        // A sentence, which GNOME would cut off in some languages.
+        const title = this._menu._headerTitle;
+        if (name === 'problem')
+            title?.add_style_class_name('screenlob-long-title');
+        else
+            title?.remove_style_class_name('screenlob-long-title');
     }
 
     _listProblem() {
