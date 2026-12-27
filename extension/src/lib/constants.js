@@ -27,7 +27,7 @@ export const StateField = {
     SUGGESTED: 'suggested',
 };
 
-/** Where install.sh puts the engine, its licences and the script that removes it all. */
+/** Where install.sh puts the engine, its licenses and the script that removes it all. */
 export const INSTALL_DIR = ['.local', 'lib', 'screenlob'];
 
 /** What a TV can show. */

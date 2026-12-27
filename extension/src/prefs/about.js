@@ -21,7 +21,7 @@ const OTHERS = [
     ['Open Screen', 'https://chromium.googlesource.com/openscreen/', 'LICENSE-openscreen'],
 ];
 
-/** The list of every library, with the licences in full; made for the engine. */
+/** The list of every library, with the licenses in full; made for the engine. */
 const CREDITS = 'credits.txt';
 
 export function aboutGroup(settings, metadata, window, detailsRow) {
@@ -42,9 +42,9 @@ export function aboutGroup(settings, metadata, window, detailsRow) {
     const credits = installedText(CREDITS);
     if (credits) {
         group.add(linkRow({
-            title: _('Open-Source Licences'),
+            title: _('Open-Source Licenses'),
             subtitle: _('Everything Screenlob is built from'),
-            onClick: () => textDialog(_('Open-Source Licences'), credits).present(window),
+            onClick: () => textDialog(_('Open-Source Licenses'), credits).present(window),
         }));
     }
 
@@ -63,7 +63,14 @@ function linkRow({title, subtitle, onClick}) {
 
 function aboutDialog(metadata) {
     const engine = installedText('ENGINE-VERSION');
-    const description = _('Shows your screen, an extra desktop or a single window on a TV, straight from Quick Settings.');
+    const about = [
+        _('Shows your screen, an extra desktop or a single window on a TV, straight from Quick Settings.'),
+        _('Screenlob is for showing your own screen on your own devices. It does not play or unlock protected films.'),
+        _('Cast only on a network you trust. Screenlob does not check that a TV is genuine, so another device on the same network could pretend to be your TV and receive your picture and sound.'),
+    ];
+    if (engine)
+        // Translators: %s is the version of the program that sends the picture
+        about.push(_('Casting engine: %s').format(engine));
     const dialog = new Adw.AboutDialog({
         application_name: metadata.name,
         application_icon: 'screenlob-off-symbolic',
@@ -73,11 +80,14 @@ function aboutDialog(metadata) {
         copyright: `© 2026 ${AUTHOR}`,
         license_type: Gtk.License.GPL_3_0_ONLY,
         website: metadata.url,
-        comments: engine
-            ? `${description}\n\n${_('Casting engine: %s').format(engine)}` : description,
+        comments: about.join('\n\n'),
     });
-    dialog.add_legal_section(_('Trademarks'), null, Gtk.License.CUSTOM,
-        _('Screenlob is an independent project, not affiliated with or endorsed by Google, Apple or Samsung. Google Cast and Chromecast are trademarks of Google LLC. AirPlay is a trademark of Apple Inc. Samsung is a trademark of Samsung Electronics Co., Ltd.'));
+    const notices = [
+        _('Screenlob is an independent project. It is not affiliated with, authorized or endorsed by Google, Apple or Samsung.'),
+        _('Google Cast and Chromecast are trademarks of Google LLC. AirPlay and Apple TV are trademarks of Apple Inc. Samsung is a trademark of Samsung Electronics Co., Ltd. GNOME is a trademark of the GNOME Foundation.'),
+        _('This program comes with absolutely no warranty.'),
+    ];
+    dialog.add_legal_section(_('Notices'), null, Gtk.License.CUSTOM, notices.join('\n\n'));
     for (const [name, url, file] of OTHERS) {
         const text = installedText(file);
         if (text) {

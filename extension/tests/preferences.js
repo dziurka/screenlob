@@ -157,7 +157,7 @@ async function test() {
 }
 
 const buttonOf = widget => [...walk(widget)].find(w => w instanceof Gtk.Button);
-/** About, the licences, removal: the last three rows. */
+/** About, the licenses, removal: the last three rows. */
 const at = index => [...walk()].filter(w => w instanceof Adw.ActionRow).slice(-3)[index];
 async function aboutPage(index) {
     at(0).activate();
@@ -197,7 +197,7 @@ const SCREENS = {
     about: () => at(0).activate(),
     details: () => aboutPage(0),
     legal: () => aboutPage(-1),
-    licences: () => at(1).activate(),
+    licenses: () => at(1).activate(),
     remove: () => buttonOf(at(2)).emit('clicked'),
 };
 

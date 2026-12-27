@@ -28,6 +28,7 @@ function positionPicker(settings) {
         valign: Gtk.Align.CENTER,
     });
     grid.attach(new Gtk.Label({
+        // Translators: The computer screen, in the middle of the four places for the TV
         label: _('Computer'),
         css_classes: ['dim-label'],
         margin_start: 6,
@@ -35,9 +36,13 @@ function positionPicker(settings) {
     }), 1, 1, 1, 1);
 
     const places = [
+        // Translators: Where the TV is, seen from the computer screen: above it
         ['above', _('Above'), 1, 0],
+        // Translators: Where the TV is, seen from the computer screen: to the left of it
         ['left', _('Left'), 0, 1],
+        // Translators: Where the TV is, seen from the computer screen: to the right of it
         ['right', _('Right'), 2, 1],
+        // Translators: Where the TV is, seen from the computer screen: below it
         ['below', _('Below'), 1, 2],
     ];
     let first = null;

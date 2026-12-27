@@ -67,7 +67,8 @@ TVS = {
 }
 
 # Not every TV tells.
-MODELS = {'living': {'model': 'Example QE55', 'software': '1.2.3'}}
+MODELS = {'living': {'model': 'Example QE55', 'software': '1.2.3'},
+          'flaky': {'model': 'AppleTV0,0'}}
 
 # This one fails when it is chosen during a cast.
 BROKEN = ('living', 'airplay')

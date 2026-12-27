@@ -17,6 +17,7 @@ export const CastTile = GObject.registerClass(
 class ScreenlobTile extends QuickMenuToggle {
     _init(caster, muter, actions) {
         super._init({
+            // Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
             title: _('Cast'),
             menuButtonAccessibleName: _('Choose a TV'),
         });
@@ -38,6 +39,7 @@ class ScreenlobTile extends QuickMenuToggle {
             checked: active,
             gicon: stateIcon(state),
             // When off, the TV that one click would start, if it is there.
+            // Translators: Nothing is being cast; under “Cast” in Quick Settings
             subtitle: subtitles[state.state] ?? this._oneClickTv?.name ?? _('Off'),
         });
         this.castMenu.sync();

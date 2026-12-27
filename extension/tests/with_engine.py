@@ -54,6 +54,8 @@ def test_start(shell):
 
 
 def test_tile_before_and_after_the_tv(shell):
+    # Our own app needs Google's library, and there is no internet here.
+    shell.setting('use-dashcast', 'true')
     shell.setting('remembered-tvs', "{'cast-1': ('Pretend TV', 'desktop')}")
     shell.js('T.qs.menu.open()')
     time.sleep(2)

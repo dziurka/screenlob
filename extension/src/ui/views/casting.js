@@ -20,8 +20,11 @@ export class CastingView extends View {
         this._muter = muter;
 
         const shortNames = {
+            // Translators: Short name on a narrow button: an extra desktop on the TV
             [Mode.DESKTOP]: _('Desktop'),
+            // Translators: Short name on a narrow button: a copy of the computer screen on the TV. A noun
             [Mode.MIRROR]: _('Copy'),
+            // Translators: Short name on a narrow button: one window on the TV
             [Mode.WINDOW]: _('Window'),
         };
         this._modeButtons = new Map(Object.values(Mode).map(mode =>
@@ -59,7 +62,7 @@ export class CastingView extends View {
         const {mode} = this._caster.state;
         for (const [name, actor] of this._modeButtons) {
             actor.checked = name === mode;
-            // The Shell's accent colour for the chosen one.
+            // The Shell's accent color for the chosen one.
             if (actor.checked)
                 actor.add_style_class_name('default');
             else
@@ -115,6 +118,7 @@ export class CastingView extends View {
 
         this._sound.setIcon(soundIcon(onComputer ? 'computer' : 'tv'));
         this._sound.setTexts(
+            // Translators: Where the sound plays now
             onComputer ? _('Sound: computer') : _('Sound: TV'),
             explanation);
         this._sound.setSensitive(hasSound);
@@ -127,7 +131,7 @@ export class CastingView extends View {
     }
 
     _updateConnection() {
-        const {choice, currentTv, hasChoice, receiver, state, suggestion} = this._caster;
+        const {changeFailed, choice, currentTv, hasChoice, receiver, state, suggestion} = this._caster;
         const {purposeFailed} = state;
         // Within one purpose, or between two connections, the connection is the news.
         const names = purposeFailed && purposeFailed !== choice
@@ -142,7 +146,7 @@ export class CastingView extends View {
 
         this._connection.visible = hasChoice;
         this._connection.setTexts(choiceName(_, choice),
-            state.protocolFailed ? failure.join('\n') : _('Click to change'));
+            changeFailed ? failure.join('\n') : _('Click to change'));
 
         this._suggestion.visible = this._answers.visible = !!suggestion;
         // Translators: %s is another way to send the picture, such as “AirPlay”

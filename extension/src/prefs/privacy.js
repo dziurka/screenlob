@@ -26,7 +26,9 @@ function soundRow(settings) {
         title: _('Play sound on'),
         subtitle: _('You can switch while casting'),
         choices: [
+            // Translators: Where the sound plays
             ['tv', _('TV')],
+            // Translators: Where the sound plays
             ['computer', _('Computer')],
         ],
         value: settings.get_string('sound'),

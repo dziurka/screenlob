@@ -11,10 +11,12 @@ import {DASHCAST} from '../lib/receiver.js';
 export function modeName(mode) {
     switch (mode) {
     case Mode.DESKTOP:
+        // Translators: What the TV shows: a new, empty desktop next to the computer screen
         return _('Extra desktop');
     case Mode.MIRROR:
         return _('Copy of the screen');
     case Mode.WINDOW:
+        // Translators: What the TV shows: a single window of one app
         return _('One window');
     default:
         return '';
@@ -82,8 +84,7 @@ function receiverText(receiver) {
         return _('%s could not open DashCast. Try another connection, or switch DashCast off in the casting settings.');
     if (receiver)
         return _('%s could not open the Screenlob app. Try another connection, or check the app ID in the casting settings.');
-    // Which app is built in, only the engine knows.
-    return _('%s could not open the app that shows the picture. Try another connection.');
+    return _('%s could not open the Screenlob app. Try another connection.');
 }
 
 /** @param {?object} quality - see parseQuality() */

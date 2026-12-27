@@ -11,6 +11,8 @@ tv = Tv('Pretend TV', browser=f'firefox --headless --no-remote --profile {PROFIL
 def test_install(shell):
     package.browser_profile(PROFILE)
     package.install(shell)
+    # Our own app needs Google's library, and there is no internet here.
+    shell.setting('use-dashcast', 'true')
     tv.switch_on()
 
 

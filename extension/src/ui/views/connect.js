@@ -118,6 +118,7 @@ export class ReconnectingView extends View {
         this._retry = button(_('Try Now'), onRetry, 'default');
         this.add(buttonRow(
             this._retry,
+            // Translators: Button: stop trying to get the TV back
             button(_('Stop'), onStop)));
 
         this.update();

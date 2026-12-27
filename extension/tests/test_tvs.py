@@ -10,6 +10,8 @@ LIVING = {'device': 'living', 'mode': 'desktop', 'sound': 'tv', 'protocol': 'web
 def test_start(shell):
     shell.start_engine()
     shell.open_menu()
+    shell.see('Experimental')       # the one that says it is an Apple TV
+    assert shell.menu().count('Experimental') == 1
     shell.click('Living Room TV')
     shell.click('Extra desktop')
     shell.casting()
@@ -23,6 +25,7 @@ def test_one_way(shell):
     assert shell.start_options()['purpose'] == 'work'
     assert 'Work' not in shell.menu() and 'Click to change' not in shell.menu()
     shell.stop_casting()
+    shell.see('Remembered: Extra desktop · Experimental')
 
 
 def test_only_what_the_tv_has(shell):
@@ -46,7 +49,9 @@ def test_pin_in_the_middle(shell):
         shell.pick('Manual: TV web browser', 'AirPlay')
         shell.see('Enter the PIN')
         leave()
-        shell.see('AirPlay did not work, back to TV web browser')
+        shell.see('Manual: TV web browser')
+        # Whoever has cancelled does not need to hear about it.
+        shell.see('AirPlay did not work, back to TV web browser' if sent else 'Click to change')
         assert shell.calls('SubmitPin')[-1] == [sent]
     assert len(shell.calls('Stop')) == stops, 'the cast has to go on'
     assert '"choice":"web"' in shell.connection('pin')
@@ -79,7 +84,7 @@ def test_app_on_the_tv(shell):
     texts = {
         '0123ABCD': 'could not open the Screenlob app. Try another connection, or check the app ID',
         'dashcast': 'could not open DashCast.',
-        None: 'could not open the app that shows the picture.',
+        None: 'could not open the Screenlob app. Try another connection.',
     }
     shell.click('Living Room TV')
     shell.see('Stop Casting')

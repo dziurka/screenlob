@@ -132,6 +132,7 @@ export class Updater {
             // Translators: %s is a version, such as “0.4.0”
             title: _('Screenlob %s is available').format(release.version),
             buttons: [
+                // Translators: Button: install the new version
                 [_('Update'), () => this._update(release).catch(logError)],
                 // Translators: Button: opens a page about the new version
                 [_('What’s New'), () => this._open(release.page)],

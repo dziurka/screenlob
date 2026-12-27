@@ -49,6 +49,6 @@ With the real engine and pretend TVs, on a network that ends in the computer:
 
 `tools/update-translations.sh` collects new texts into `po/`.
 
-## Licence
+## License
 
 GPL-3.0-only, see [LICENSE](LICENSE).

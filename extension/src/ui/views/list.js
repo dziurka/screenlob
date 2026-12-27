@@ -76,11 +76,18 @@ export class ListView extends View {
 
     _describe(tv) {
         const mode = this._caster.modeFor(tv.id);
-        if (mode)
-            return _('Remembered: %s').format(modeName(mode));
+        // Translators: %s is what the TV shows, such as “Extra desktop”
+        const remembered = mode ? _('Remembered: %s').format(modeName(mode)) : '';
+        if (/^Apple ?TV/.test(tv.model)) {
+            // Translators: Under the name of a TV: this kind may not work well yet
+            return [remembered, _('Experimental')].filter(text => text).join(' · ');
+        }
+        if (remembered)
+            return remembered;
         const protocols = Object.values(tv.protocols);
         if (protocols.length && protocols.every(protocol => protocol.needs_pairing))
             return _('Will ask for a PIN the first time');
+        // Translators: Under the name of a TV: one click and it can be used
         return _('Ready');
     }
 }

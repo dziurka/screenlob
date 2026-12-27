@@ -11,6 +11,8 @@ tv = Tv('Pretend TV', cast=True, airplay=True, takes_sound=False,
 
 def choose(shell, protocol):
     package.connect_by(shell, protocol)
+    # Our own app needs Google's library, and there is no internet here.
+    shell.setting('use-dashcast', 'true')
     driver.time.sleep(0.5)      # the running Shell has to notice
 
 

@@ -155,7 +155,7 @@ def main():
     shell.setting('cast-app-id', "'0123ABCD'")
     pretend_installed()
     for number, screen in enumerate(
-            ('top', 'bottom', 'tv', 'mode', 'connection', 'about', 'details', 'legal', 'licences', 'remove'), 17):
+            ('top', 'bottom', 'tv', 'mode', 'connection', 'about', 'details', 'legal', 'licenses', 'remove'), 17):
         show_preferences(shell, screen, f'{number}-preferences-{screen}')
     shell.engine.kill()
     shell.kill()

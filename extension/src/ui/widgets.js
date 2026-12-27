@@ -170,7 +170,7 @@ export function paragraph(text = '', styleClass = 'screenlob-text') {
 /**
  * @param {string} label
  * @param {Function} onClick
- * @param {string} [styleClass] - "default" for the accent colour
+ * @param {string} [styleClass] - "default" for the accent color
  */
 export function button(label, onClick, styleClass = '') {
     const actor = new St.Button({

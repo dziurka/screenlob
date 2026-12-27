@@ -48,6 +48,8 @@ export class Caster extends EventEmitter {
         // The suggestion that was taken / turned down during this cast.
         this._tried = null;
         this._kept = '';
+        // The change ended because the user left the question for a PIN.
+        this._cancelled = false;
         moveOldChoice(settings,
             [...rememberedTvs(settings).map(tv => tv.id), this._lastCast().id]);
 
@@ -200,12 +202,18 @@ export class Caster extends EventEmitter {
         const pending = {id, choice, tried};
         // Noted first: the news can come before the answer.
         this._pending = pending;
+        this._cancelled = false;
         const accepted = await this._ask(isPurpose(choice)
             ? this.engine.setPurpose(choice, tried || this._preferred(this.currentTv, choice))
             : this.engine.setProtocol(choice));
         if (!accepted && this._pending === pending)
             this._pending = null;
         return accepted;
+    }
+
+    /** Whether to tell that the last change did not work. */
+    get changeFailed() {
+        return !!this.state.protocolFailed && !this._cancelled;
     }
 
     /** What is in force now: a purpose, or the way the user has chosen. */
@@ -244,7 +252,10 @@ export class Caster extends EventEmitter {
 
     /** Leaves the question for a PIN: back to the old protocol, if there is one. */
     cancelPin() {
-        return this.switching ? this.engine.submitPin('') : this.engine.stop();
+        if (!this.switching)
+            return this.engine.stop();
+        this._cancelled = true;
+        return this.engine.submitPin('');
     }
 
     /** Whether the way we are connected can carry sound at all. */
@@ -302,6 +313,7 @@ export class Caster extends EventEmitter {
         if (!this.active) {
             this._pending = this._tried = null;
             this._kept = '';
+            this._cancelled = false;
         }
         if (!this._pending || this.state.state !== 'casting')
             return;
