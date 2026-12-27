@@ -8,6 +8,17 @@ export const ENGINE_PATH = '/org/screenlob/Engine1';
 /** The version of the D-Bus contract this extension understands. */
 export const ENGINE_VERSION = 1;
 
+/**
+ * What only newer engines have: changing the protocol during a cast, and
+ * telling how far connecting has come. All of it is optional.
+ */
+export const SET_PROTOCOL = 'SetProtocol';
+export const StateField = {
+    WANTED: 'protocol_wanted',
+    FAILED: 'protocol_failed',
+    STEP: 'step',
+};
+
 /** Where install.sh puts the engine, its licences and the script that removes it all. */
 export const INSTALL_DIR = ['.local', 'lib', 'screenlob'];
 

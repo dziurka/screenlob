@@ -4,11 +4,17 @@
 
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
+import {Spinner} from 'resource:///org/gnome/shell/ui/animation.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+import {waitingIcon} from './icons.js';
+
+const SPINNER_SIZE = 16;
 
 /** One screen of the menu. Clicking inside keeps the menu open. */
 export class View extends PopupMenu.PopupMenuSection {
@@ -52,7 +58,7 @@ export class ScrollingList extends View {
 /** A clickable row: icon, title and a quieter second line. */
 export const Row = GObject.registerClass(
 class ScreenlobRow extends PopupMenu.PopupBaseMenuItem {
-    _init({icon = null, title = '', subtitle = '', onClick}) {
+    _init({icon = null, title = '', subtitle = '', wrap = false, onClick}) {
         super._init({style_class: 'screenlob-row'});
 
         this._icon = new St.Icon({style_class: 'popup-menu-icon', gicon: icon});
@@ -65,7 +71,8 @@ class ScreenlobRow extends PopupMenu.PopupBaseMenuItem {
         });
         this.add_child(lines);
 
-        this._title = new St.Label();
+        // Titles from elsewhere can be endless, so only ours may wrap.
+        this._title = wrap ? paragraph('', '') : new St.Label();
         lines.add_child(this._title);
         this._subtitle = paragraph('', 'screenlob-subtitle');
         lines.add_child(this._subtitle);
@@ -84,8 +91,68 @@ class ScreenlobRow extends PopupMenu.PopupBaseMenuItem {
         this._subtitle.visible = subtitle !== '';
     }
 
+    /** For one row out of several: its icon is a tick, kept in place by the others. */
+    setChosen(chosen) {
+        this._icon.opacity = chosen ? 255 : 0;
+        if (chosen)
+            this.add_accessible_state(Atk.StateType.CHECKED);
+        else
+            this.remove_accessible_state(Atk.StateType.CHECKED);
+    }
+
     setIcon(icon) {
         this._icon.gicon = icon;
+    }
+});
+
+/**
+ * A spinner and one line about what is going on. It turns only while somebody
+ * can see it, and not at all for those who asked GNOME for less motion.
+ */
+export const Loader = GObject.registerClass(
+class ScreenlobLoader extends St.BoxLayout {
+    _init(text = '') {
+        super._init({style_class: 'screenlob-loader', x_expand: true});
+
+        this._spinner = new Spinner(SPINNER_SIZE, {hideOnStop: true});
+        this._spinner.y_align = Clutter.ActorAlign.CENTER;
+        this.add_child(this._spinner);
+        this._still = new St.Icon({
+            style_class: 'popup-menu-icon',
+            gicon: waitingIcon(),
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this.add_child(this._still);
+        this._label = paragraph(text, '');
+        this._label.y_align = Clutter.ActorAlign.CENTER;
+        this.add_child(this._label);
+
+        this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.interface'});
+        this._interface.connectObject('changed', () => this._sync(), this);
+        St.Settings.get().connectObject(
+            'notify::enable-animations', () => this._sync(), this);
+        this.connect('notify::mapped', () => this._sync());
+        this._sync();
+    }
+
+    set text(text) {
+        this._label.text = text;
+    }
+
+    get _wantsMotion() {
+        // GNOME has two switches, and the second one is new.
+        return St.Settings.get().enable_animations &&
+            !(this._interface.settings_schema.has_key('reduced-motion') &&
+              this._interface.get_string('reduced-motion') === 'reduce');
+    }
+
+    _sync() {
+        const moving = this._wantsMotion;
+        this._still.visible = !moving;
+        if (moving && this.mapped)
+            this._spinner.play();
+        else
+            this._spinner.stop();
     }
 });
 

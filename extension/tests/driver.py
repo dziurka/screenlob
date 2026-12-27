@@ -95,6 +95,12 @@ globalThis.T = {
         const i = T.ext._indicator;
         return i.visible ? [i._icon.gicon.file.get_basename(), i._label.text] : null;
     },
+    // null when there is no spinner to see, else whether it turns.
+    turning() {
+        const loader = walk(T.ext._tile.menu.actor)
+            .find(a => a.constructor.name.includes('ScreenlobLoader'));
+        return loader ? !!loader._spinner._playing : null;
+    },
     tile() {
         const t = T.ext._tile;
         return [t.gicon.file.get_basename(), t.subtitle, t.checked];
@@ -193,10 +199,10 @@ class Shell:
 
     # The fake engine
 
-    def start_engine(self):
+    def start_engine(self, *options):
         self.calls_path = DIR / 'engine.log'
         self.engine = subprocess.Popen(
-            [sys.executable, '-W', 'ignore', ROOT / 'tools/fake-engine.py'],
+            [sys.executable, '-W', 'ignore', ROOT / 'tools/fake-engine.py', *options],
             stdout=self.calls_path.open('w'))
         self.wait(lambda: 'ready' in self.calls_path.read_text(), 'the engine')
 
@@ -226,6 +232,9 @@ class Shell:
     def set_quality(self, **numbers):
         self.fake('SetQuality', GLib.Variant('(a{sv})', ({
             k: GLib.Variant('u', v) for k, v in numbers.items()},)))
+
+    def hide_tvs(self, *ids):
+        self.fake('SetHidden', GLib.Variant('(as)', (ids,)))
 
     # Settings
 

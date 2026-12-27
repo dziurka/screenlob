@@ -7,13 +7,13 @@ import St from 'gi://St';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Mode} from '../../lib/constants.js';
-import {modeIcon, notificationsIcon, soundIcon} from '../icons.js';
-import {modeName, qualityText} from '../texts.js';
+import {connectionIcon, modeIcon, notificationsIcon, soundIcon} from '../icons.js';
+import {modeName, protocolName, qualityText} from '../texts.js';
 import {button, buttonRow, paragraph, Row, View} from '../widgets.js';
 
 export class CastingView extends View {
-    /** @param {object} callbacks - onMode(mode) and onStop() */
-    constructor(caster, muter, {onMode, onStop}) {
+    /** @param {object} callbacks - onMode(mode), onConnection() and onStop() */
+    constructor(caster, muter, {onMode, onConnection, onStop}) {
         super();
         this._caster = caster;
         this._muter = muter;
@@ -35,6 +35,13 @@ export class CastingView extends View {
         this._notifications = new Row({onClick: () => this._muter.toggle()});
         this.addMenuItem(this._notifications);
 
+        this._connection = new Row({
+            icon: connectionIcon(),
+            wrap: true,
+            onClick: onConnection,
+        });
+        this.addMenuItem(this._connection);
+
         this._quality = this.add(paragraph());
 
         this.add(button(_('Stop Casting'), onStop, 'screenlob-stop'));
@@ -54,6 +61,7 @@ export class CastingView extends View {
         this._problem.visible = this._caster.refused;
         this._updateSound();
         this._updateNotifications(mode);
+        this._updateConnection();
         this.updateQuality();
     }
 
@@ -109,6 +117,22 @@ export class CastingView extends View {
         // Also when the TV has refused it: then this asks once more.
         const next = this._caster.state.sound === 'computer' ? 'tv' : 'computer';
         this._caster.setSound(next);
+    }
+
+    _updateConnection() {
+        const {engine, state, wantedProtocol} = this._caster;
+        const used = protocolName(state.protocol);
+        const automatic = used
+            ? _('Automatic (%s)').format(used) : _('Automatic');
+
+        this._connection.visible = engine.canSetProtocol;
+        this._connection.setTexts(
+            _('Connection: %s').format(
+                wantedProtocol ? protocolName(wantedProtocol) : automatic),
+            state.protocolFailed
+                ? _('%s did not work, back to %s').format(
+                    protocolName(state.protocolFailed), used)
+                : _('Click to change'));
     }
 
     _updateNotifications(mode) {

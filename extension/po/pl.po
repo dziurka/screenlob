@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 03:52+0100\n"
+"POT-Creation-Date: 2026-12-27 22:27+0100\n"
 "Language: pl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -12,7 +12,7 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 "
 "|| n%100>=20) ? 1 : 2);\n"
 
-#: src/extension.js:74
+#: src/extension.js:88
 msgid "The casting engine has stopped working."
 msgstr "Program do rzucania przestał działać."
 
@@ -23,6 +23,31 @@ msgstr "Rzucanie zakończone"
 #: src/lib/notifier.js:38
 msgid "Connect Again"
 msgstr "Połącz ponownie"
+
+#: src/lib/protocols.js:12 src/prefs/advanced.js:23 src/prefs/advanced.js:34
+#: src/ui/views/casting.js:122
+msgid "Automatic"
+msgstr "Automatycznie"
+
+#: src/lib/protocols.js:12
+msgid "Chooses by itself, aims for a small delay"
+msgstr "Sam dobiera, stawia na małe opóźnienie"
+
+#: src/lib/protocols.js:13
+msgid "TV web browser"
+msgstr "Przeglądarka telewizora"
+
+#: src/lib/protocols.js:13
+msgid "Smallest delay"
+msgstr "Najmniejsze opóźnienie"
+
+#: src/lib/protocols.js:14
+msgid "Smoother picture; asks for a code from the TV the first time"
+msgstr "Płynniejszy obraz, za pierwszym razem prosi o kod z telewizora"
+
+#: src/lib/protocols.js:15
+msgid "Works with most TVs, longer delay"
+msgstr "Najszersza zgodność, większe opóźnienie"
 
 #: src/prefs/about.js:27
 msgid "About Screenlob"
@@ -80,7 +105,7 @@ msgstr ""
 "telewizory razem z parowaniem. Jeśli teraz rzucasz obraz, rzucanie się "
 "zakończy."
 
-#: src/prefs/about.js:132 src/ui/views/connect.js:23 src/ui/views/connect.js:50
+#: src/prefs/about.js:132 src/ui/views/connect.js:24 src/ui/views/connect.js:56
 msgid "Cancel"
 msgstr "Anuluj"
 
@@ -125,10 +150,6 @@ msgstr "Rozdzielczość"
 msgid "A higher one can add delay"
 msgstr "Wyższa może zwiększyć opóźnienie"
 
-#: src/prefs/advanced.js:23 src/prefs/advanced.js:34 src/prefs/connection.js:17
-msgid "Automatic"
-msgstr "Automatycznie"
-
 #: src/prefs/advanced.js:31
 msgid "Bitrate"
 msgstr "Szybkość transmisji"
@@ -150,40 +171,20 @@ msgstr "Pokaż opóźnienie i liczbę klatek"
 msgid "In the menu, while casting"
 msgstr "W menu, podczas rzucania"
 
-#: src/prefs/connection.js:15
+#: src/prefs/connection.js:16
 msgid "Connection"
 msgstr "Sposób połączenia"
 
-#: src/prefs/connection.js:17
-msgid "Chooses by itself, aims for a small delay"
-msgstr "Sam dobiera, stawia na małe opóźnienie"
-
-#: src/prefs/connection.js:18
-msgid "TV web browser"
-msgstr "Przeglądarka telewizora"
-
-#: src/prefs/connection.js:18
-msgid "Smallest delay"
-msgstr "Najmniejsze opóźnienie"
-
-#: src/prefs/connection.js:19
-msgid "Smoother picture; asks for a code from the TV the first time"
-msgstr "Płynniejszy obraz, za pierwszym razem prosi o kod z telewizora"
-
-#: src/prefs/connection.js:20
-msgid "Works with most TVs, longer delay"
-msgstr "Najszersza zgodność, większe opóźnienie"
-
-#: src/prefs/connection.js:33
+#: src/prefs/connection.js:29
 #, javascript-format
 msgid "Picture only, no sound: %s"
 msgstr "Tylko obraz, bez dźwięku: %s"
 
-#: src/prefs/connection.js:35
+#: src/prefs/connection.js:31
 msgid "From the next cast on, if the TV supports it"
 msgstr "Od następnego rzucania, jeśli telewizor to obsługuje"
 
-#: src/prefs/connection.js:37
+#: src/prefs/connection.js:33
 msgid "Automatic aims for the smallest delay"
 msgstr "Automat dąży do najmniejszego opóźnienia"
 
@@ -262,15 +263,15 @@ msgstr ""
 "Telewizor pojawi się tutaj, gdy zaczniesz na niego rzucać z zaznaczonym "
 "„Zapamiętaj wybór”"
 
-#: src/prefs/tvs.js:61 src/ui/texts.js:12
+#: src/prefs/tvs.js:61 src/ui/texts.js:13
 msgid "Extra desktop"
 msgstr "Dodatkowy pulpit"
 
-#: src/prefs/tvs.js:62 src/ui/texts.js:14
+#: src/prefs/tvs.js:62 src/ui/texts.js:15
 msgid "Copy of the screen"
 msgstr "Kopia ekranu"
 
-#: src/prefs/tvs.js:63 src/ui/texts.js:16
+#: src/prefs/tvs.js:63 src/ui/texts.js:17
 msgid "One window"
 msgstr "Jedno okno"
 
@@ -282,109 +283,126 @@ msgstr "Pytaj za każdym razem"
 msgid "Forget This TV"
 msgstr "Zapomnij ten telewizor"
 
-#: src/ui/menu.js:191 src/ui/tile.js:32 src/ui/tile.js:86
-msgid "Connecting…"
-msgstr "Łączę…"
-
-#: src/ui/menu.js:192 src/ui/tile.js:33 src/ui/tile.js:87
+#: src/ui/menu.js:203 src/ui/tile.js:33 src/ui/tile.js:89
 msgid "Enter the PIN"
 msgstr "Podaj PIN"
 
-#: src/ui/menu.js:193
+#: src/ui/menu.js:204
 msgid "Connection lost"
 msgstr "Brak połączenia"
 
-#: src/ui/menu.js:196
+#: src/ui/menu.js:206
+msgid "How to connect?"
+msgstr "Jak się połączyć?"
+
+#: src/ui/menu.js:208
 msgid "What to show?"
 msgstr "Co pokazać?"
 
-#: src/ui/menu.js:197
+#: src/ui/menu.js:209
 msgid "Which window?"
 msgstr "Które okno?"
 
-#: src/ui/menu.js:198
+#: src/ui/menu.js:210
 msgid "Cast to a TV"
 msgstr "Rzuć na telewizor"
 
-#: src/ui/menu.js:206
+#: src/ui/menu.js:218
 msgid "Casting could not start. Try again."
 msgstr "Nie udało się zacząć rzucania. Spróbuj jeszcze raz."
 
-#: src/ui/texts.js:33
+#: src/ui/menu.js:232
+#, javascript-format
+msgid "%s cannot be found. Check that it is on."
+msgstr "Nie widać telewizora %s. Sprawdź, czy jest włączony."
+
+#: src/ui/texts.js:35
+msgid "Looking for the TV…"
+msgstr "Szukam telewizora…"
+
+#: src/ui/texts.js:37
+msgid "Opening the picture on the TV…"
+msgstr "Otwieram obraz na telewizorze…"
+
+#: src/ui/texts.js:39
+msgid "Waiting for the picture…"
+msgstr "Czekam na obraz…"
+
+#: src/ui/texts.js:56
 #, javascript-format
 msgid "Could not connect to %s. Your windows are on the computer screen."
 msgstr "Nie udało się połączyć z %s. Okna są na ekranie komputera."
 
-#: src/ui/texts.js:34
+#: src/ui/texts.js:57
 #, javascript-format
 msgid "Could not connect to %s."
 msgstr "Nie udało się połączyć z %s."
 
-#: src/ui/texts.js:36
+#: src/ui/texts.js:59
 #, javascript-format
 msgid "%s did not accept the PIN."
 msgstr "%s: telewizor nie przyjął PIN-u."
 
-#: src/ui/texts.js:38
+#: src/ui/texts.js:61
 #, javascript-format
 msgid "%s refused the connection."
 msgstr "%s: telewizor odrzucił połączenie."
 
-#: src/ui/texts.js:40
+#: src/ui/texts.js:63
 #, javascript-format
 msgid "This computer cannot prepare the picture for %s."
 msgstr "Ten komputer nie potrafi przygotować obrazu dla %s."
 
-#: src/ui/texts.js:42
+#: src/ui/texts.js:65
 msgid "GNOME did not allow the screen to be captured."
 msgstr "GNOME nie pozwolił przechwycić ekranu."
 
-#: src/ui/texts.js:44
+#: src/ui/texts.js:67
 #, javascript-format
 msgid "Casting was ended on %s."
 msgstr "%s: rzucanie zakończono na telewizorze."
 
-#: src/ui/texts.js:46
+#: src/ui/texts.js:69
 #, javascript-format
 msgid "The picture could not be sent to %s."
 msgstr "Nie udało się wysłać obrazu na %s."
 
-#: src/ui/texts.js:48
+#: src/ui/texts.js:71
 msgid "The window you were showing has been closed."
 msgstr "Pokazywane okno zostało zamknięte."
 
-#: src/ui/texts.js:50
+#: src/ui/texts.js:73
 #, javascript-format
 msgid "Something went wrong while casting to %s."
 msgstr "Coś poszło nie tak podczas rzucania na %s."
 
-#: src/ui/texts.js:57
+#: src/ui/texts.js:80
 msgid "Measuring the picture…"
 msgstr "Mierzę obraz…"
 
-#: src/ui/texts.js:60
+#: src/ui/texts.js:83
 msgid "A still screen needs only a few frames."
 msgstr "Nieruchomy ekran potrzebuje tylko kilku klatek."
 
-#: src/ui/texts.js:62
+#: src/ui/texts.js:85
 #, javascript-format
 msgid "Frames per second: %d"
 msgstr "Klatki na sekundę: %d"
 
-#: src/ui/texts.js:63
+#: src/ui/texts.js:86
 #, javascript-format
 msgid "Frames per second: %d, delay: about %d ms"
 msgstr "Klatki na sekundę: %d, opóźnienie: ok. %d ms"
 
-#: src/ui/texts.js:64
+#: src/ui/texts.js:87
 msgid "The delay is without the network."
 msgstr "Opóźnienie bez czasu w sieci."
 
-#: src/ui/texts.js:72
+#: src/ui/texts.js:95
 msgid "No casting engine"
 msgstr "Brak silnika rzucania"
 
-#: src/ui/texts.js:73
+#: src/ui/texts.js:96
 msgid ""
 "It is a separate program that finds TVs and sends the picture. Install it "
 "and try again."
@@ -392,20 +410,20 @@ msgstr ""
 "To osobny program, który szuka telewizorów i wysyła obraz. Zainstaluj go i "
 "spróbuj jeszcze raz."
 
-#: src/ui/texts.js:77
+#: src/ui/texts.js:100
 msgid "Versions do not match"
 msgstr "Wersje nie pasują"
 
-#: src/ui/texts.js:78
+#: src/ui/texts.js:101
 msgid "Update both this extension and the casting engine, then try again."
 msgstr ""
 "Zaktualizuj rozszerzenie i program do rzucania, a potem spróbuj jeszcze raz."
 
-#: src/ui/texts.js:82
+#: src/ui/texts.js:105
 msgid "Casting engine stopped"
 msgstr "Silnik przestał działać"
 
-#: src/ui/texts.js:83
+#: src/ui/texts.js:106
 msgid "Your windows and settings are safe. Try again to start it."
 msgstr ""
 "Okna i ustawienia są bezpieczne. Spróbuj jeszcze raz, żeby go uruchomić."
@@ -418,7 +436,11 @@ msgstr "Rzucanie"
 msgid "Choose a TV"
 msgstr "Wybierz telewizor"
 
-#: src/ui/tile.js:34 src/ui/tile.js:88
+#: src/ui/tile.js:32 src/ui/tile.js:88 src/ui/views/connect.js:29
+msgid "Connecting…"
+msgstr "Łączę…"
+
+#: src/ui/tile.js:34 src/ui/tile.js:90
 msgid "Reconnecting…"
 msgstr "Łączę ponownie…"
 
@@ -442,131 +464,154 @@ msgstr "Okno"
 msgid "That did not work. Try again."
 msgstr "Nie udało się. Spróbuj jeszcze raz."
 
-#: src/ui/views/casting.js:40
+#: src/ui/views/casting.js:43
 msgid "Stop Casting"
 msgstr "Zakończ rzucanie"
 
-#: src/ui/views/casting.js:95 src/ui/views/casting.js:122
+#: src/ui/views/casting.js:99 src/ui/views/casting.js:142
 msgid "Click to switch"
 msgstr "Kliknij, żeby przełączyć"
 
-#: src/ui/views/casting.js:97
+#: src/ui/views/casting.js:101
 msgid "This way of connecting sends the picture only"
 msgstr "To połączenie przesyła tylko obraz"
 
-#: src/ui/views/casting.js:99
+#: src/ui/views/casting.js:103
 msgid "The TV refused it. Click to try again"
 msgstr "Telewizor odmówił. Kliknij, by ponowić"
 
-#: src/ui/views/casting.js:103
+#: src/ui/views/casting.js:107
 msgid "Sound: computer"
 msgstr "Dźwięk: komputer"
 
-#: src/ui/views/casting.js:103
+#: src/ui/views/casting.js:107
 msgid "Sound: TV"
 msgstr "Dźwięk: telewizor"
 
-#: src/ui/views/casting.js:119
+#: src/ui/views/casting.js:122
+#, javascript-format
+msgid "Automatic (%s)"
+msgstr "Automatycznie (%s)"
+
+#: src/ui/views/casting.js:126
+#, javascript-format
+msgid "Connection: %s"
+msgstr "Połączenie: %s"
+
+#: src/ui/views/casting.js:129
+#, javascript-format
+msgid "%s did not work, back to %s"
+msgstr "%s: nie udało się, z powrotem %s"
+
+#: src/ui/views/casting.js:131
+msgid "Click to change"
+msgstr "Kliknij, żeby zmienić"
+
+#: src/ui/views/casting.js:139
 msgid "Notifications: muted"
 msgstr "Powiadomienia: wyciszone"
 
-#: src/ui/views/casting.js:119
+#: src/ui/views/casting.js:139
 msgid "Notifications: on"
 msgstr "Powiadomienia: włączone"
 
-#: src/ui/views/casting.js:121
+#: src/ui/views/casting.js:141
 msgid "Do Not Disturb is on"
 msgstr "Masz włączony tryb „Nie przeszkadzać”"
 
-#: src/ui/views/choose.js:22
+#: src/ui/views/choose.js:23
 msgid "An empty screen to drag windows to"
 msgstr "Pusty ekran, na który przeciągasz okna"
 
-#: src/ui/views/choose.js:23
+#: src/ui/views/choose.js:24
 msgid "The same as on the computer"
 msgstr "To samo, co na komputerze"
 
-#: src/ui/views/choose.js:24
+#: src/ui/views/choose.js:25
 msgid "Everything else stays private"
 msgstr "Reszta zostaje prywatna"
 
-#: src/ui/views/choose.js:35
+#: src/ui/views/choose.js:36
 msgid "Remember my choice"
 msgstr "Zapamiętaj wybór"
 
-#: src/ui/views/choose.js:39 src/ui/views/choose.js:64
+#: src/ui/views/choose.js:40 src/ui/views/choose.js:65
+#: src/ui/views/choose.js:88
 msgid "Back"
 msgstr "Wstecz"
 
-#: src/ui/views/choose.js:50
+#: src/ui/views/choose.js:51
 msgid "No windows are open. Open one and come back here."
 msgstr "Żadne okno nie jest otwarte. Otwórz jakieś i wróć tutaj."
 
-#: src/ui/views/connect.js:22
-msgid "This usually takes a few seconds."
-msgstr "Zwykle trwa to kilka sekund."
-
-#: src/ui/views/connect.js:33
+#: src/ui/views/connect.js:39
 msgid "The TV is showing four digits. You only have to type them once."
 msgstr "Telewizor pokazuje teraz cztery cyfry. Wpisujesz je tylko raz."
 
-#: src/ui/views/connect.js:40
+#: src/ui/views/connect.js:46
 msgid "PIN from the TV"
 msgstr "PIN z telewizora"
 
-#: src/ui/views/connect.js:68
+#: src/ui/views/connect.js:74
 msgid "That is not the right PIN. Try again."
 msgstr "To nie ten PIN. Spróbuj jeszcze raz."
 
-#: src/ui/views/connect.js:108
+#: src/ui/views/connect.js:115
 msgid "Time left"
 msgstr "Pozostały czas"
 
-#: src/ui/views/connect.js:111
+#: src/ui/views/connect.js:117
 msgid "Try Now"
 msgstr "Spróbuj teraz"
 
-#: src/ui/views/connect.js:112
+#: src/ui/views/connect.js:120
 msgid "Stop"
 msgstr "Zakończ"
 
-#: src/ui/views/connect.js:123
-#, javascript-format
-msgid "Connecting again, %d second left."
-msgid_plural "Connecting again, %d seconds left."
-msgstr[0] "Łączę ponownie, została %d sekunda."
-msgstr[1] "Łączę ponownie, zostały %d sekundy."
-msgstr[2] "Łączę ponownie, zostało %d sekund."
+#: src/ui/views/connect.js:127
+msgid "Connecting again…"
+msgstr "Łączę ponownie…"
 
-#: src/ui/views/connect.js:126
+#: src/ui/views/connect.js:132
+#, javascript-format
+msgid "%d second left."
+msgid_plural "%d seconds left."
+msgstr[0] "Została %d sekunda."
+msgstr[1] "Zostały %d sekundy."
+msgstr[2] "Zostało %d sekund."
+
+#: src/ui/views/connect.js:134
 msgid "Your windows are safe."
 msgstr "Twoje okna są bezpieczne."
 
-#: src/ui/views/connect.js:137
+#: src/ui/views/connect.js:148
 msgid "Try Again"
 msgstr "Spróbuj jeszcze raz"
 
-#: src/ui/views/list.js:20
-msgid ""
-"Looking for TVs… Make sure the TV is on and in the same network as this "
-"computer."
-msgstr ""
-"Szukam telewizorów… Sprawdź, czy telewizor jest włączony i w tej samej sieci "
-"co komputer."
+#: src/ui/views/list.js:19
+msgid "Looking for TVs…"
+msgstr "Szukam telewizorów…"
 
-#: src/ui/views/list.js:25
+#: src/ui/views/list.js:21
+msgid "Make sure the TV is on and in the same network as this computer."
+msgstr "Sprawdź, czy telewizor jest włączony i w tej samej sieci co komputer."
+
+#: src/ui/views/list.js:26
 msgid "Casting Settings"
 msgstr "Ustawienia rzucania"
 
-#: src/ui/views/list.js:60
+#: src/ui/views/list.js:62
 #, javascript-format
 msgid "Remembered: %s"
 msgstr "Zapamiętane: %s"
 
-#: src/ui/views/list.js:63
+#: src/ui/views/list.js:65
 msgid "Will ask for a PIN the first time"
 msgstr "Za pierwszym razem poprosi o PIN"
 
-#: src/ui/views/list.js:64
+#: src/ui/views/list.js:66
 msgid "Ready"
 msgstr "Gotowy"
+
+#~ msgid "This usually takes a few seconds."
+#~ msgstr "Zwykle trwa to kilka sekund."

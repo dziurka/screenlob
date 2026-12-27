@@ -4,9 +4,11 @@
 
 Every TV in the list plays a different story, see TVS below. For tests there is
 a second interface, FAKE, that puts the engine into any state at once.
+With --old it cannot change the protocol of a running cast, nor tell the steps.
 Calls are printed, one JSON line each. Ctrl+C ends it.
 """
 import json
+import re
 import signal
 import sys
 import time
@@ -17,6 +19,7 @@ NAME = 'org.screenlob.Engine1'
 PATH = '/org/screenlob/Engine1'
 FAKE = 'org.screenlob.Fake1'
 RECONNECT_SECONDS = 30
+CONNECT_SECONDS = 1.5
 PIN = '1234'
 
 XML = f'''
@@ -34,12 +37,14 @@ XML = f'''
     </method>
     <method name="SetMode"><arg name="options" type="a{{sv}}" direction="in"/></method>
     <method name="SetSound"><arg name="sound" type="s" direction="in"/></method>
+    <method name="SetProtocol"><arg name="protocol" type="s" direction="in"/></method>
     <method name="SubmitPin"><arg name="pin" type="s" direction="in"/></method>
     <method name="Stop"/>
   </interface>
   <interface name="{FAKE}">
     <method name="SetState"><arg name="state" type="a{{sv}}" direction="in"/></method>
     <method name="SetDevices"><arg name="count" type="i" direction="in"/></method>
+    <method name="SetHidden"><arg name="devices" type="as" direction="in"/></method>
     <method name="SetQuality"><arg name="quality" type="a{{sv}}" direction="in"/></method>
     <method name="FailNextCall"/>
   </interface>
@@ -47,12 +52,16 @@ XML = f'''
 
 # id: name, protocols {key: (sound, needs_pairing)}, story
 TVS = {
-    'living': ('Living Room TV', {'web': (True, False), 'cast': (True, False)}, 'works'),
+    'living': ('Living Room TV', {
+        'web': (True, False), 'cast': (True, False), 'airplay': (True, False)}, 'works'),
     'silent': ('Bedroom TV (no sound)', {'airplay': (False, False)}, 'works'),
     'pin': (f'Apple TV (PIN {PIN})', {'airplay': (True, True)}, 'pin'),
     'flaky': ('Kitchen TV (loses signal)', {'web': (True, False)}, 'flaky'),
     'dead': ('Garage TV (switched off)', {'web': (True, False)}, 'dead'),
 }
+
+# This one fails when it is chosen during a cast.
+BROKEN = ('living', 'airplay')
 
 
 def variant(value):
@@ -64,15 +73,18 @@ def variant(value):
 
 
 class Engine:
-    def __init__(self, bus):
+    def __init__(self, bus, old):
         self.bus = bus
+        self.old = old
+        self.hidden = set()
         self.visible = []
         self.state = {'state': 'idle'}
         self.quality = {}
         self.options = {}
         self.timers = []
         self.fail_next = False
-        for interface in Gio.DBusNodeInfo.new_for_xml(XML).interfaces:
+        xml = re.sub(r'.*"SetProtocol".*\n', '', XML) if old else XML
+        for interface in Gio.DBusNodeInfo.new_for_xml(xml).interfaces:
             bus.register_object(PATH, interface, self.on_call, self.on_get, None)
 
     # D-Bus side
@@ -123,7 +135,7 @@ class Engine:
             GLib.source_remove(timer)
         self.timers = []
         kept = {k: v for k, v in self.state.items()
-                if k in ('device', 'mode', 'sound', 'protocol')}
+                if k in ('device', 'mode', 'sound', 'protocol', 'protocol_wanted')}
         self.state = {'state': state} if state == 'idle' else {**kept, 'state': state, **extra}
         self.announce('State', self.state_variant())
 
@@ -139,7 +151,7 @@ class Engine:
 
     def StartDiscovery(self):
         def find(key):
-            if key not in self.visible:
+            if key not in self.visible and key not in self.hidden:
                 self.visible.append(key)
                 self.announce('Devices', self.devices_variant())
             return GLib.SOURCE_REMOVE
@@ -161,7 +173,9 @@ class Engine:
             'sound': options.get('sound', 'tv'),
             'protocol': options.get('protocol') or next(iter(TVS[device][1])),
         }
-        self.set_state('connecting')
+        if not self.old:
+            self.state['protocol_wanted'] = options.get('protocol', '')
+        self.connect()
         story = TVS[device][2]
         if story == 'pin':
             self.after(1, lambda: self.set_state('needs_pin'))
@@ -173,7 +187,35 @@ class Engine:
                 self.set_state('casting')
                 if story == 'flaky' and not retry:
                     self.after(8, self.lose_signal)
-            self.after(1, show_picture)
+            self.after(CONNECT_SECONDS, show_picture)
+
+    def connect(self):
+        """Tells the steps one after another."""
+        if self.old:
+            self.set_state('connecting')
+            return
+        self.set_state('connecting', step='finding')
+        for number, step in enumerate(('opening', 'waiting_for_picture'), 1):
+            self.after(CONNECT_SECONDS * number / 3, lambda step=step: self.tell_step(step))
+
+    def tell_step(self, step):
+        self.state['step'] = step
+        self.announce('State', self.state_variant())
+
+    def SetProtocol(self, protocol):
+        device = self.state.get('device')
+        if self.state['state'] != 'casting' or protocol and protocol not in TVS[device][1]:
+            raise ValueError(f'not now, or not with this TV: {protocol}')
+        before = self.state['protocol'], self.state.get('protocol_wanted', '')
+        self.state['protocol'] = protocol or next(iter(TVS[device][1]))
+        self.state['protocol_wanted'] = protocol
+        self.connect()
+
+        def fail():
+            self.state['protocol'], self.state['protocol_wanted'] = before
+            self.set_state('casting', protocol_failed=protocol)
+        self.after(CONNECT_SECONDS, fail if (device, protocol) == BROKEN
+                   else lambda: self.set_state('casting'))
 
     def lose_signal(self):
         self.set_state('reconnecting', deadline=int(time.time()) + RECONNECT_SECONDS)
@@ -217,6 +259,12 @@ class Engine:
         self.visible = list(TVS)[:count]
         self.announce('Devices', self.devices_variant())
 
+    def SetHidden(self, devices):
+        """These TVs are gone, and no search finds them."""
+        self.hidden = set(devices)
+        self.visible = [key for key in self.visible if key not in self.hidden]
+        self.announce('Devices', self.devices_variant())
+
     def SetQuality(self, quality):
         self.quality = quality
         self.announce('Quality', self.quality_variant())
@@ -228,7 +276,7 @@ class Engine:
 def main():
     loop = GLib.MainLoop()
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-    Engine(bus)
+    Engine(bus, '--old' in sys.argv)
     Gio.bus_own_name_on_connection(
         bus, NAME, Gio.BusNameOwnerFlags.DO_NOT_QUEUE,
         lambda *_: print('"ready"', flush=True),

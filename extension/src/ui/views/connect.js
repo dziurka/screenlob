@@ -9,18 +9,24 @@ import {gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/ext
 import {BarLevel} from 'resource:///org/gnome/shell/ui/barLevel.js';
 
 import {Mode} from '../../lib/constants.js';
-import {healthText} from '../texts.js';
-import {button, buttonRow, paragraph, View} from '../widgets.js';
+import {healthText, stepText} from '../texts.js';
+import {button, buttonRow, Loader, paragraph, View} from '../widgets.js';
 
 const PIN_LENGTH = 4;
 // How long the engine tries to get the TV back, for the bar only.
 const RECONNECT_SECONDS = 30;
 
 export class ConnectingView extends View {
-    constructor({onStop}) {
+    constructor(caster, {onStop}) {
         super();
-        this.add(paragraph(_('This usually takes a few seconds.')));
+        this._caster = caster;
+        this._loader = this.add(new Loader());
         this.add(button(_('Cancel'), onStop));
+        this.update();
+    }
+
+    update() {
+        this._loader.text = stepText(this._caster.state.step) ?? _('Connecting…');
     }
 }
 
@@ -101,30 +107,35 @@ export class ReconnectingView extends View {
         super();
         this._caster = caster;
 
+        this._loader = this.add(new Loader());
         this._text = this.add(paragraph());
         this._bar = this.add(new BarLevel({
             style_class: 'slider screenlob-countdown',
             x_expand: true,
             accessible_name: _('Time left'),
         }));
+        this._retry = button(_('Try Now'), onRetry, 'default');
         this.add(buttonRow(
-            button(_('Try Now'), onRetry, 'default'),
+            this._retry,
             button(_('Stop'), onStop)));
 
         this.update();
     }
 
     update() {
-        const {deadline, mode} = this._caster.state;
+        const {deadline, mode, step} = this._caster.state;
+        this._loader.text = stepText(step) ?? _('Connecting again…');
         const now = GLib.get_real_time() / GLib.USEC_PER_SEC;
         const left = Math.max(0, Math.ceil(deadline - now));
 
         const countdown = ngettext(
-            'Connecting again, %d second left.',
-            'Connecting again, %d seconds left.', left).format(left);
+            '%d second left.', '%d seconds left.', left).format(left);
         this._text.text = mode === Mode.DESKTOP
             ? `${countdown} ${_('Your windows are safe.')}`
             : countdown;
+        // The engine keeps trying anyway; by hand only a TV that is there.
+        this._retry.reactive = this._caster.canTryNow;
+        this._retry.can_focus = this._retry.reactive;
         this._bar.value = Math.min(1, left / RECONNECT_SECONDS);
     }
 }

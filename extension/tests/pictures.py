@@ -13,6 +13,7 @@ from pathlib import Path
 
 import driver
 
+MOTION = ('set', 'org.gnome.desktop.interface', 'enable-animations')
 LIVING = {'device': 'living', 'mode': 'mirror', 'sound': 'tv', 'protocol': 'web'}
 
 
@@ -34,6 +35,14 @@ def menu(shell):
     shell.open_menu()
     shell.screenshot('02-no-engine')
     shell.start_engine()
+    shell.hide_tvs('living', 'silent', 'pin', 'flaky', 'dead')
+    shell.gsettings(*MOTION, 'true')
+    time.sleep(0.5)
+    shell.screenshot('03-looking')
+    shell.gsettings(*MOTION, 'false')
+    shell.screenshot('03-looking-less-motion')
+    shell.hide_tvs()
+    shell.js('T.ext._caster.engine.startDiscovery()')
     time.sleep(1.2)
     shell.screenshot('03-list')
     page_of = "T.ext._tile.castMenu._go({name: '%s', remember: true, " \
@@ -44,13 +53,21 @@ def menu(shell):
     shell.screenshot('05-window')
     shell.js('T.ext._tile.castMenu._go(null)')
 
-    shell.set_state('connecting', **LIVING)
+    shell.gsettings(*MOTION, 'true')
+    shell.set_state('connecting', step='waiting_for_picture', **LIVING)
     shell.screenshot('06-connecting')
+    shell.gsettings(*MOTION, 'false')
     shell.set_state('needs_pin', reason='wrong_pin', **{**LIVING, 'device': 'pin'})
     shell.js('T.type("12")')
     shell.screenshot('07-pin')
     shell.set_state('casting', **{**LIVING, 'mode': 'desktop'})
     shell.screenshot('08-desktop')
+    shell.js("T.ext._tile.castMenu._go({name: 'connection'})")
+    shell.screenshot('08-connection')
+    shell.js('T.ext._tile.castMenu._go(null)')
+    shell.set_state('casting', protocol_wanted='web', protocol_failed='airplay',
+                    **{**LIVING, 'mode': 'desktop'})
+    shell.screenshot('08-connection-failed')
     shell.set_state('casting', **LIVING)
     shell.setting('show-quality', 'true')
     time.sleep(1.5)     # the running Shell has to notice
@@ -66,9 +83,11 @@ def menu(shell):
     shell.js('T.qs.menu.open()')
     shell.screenshot('12-tile-window')
     shell.open_menu()
+    shell.gsettings(*MOTION, 'true')
     shell.set_state('reconnecting', deadline=int(time.time()) + 21,
                     **{**LIVING, 'mode': 'desktop'})
     shell.screenshot('13-reconnecting')
+    shell.gsettings(*MOTION, 'false')
     shell.close_menu()
     shell.screenshot('14-bar-reconnecting')
     shell.set_state('stopped', reason='tv_unreachable', **{**LIVING, 'mode': 'desktop'})

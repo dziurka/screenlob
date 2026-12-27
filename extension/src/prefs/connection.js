@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {ENGINE_NAME, ENGINE_PATH} from '../lib/constants.js';
+import {protocolChoices} from '../lib/protocols.js';
 import {parseDevices} from '../lib/state.js';
 import {choiceRow} from './choiceRow.js';
 
@@ -13,12 +14,7 @@ export function connectionRow(settings) {
     let tvs = [];
     const row = choiceRow({
         title: _('Connection'),
-        choices: [
-            ['', _('Automatic'), _('Chooses by itself, aims for a small delay')],
-            ['web', _('TV web browser'), _('Smallest delay')],
-            ['airplay', 'AirPlay', _('Smoother picture; asks for a code from the TV the first time')],
-            ['cast', 'Google Cast', _('Works with most TVs, longer delay')],
-        ],
+        choices: protocolChoices(_),
         value: settings.get_string('protocol'),
         onChanged: value => {
             settings.set_string('protocol', value);

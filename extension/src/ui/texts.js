@@ -5,6 +5,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 
 import {Mode} from '../lib/constants.js';
 import {Health} from '../lib/engine.js';
+import {protocolChoices} from '../lib/protocols.js';
 
 export function modeName(mode) {
     switch (mode) {
@@ -16,6 +17,28 @@ export function modeName(mode) {
         return _('One window');
     default:
         return '';
+    }
+}
+
+/** @param {string} protocol - the engine's name for it, or empty */
+export function protocolName(protocol) {
+    if (!protocol)
+        return '';
+    const [, name] = protocolChoices(_).find(([key]) => key === protocol) ?? [];
+    return name ?? protocol;
+}
+
+/** How far connecting has come, or null when the engine does not say. */
+export function stepText(step) {
+    switch (step) {
+    case 'finding':
+        return _('Looking for the TV…');
+    case 'opening':
+        return _('Opening the picture on the TV…');
+    case 'waiting_for_picture':
+        return _('Waiting for the picture…');
+    default:
+        return null;
     }
 }
 

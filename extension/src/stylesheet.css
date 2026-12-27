@@ -12,6 +12,7 @@
 .screenlob-subtitle { font-size: 0.9em; font-weight: normal; }
 
 .screenlob-text { padding: 6px 12px 12px; }
+.screenlob-loader { spacing: 12px; padding: 6px 12px 12px; }
 .screenlob-problem { font-weight: bold; }
 
 .screenlob-remember { padding: 9px 12px 12px; }

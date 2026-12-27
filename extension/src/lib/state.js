@@ -2,6 +2,8 @@
 // Turns what the engine sends into plain objects the rest can rely on.
 // Nothing here talks to the bus or draws anything.
 
+import {StateField} from './constants.js';
+
 const KNOWN_STATES = [
     'idle', 'connecting', 'needs_pin', 'casting', 'reconnecting', 'stopped',
 ];
@@ -20,6 +22,12 @@ export function parseState(raw) {
         mode: text(raw?.mode),
         sound: text(raw?.sound),
         protocol: text(raw?.protocol),
+        // What the user asked for, empty for automatic, null when not told.
+        protocolWanted: typeof raw?.[StateField.WANTED] === 'string'
+            ? raw[StateField.WANTED] : null,
+        // The one that did not work, so the engine went back to the old one.
+        protocolFailed: text(raw?.[StateField.FAILED]),
+        step: text(raw?.[StateField.STEP]),
         reason: text(raw?.reason),
         detail: text(raw?.detail),
         deadline: Number(raw?.deadline) || 0,

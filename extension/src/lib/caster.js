@@ -25,7 +25,7 @@ export class Caster extends EventEmitter {
         this.refused = false;
 
         this.engine.connectObject(
-            'changed', () => this.emit('changed'),
+            'changed', () => this._onEngineChanged(),
             'quality', () => this.emit('quality'),
             'ended', (_engine, state, previous) => this.emit('ended', state, previous),
             this);
@@ -54,8 +54,13 @@ export class Caster extends EventEmitter {
         const id = this.state.device || last.id;
         if (!id)
             return null;
-        return this.engine.devices.find(device => device.id === id) ??
+        return this.findTv(id) ??
             {id, name: id === last.id ? last.name : id, protocols: {}};
+    }
+
+    /** The TV if it can be seen in the network now, or null. */
+    findTv(id) {
+        return this.engine.devices.find(device => device.id === id) ?? null;
     }
 
     /** What a click on this TV shows, or null when it has to ask. */
@@ -73,7 +78,10 @@ export class Caster extends EventEmitter {
         rememberTv(this._settings, tv, mode);
     }
 
+    /** False when the TV is not there, and then nothing happens. */
     start(tv, mode, windowId = 0) {
+        if (!this.findTv(tv.id))
+            return false;
         const options = {
             ...this._modeOptions(mode, windowId),
             sound: s(this._settings.get_string('sound')),
@@ -83,10 +91,15 @@ export class Caster extends EventEmitter {
         return this._ask(this.engine.start(tv.id, options));
     }
 
-    /** The last cast once more, with the same options. */
+    /** The last cast once more, with the same options, if the TV is there. */
     startAgain() {
         const {id, options} = this._lastCast();
-        return id ? this._ask(this.engine.start(id, options)) : false;
+        return this.findTv(id) ? this._ask(this.engine.start(id, options)) : false;
+    }
+
+    /** Whether the TV of the last cast is there to be started once more. */
+    get canTryNow() {
+        return !!this.findTv(this._lastCast().id);
     }
 
     /** False when the window of the last cast is gone. */
@@ -117,6 +130,24 @@ export class Caster extends EventEmitter {
         return accepted;
     }
 
+    /** For this cast only: the preferences stay as they are. */
+    async setProtocol(protocol) {
+        const tv = this.currentTv;
+        const before = this._lastCast().options.protocol?.unpack() ?? '';
+        // Noted first: the news that it failed can come before the answer.
+        this._noteProtocol(tv, protocol);
+        const accepted = await this._ask(this.engine.setProtocol(protocol));
+        if (!accepted)
+            this._noteProtocol(tv, before);
+        return accepted;
+    }
+
+    /** What was asked for in this cast, empty for automatic. */
+    get wantedProtocol() {
+        return this.state.protocolWanted ??
+            this._lastCast().options.protocol?.unpack() ?? '';
+    }
+
     /** Whether the way we are connected can carry sound at all. */
     get hasSound() {
         const protocol = this.currentTv?.protocols[this.state.protocol];
@@ -137,6 +168,22 @@ export class Caster extends EventEmitter {
 
     clearRefusal() {
         this.refused = false;
+    }
+
+    _onEngineChanged() {
+        // Back on the old way, so starting again must not try the other one.
+        const {protocolFailed, protocolWanted} = this.state;
+        if (protocolFailed && protocolWanted !== null &&
+            this._lastCast().options.protocol?.unpack() === protocolFailed)
+            this._noteProtocol(this.currentTv, protocolWanted);
+        this.emit('changed');
+    }
+
+    _noteProtocol(tv, protocol) {
+        const {protocol: _old, ...options} = this._lastCast().options;
+        if (protocol)
+            options.protocol = s(protocol);
+        this._noteLastCast(tv, options);
     }
 
     async _ask(call) {

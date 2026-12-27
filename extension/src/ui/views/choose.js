@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What to show on the TV, and which window.
+// What to show on the TV, which window, and how to reach the TV.
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {CheckBox} from 'resource:///org/gnome/shell/ui/checkBox.js';
 
 import {Mode} from '../../lib/constants.js';
+import {protocolChoices} from '../../lib/protocols.js';
 import {openWindows} from '../../lib/windows.js';
-import {modeIcon, windowIcon} from '../icons.js';
+import {chosenIcon, modeIcon, windowIcon} from '../icons.js';
 import {modeName} from '../texts.js';
 import {button, paragraph, Row, ScrollingList, View} from '../widgets.js';
 
@@ -62,5 +63,37 @@ export class WindowView extends View {
         }
 
         this.add(button(_('Back'), onBack));
+    }
+}
+
+/** Only for the cast that is running; the preferences are for all of them. */
+export class ConnectionView extends View {
+    /** @param {object} callbacks - onPick(protocol) and onBack() */
+    constructor(caster, {onPick, onBack}) {
+        super();
+        this._caster = caster;
+        this._rows = new Map();
+
+        for (const [protocol, name, description] of protocolChoices(_)) {
+            const row = new Row({
+                icon: chosenIcon(),
+                title: name,
+                subtitle: description,
+                onClick: () => onPick(protocol),
+            });
+            this.addMenuItem(row);
+            this._rows.set(protocol, row);
+        }
+
+        this.add(button(_('Back'), onBack));
+        this.update();
+    }
+
+    update() {
+        const {currentTv, wantedProtocol} = this._caster;
+        for (const [protocol, row] of this._rows) {
+            row.visible = protocol === '' || !!currentTv?.protocols[protocol];
+            row.setChosen(protocol === wantedProtocol);
+        }
     }
 }

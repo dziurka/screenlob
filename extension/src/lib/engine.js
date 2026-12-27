@@ -6,7 +6,7 @@ import GLib from 'gi://GLib';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
-import {ENGINE_NAME, ENGINE_PATH, ENGINE_VERSION} from './constants.js';
+import {ENGINE_NAME, ENGINE_PATH, ENGINE_VERSION, SET_PROTOCOL} from './constants.js';
 import {isActive, parseDevices, parseQuality, parseState} from './state.js';
 
 const EngineProxy = Gio.DBusProxy.makeProxyWrapper(`
@@ -27,6 +27,9 @@ const EngineProxy = Gio.DBusProxy.makeProxyWrapper(`
     </method>
     <method name="SetSound">
       <arg name="sound" type="s" direction="in"/>
+    </method>
+    <method name="${SET_PROTOCOL}">
+      <arg name="protocol" type="s" direction="in"/>
     </method>
     <method name="SubmitPin">
       <arg name="pin" type="s" direction="in"/>
@@ -59,7 +62,7 @@ export class Engine extends EventEmitter {
         this._logger = logger;
         this._cancellable = new Gio.Cancellable();
         this._proxy = null;
-        // The menu is open and wants TVs / this engine has been told so.
+        // Quick Settings are open and want TVs / this engine has been told so.
         this._discovering = false;
         this._asked = false;
         this._wasRunning = false;
@@ -67,6 +70,8 @@ export class Engine extends EventEmitter {
         this.devices = [];
         this.state = parseState(null);
         this.quality = null;
+        // Whether this engine can change the protocol during a cast.
+        this.canSetProtocol = false;
     }
 
     /** Connects without starting the engine. */
@@ -92,8 +97,9 @@ export class Engine extends EventEmitter {
             'notify::g-name-owner', () => this._onOwnerChanged(),
             this);
         this._read();
+        this._askWhatItCan();
         this._wake();
-        // The menu may have been opened before the connection was ready.
+        // Quick Settings may have been opened before the connection was ready.
         if (this._discovering)
             this.startDiscovery();
     }
@@ -144,6 +150,11 @@ export class Engine extends EventEmitter {
 
     setSound(sound) {
         return this._call('SetSound', sound);
+    }
+
+    /** @param {string} protocol - empty for automatic */
+    setProtocol(protocol) {
+        return this._call(SET_PROTOCOL, protocol);
     }
 
     submitPin(pin) {
@@ -203,10 +214,36 @@ export class Engine extends EventEmitter {
         if (!this._running) {
             this._asked = false;
         } else if (this._discovering && !this._asked) {
-            // It was installed or restarted while the menu was open.
+            // It was installed or restarted while somebody was looking.
             this.startDiscovery();
         }
         this._read();
+        this._askWhatItCan();
+    }
+
+    /** An older engine lacks some methods; the bus can list what it has. */
+    async _askWhatItCan() {
+        const owner = this._proxy.g_name_owner;
+        let able = false;
+        if (owner) {
+            try {
+                const reply = await Gio.DBus.session.call(
+                    owner, ENGINE_PATH, 'org.freedesktop.DBus.Introspectable', 'Introspect',
+                    null, new GLib.VariantType('(s)'), Gio.DBusCallFlags.NO_AUTO_START, -1,
+                    this._cancellable);
+                const [xml] = reply.deepUnpack();
+                able = !!Gio.DBusNodeInfo.new_for_xml(xml)
+                    .lookup_interface(ENGINE_NAME)?.lookup_method(SET_PROTOCOL);
+            } catch (e) {
+                if (!this._cancellable.is_cancelled() && this._proxy.g_name_owner === owner)
+                    this._logger.warn(`Cannot tell what the engine can do: ${e.message}`);
+            }
+        }
+        // By now it may be another engine, which has been asked separately.
+        if (this._proxy?.g_name_owner !== owner || this.canSetProtocol === able)
+            return;
+        this.canSetProtocol = able;
+        this.emit('changed');
     }
 
     _onChanged(changed) {

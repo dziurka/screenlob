@@ -37,7 +37,7 @@ class ScreenlobTile extends QuickMenuToggle {
         this.set({
             checked: active,
             gicon: stateIcon(state),
-            // When off, the name of the TV that one click would start.
+            // When off, the TV that one click would start, if it is there.
             subtitle: subtitles[state.state] ?? this._oneClickTv?.name ?? _('Off'),
         });
         this.castMenu.sync();
@@ -51,12 +51,14 @@ class ScreenlobTile extends QuickMenuToggle {
     }
 
     get _oneClickTv() {
-        const tv = this._caster.currentTv;
+        const last = this._caster.currentTv;
+        const tv = last && this._caster.findTv(last.id);
         return tv && this._caster.modeFor(tv.id) ? tv : null;
     }
 
     _onClicked() {
-        // The menu opens in every case, to show what is going on.
+        // The menu opens in every case, to show what is going on. A TV that is
+        // not found yet has to be picked there: nothing starts by itself later.
         this.menu.open();
         const tv = this._oneClickTv;
         if (tv && !this._caster.active)

@@ -23,7 +23,13 @@ export default class ScreenlobExtension extends Extension {
         this._tile = new CastTile(this._caster, this._muter, () => this.openPreferences());
         this._indicator = new CastIndicator(this._caster);
         this._indicator.quickSettingsItems.push(this._tile);
-        Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
+        const {quickSettings} = Main.panel.statusArea;
+        quickSettings.addExternalIndicator(this._indicator);
+        // The tile names a TV only if it is there, so look as soon as it is seen.
+        quickSettings.menu.connectObject('open-state-changed',
+            (_menu, open) => this._lookForTvs(open), this);
+        if (quickSettings.menu.isOpen)
+            this._lookForTvs(true);
 
         // Only now ask what is going on: a cast may have been running all along,
         // and until we know, hidden notifications have to stay hidden.
@@ -41,6 +47,7 @@ export default class ScreenlobExtension extends Extension {
     }
 
     disable() {
+        Main.panel.statusArea.quickSettings.menu.disconnectObject(this);
         this._caster.disconnectObject(this);
         this._muter.destroy();
         this._tile.destroyWithMenu();
@@ -63,6 +70,13 @@ export default class ScreenlobExtension extends Extension {
         this._indicator.sync();
     }
 
+    _lookForTvs(looking) {
+        if (looking)
+            this._caster.engine.startDiscovery();
+        else
+            this._caster.engine.stopDiscovery();
+    }
+
     _onEnded(state, previous) {
         const crashed = this._caster.engine.health === Health.CRASHED;
         // Without a reason, or with "user", nobody needs to be told.
@@ -76,6 +90,12 @@ export default class ScreenlobExtension extends Extension {
 
         this._tile.castMenu.showProblem(text);
         this._notifier.castEnded(text,
-            this._caster.canStartAgain ? () => this._caster.startAgain() : null);
+            this._caster.canStartAgain ? () => this._startAgain() : null);
+    }
+
+    _startAgain() {
+        // A TV that is not there yet is for the user to start, once it shows up.
+        if (!this._caster.startAgain())
+            Main.panel.statusArea.quickSettings.menu.open();
     }
 }

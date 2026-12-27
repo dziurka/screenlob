@@ -6,7 +6,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {tvIcon} from '../icons.js';
 import {modeName} from '../texts.js';
-import {paragraph, Row, ScrollingList, View} from '../widgets.js';
+import {Loader, paragraph, Row, ScrollingList, View} from '../widgets.js';
 
 export class ListView extends View {
     constructor(caster, {onPick, onSettings}) {
@@ -16,8 +16,9 @@ export class ListView extends View {
         this._rows = new Map();
 
         this._problem = this.add(paragraph('', 'screenlob-text screenlob-problem'));
-        this._empty = this.add(paragraph(
-            _('Looking for TVs… Make sure the TV is on and in the same network as this computer.')));
+        this._loader = this.add(new Loader(_('Looking for TVs…')));
+        this._hint = this.add(paragraph(
+            _('Make sure the TV is on and in the same network as this computer.')));
 
         this._list = new ScrollingList();
         this.addMenuItem(this._list);
@@ -32,7 +33,8 @@ export class ListView extends View {
         this._problem.visible = problem !== '';
 
         const {devices} = this._caster.engine;
-        this._empty.visible = devices.length === 0;
+        this._loader.visible = devices.length === 0;
+        this._hint.visible = devices.length === 0;
         this._list.actor.visible = devices.length > 0;
 
         // Rows are kept, so the one under the pointer does not blink.

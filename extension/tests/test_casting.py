@@ -8,8 +8,12 @@ import driver
 def test_search_only_while_open(shell):
     shell.start_engine()
     assert not shell.calls('StartDiscovery')
+    # The tile alone is enough: it has to know which TVs are there.
+    shell.js('T.qs.menu.open()')
+    shell.wait(lambda: shell.calls('StartDiscovery'), 'the search')
     shell.open_menu()
     shell.see('Garage TV')
+    shell.js('T.ext._tile.menu.close()')
     assert len(shell.calls('StartDiscovery')) == 1
     assert not shell.calls('StopDiscovery')
     shell.close_menu()
@@ -24,7 +28,7 @@ def test_first_click_asks(shell):
     shell.see('Cast to a TV')
     shell.click('Living Room TV')
     shell.click('Extra desktop')
-    shell.see('Connecting…')
+    shell.see('the TV…')
     assert shell.js('T.indicator()') == ['screenlob-connecting-symbolic.svg', 'Connecting…']
     shell.see('Stop Casting')
     device, _ = shell.calls('Start')[-1]

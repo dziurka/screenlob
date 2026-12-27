@@ -15,6 +15,9 @@ const stock = name => new Gio.ThemedIcon({name: `${name}-symbolic`});
 
 export const appIcon = () => own('off');
 export const tvIcon = () => stock('tv');
+export const chosenIcon = () => stock('object-select');
+export const connectionIcon = () => stock('network-transmit-receive');
+export const waitingIcon = () => stock('content-loading');
 export const windowIcon = () => own('window');
 
 export const modeIcon = mode =>
