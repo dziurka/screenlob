@@ -112,7 +112,7 @@ impl Host {
                 .enable_addr_auto(),
         )?;
         info!("waiting for Moonlight; this computer is called \"{name}\" there");
-        if let Some(address) = crate::local_address() {
+        if let Some(address) = crate::network::local_address() {
             info!("if it is not in the list, add it by its address: {address}");
         }
         Ok(Self {

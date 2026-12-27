@@ -3,6 +3,7 @@
 //! Tells one network from another. Two homes often use the same addresses, so what we know
 //! about a TV holds only for the network where we saw it.
 
+use std::net::{IpAddr, UdpSocket};
 use std::sync::OnceLock;
 
 use zbus::blocking::{Connection, Proxy};
@@ -54,6 +55,13 @@ fn default_routes(table: &str) -> String {
         .collect();
     routes.sort();
     routes.join(",")
+}
+
+/// The address other computers reach us at. Connecting a UDP socket sends nothing.
+pub fn local_address() -> Option<IpAddr> {
+    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("192.0.2.1:9").ok()?;
+    Some(socket.local_addr().ok()?.ip())
 }
 
 #[cfg(test)]

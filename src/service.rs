@@ -22,9 +22,9 @@ use crate::engine::{
     self, Command, Options, Protocol, Purpose, Quality, Route, Stage, Status, Step,
 };
 use crate::network::Network;
-use crate::sync::lock;
+use crate::sync::{lock, stop_flag};
 use crate::tv::{Tv, Tvs};
-use crate::{airplay, cast};
+use crate::{airplay, cast, size};
 
 /// The name on the bus, and of the interface. The attribute further down needs it once more,
 /// and a test checks that they are the same. The file in `data/` has it too.
@@ -251,7 +251,7 @@ fn parse(options: &Dict) -> Result<Options> {
         route: route(options)?,
         receiver,
         size: match text(options, "resolution")? {
-            Some(size) => crate::parse_size(size).map_err(anyhow::Error::msg)?,
+            Some(size) => size::parse(size).map_err(anyhow::Error::msg)?,
             None => (1920, 1080),
         },
         bitrate_kbps: number(options, "bitrate")?
@@ -603,7 +603,7 @@ pub fn run() -> Result<()> {
     });
     // PipeWire may need a moment after logging in, and nobody should wait for that.
     std::thread::spawn(crate::sound::recover);
-    let stop = crate::stop_flag()?;
+    let stop = stop_flag()?;
     let connection = connection::Builder::session()
         .context("no session bus")?
         .serve_at(PATH, Service(shared.clone()))?

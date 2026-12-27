@@ -21,7 +21,7 @@ use crate::page::Page;
 use crate::rate::RateControl;
 use crate::sync::lock;
 use crate::tv::{self, Tv};
-use crate::{airplay, fit, web};
+use crate::{airplay, size, web};
 
 /// How long to look for a TV that went away. Meanwhile the extra monitor stays.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -750,7 +750,7 @@ impl Connector {
             .limits
             .max_bitrate
             .map_or(kbps, |b| kbps.min(b / 1000));
-        let (width, height) = fit((width, height), agreed.limits.max_size);
+        let (width, height) = size::fit((width, height), agreed.limits.max_size);
         Ok(CastLink {
             session,
             transport,
