@@ -306,7 +306,7 @@ impl Monitors {
             &(state.serial, TEMPORARY, logical, options),
         )?;
         let given = state.logical[new].2;
-        info!("the extra monitor is in its place, at scale {own}; GNOME gave it {given}");
+        info!("the extra monitor is in its place, at scale {own}, before that {given}");
         Ok(())
     }
 }

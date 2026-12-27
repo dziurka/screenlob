@@ -358,6 +358,12 @@ trait Link: Send {
     fn measure(&mut self, pipeline: &Pipeline) -> Measured;
     /// Returns what went wrong, if anything did. Called often.
     fn check(&mut self, pipeline: &Pipeline) -> Result<()>;
+
+    /// Shows pictures this long after they were captured from now on. Returns whether that
+    /// works without a new connection.
+    fn set_delay(&mut self, _: Duration) -> bool {
+        false
+    }
 }
 
 struct WebLink {
@@ -412,6 +418,12 @@ impl Link for WebLink {
             "the page on the TV is gone"
         );
         Ok(())
+    }
+
+    fn set_delay(&mut self, delay: Duration) -> bool {
+        self.server.set_buffer(delay);
+        self.delay = delay;
+        true
     }
 }
 
@@ -1031,9 +1043,11 @@ fn cast_until_stopped(
                 connector.options.route = route;
                 let mut protocols = route.candidates(&connector.tv);
                 // What comes after the one we have is no improvement. That one itself is
-                // needed only if it has to start anew, with another delay.
+                // needed only if it has to start anew, as it cannot change its delay.
                 let at = protocols.iter().position(|p| *p == current);
-                let fits = at.is_some() && route.delay(current) == old.delay(current);
+                let delay = route.delay(current);
+                let fits = at.is_some() && delay == old.delay(current)
+                    || at == Some(0) && cast.link.as_mut().is_some_and(|l| l.set_delay(delay));
                 if let Some(at) = at {
                     protocols.truncate(if fits { at } else { at + 1 });
                 }

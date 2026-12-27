@@ -321,9 +321,16 @@ impl Server {
         })
     }
 
-    /// Holds for the pages that connect from now on.
+    /// Holds for the page that is connected as well.
     pub fn set_buffer(&self, buffer: Duration) {
         *lock(&self.buffer) = buffer;
+        if let Some(Way::Rtc(rtp)) = lock(&self.viewer).as_deref().map(|v| &v.way) {
+            *lock(&rtp.buffer) = buffer;
+            if let Some(sound) = &rtp.sound {
+                // It would come late now, or all at once.
+                lock(&sound.held).clear();
+            }
+        }
     }
 
     /// The page says that it is behind.
@@ -465,8 +472,8 @@ impl Server {
             Way::Rtc(Box::new(Rtp {
                 socket,
                 address,
-                buffer,
-                max_playout_delay: self.settings.max_playout_delay.max(buffer),
+                buffer: Mutex::new(buffer),
+                max_playout_delay: self.settings.max_playout_delay,
                 mid: video,
                 pt,
                 sound,
@@ -662,7 +669,7 @@ enum Way {
 struct Rtp {
     socket: UdpSocket,
     address: SocketAddr,
-    buffer: Duration,
+    buffer: Mutex<Duration>,
     max_playout_delay: Duration,
     mid: Mid,
     pt: Pt,
@@ -769,19 +776,28 @@ impl Viewer {
         if !self.connected.load(Ordering::Relaxed) {
             return Ok(());
         }
+        let buffer = *lock(&rtp.buffer);
         let due = {
             let mut held = lock(&sound.held);
             held.push_back(frame);
-            take_due(&mut held, now_ns(), rtp.buffer)
+            take_due(&mut held, now_ns(), buffer)
         };
         for frame in due {
-            self.write_sound(rtp, sound, frame)?;
+            self.write_sound(rtp, sound, frame, buffer)?;
         }
         Ok(())
     }
 
-    fn write_sound(&self, rtp: &Rtp, sound: &Sound, frame: EncodedFrame) -> Result<()> {
-        let time = sound.next_time(frame.captured);
+    fn write_sound(
+        &self,
+        rtp: &Rtp,
+        sound: &Sound,
+        frame: EncodedFrame,
+        held: Duration,
+    ) -> Result<()> {
+        // Going by when it is sent. The page would take the time that we held it for a slow
+        // network, and add a buffer of that size.
+        let time = sound.next_time(frame.captured + held.as_nanos() as u64);
         let mut rtc = lock(&rtp.rtc);
         let now = Instant::now();
         rtc.writer(sound.mid).context("no sound agreed")?.write(
@@ -807,8 +823,10 @@ impl Viewer {
                 }
                 let mut rtc = lock(&rtp.rtc);
                 let now = Instant::now();
-                let min = MediaTime::from_millis(rtp.buffer.as_millis() as u64);
-                let max = MediaTime::from_millis(rtp.max_playout_delay.as_millis() as u64);
+                let buffer = *lock(&rtp.buffer);
+                let longest = rtp.max_playout_delay.max(buffer);
+                let min = MediaTime::from_millis(buffer.as_millis() as u64);
+                let max = MediaTime::from_millis(longest.as_millis() as u64);
                 let time = MediaTime::from_90khz(frame.captured / 1000 * 9 / 100);
                 rtc.writer(rtp.mid)
                     .context("no video agreed")?
