@@ -58,6 +58,8 @@ pub struct Options {
     pub sound_on_tv: bool,
     /// The best one that works, if not given.
     pub protocol: Option<Protocol>,
+    /// What opens our page on the TV.
+    pub receiver: cast::Receiver,
     pub size: (u32, u32),
     pub bitrate_kbps: Option<u32>,
 }
@@ -101,8 +103,8 @@ pub struct Status {
     pub protocol: Option<Protocol>,
     /// What was asked for. None is for the best one that works.
     pub wanted: Option<Protocol>,
-    /// Did not work when it was switched to, so the one before came back.
-    pub failed: Option<Protocol>,
+    /// Did not work when it was switched to, and why, so the one before came back.
+    pub failed: Option<(Protocol, &'static str)>,
     /// Matters only while connecting.
     pub step: Step,
     /// Only while casting.
@@ -149,8 +151,10 @@ fn reason(error: &anyhow::Error) -> &'static str {
         reason.0
     } else if error.is::<EndedOnTv>() {
         "ended_on_tv"
-    } else if error.is::<airplay::Refused>() {
+    } else if error.is::<airplay::Refused>() || error.is::<cast::NotAllowed>() {
         "refused"
+    } else if error.is::<cast::NoSuchApp>() {
+        "receiver_unavailable"
     } else {
         "tv_unreachable"
     }
@@ -470,7 +474,7 @@ impl Connector {
                 Some(server) => server.clone(),
                 None => {
                     let settings = |port| web::Settings {
-                        port: cast::receiver().is_none().then_some(port),
+                        port: self.options.receiver.needs_server().then_some(port),
                         through: web::Through::Webrtc,
                         codecs: encoders.iter().map(|e| e.codec).collect(),
                         size: self.options.size,
@@ -486,9 +490,10 @@ impl Connector {
             }
         };
         let mut connection = Connection::open(addr)?;
-        ensure!(connection.abilities()?.1, "the TV does not open our page");
+        let receiver = &self.options.receiver;
+        ensure!(connection.abilities(receiver)?.1, cast::NoSuchApp);
         server.forget_page();
-        let mut app = Page::open(connection, server.clone())?;
+        let mut app = Page::open(connection, receiver, server.clone())?;
         let _ = news.send(News::Step(Step::Waiting));
         let until = Instant::now() + Duration::from_secs(20);
         while !server.showing() {
@@ -560,7 +565,7 @@ impl Connector {
         let encoders = Self::encoders(&[Codec::H264, Codec::Hevc])?;
         let mut connection = Connection::open(addr)?;
         ensure!(
-            connection.abilities()?.0,
+            connection.abilities(&self.options.receiver)?.0,
             "the TV cannot show a live screen"
         );
         let (width, height) = self.options.size;
@@ -871,7 +876,7 @@ fn cast_until_stopped(
                     *next = Instant::now() + Duration::from_secs(1);
                 } else if let Some(old) = before.take() {
                     info!("going back to {}", old.name());
-                    cast.status.failed = cast.status.protocol;
+                    cast.status.failed = cast.status.protocol.map(|p| (p, reason(&e)));
                     cast.status.protocol = Some(old);
                     cast.status.step = Step::Opening;
                     cast.stage(Stage::Connecting);

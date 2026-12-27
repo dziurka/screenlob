@@ -10,7 +10,7 @@ mod wire;
 use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tracing::{info, warn};
@@ -25,9 +25,8 @@ const MIRRORING_APP: &str = "0F5096E8";
 /// The ID that Google gave to our own receiver app, whose page is in `receiver/`. This is the
 /// only place to put it. Empty until the app is registered; DashCast does the work then.
 const RECEIVER_APP: &str = "";
-/// Overrides it, to try an app that is not published yet. `dashcast` means DashCast.
-const RECEIVER_VARIABLE: &str = "SCREENLOB_RECEIVER";
-const NS_OURS: &str = "urn:x-cast:org.screenlob";
+/// What the page and we say goes under this name. `receiver/receiver.js` has it too.
+const NS_OURS: &str = "urn:x-cast:io.github.dziurka.screenlob";
 /// DashCast, a public receiver app that opens any web page. Run by volunteers:
 /// <https://github.com/madmod/dashcast>.
 const PAGE_APP: &str = "84912283";
@@ -96,10 +95,63 @@ pub fn discover(wait: Duration) -> Result<Vec<Device>> {
     Ok(devices)
 }
 
-/// Our own receiver app, if there is one.
-pub fn receiver() -> Option<String> {
-    let id = std::env::var(RECEIVER_VARIABLE).unwrap_or_else(|_| RECEIVER_APP.into());
-    (!id.is_empty() && id != "dashcast").then_some(id)
+/// The app on the TV that opens our page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Receiver {
+    /// Our own, by its ID.
+    Ours(String),
+    /// Has to be asked for once ours has an ID.
+    DashCast,
+}
+
+impl Receiver {
+    fn id(&self) -> &str {
+        match self {
+            Self::Ours(id) => id,
+            Self::DashCast => PAGE_APP,
+        }
+    }
+
+    /// Whether the TV loads the page from this computer.
+    pub fn needs_server(&self) -> bool {
+        *self == Self::DashCast
+    }
+}
+
+/// An empty name is for the built-in one.
+impl std::str::FromStr for Receiver {
+    type Err = anyhow::Error;
+
+    fn from_str(name: &str) -> Result<Self> {
+        let name = if name.is_empty() { RECEIVER_APP } else { name };
+        if name.is_empty() || name.eq_ignore_ascii_case("dashcast") {
+            return Ok(Self::DashCast);
+        }
+        let is_id = name.len() == 8 && name.bytes().all(|b| b.is_ascii_alphanumeric());
+        ensure!(is_id, "an app ID has 8 letters and digits, unlike {name}");
+        Ok(Self::Ours(name.to_ascii_uppercase()))
+    }
+}
+
+/// Google does not let the device start the app: it has no such ID, has disabled it, or has
+/// not published it and the device is not registered for testing.
+#[derive(Debug)]
+pub struct NoSuchApp;
+
+impl std::fmt::Display for NoSuchApp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Google does not offer our receiver app to this device")
+    }
+}
+
+/// Somebody at the device said no.
+#[derive(Debug)]
+pub struct NotAllowed;
+
+impl std::fmt::Display for NotAllowed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the device did not allow it")
+    }
 }
 
 pub struct Offer {
@@ -149,14 +201,14 @@ impl Connection {
     }
 
     /// Whether the device can show a live screen, and whether it can open our page.
-    pub fn abilities(&mut self) -> Result<(bool, bool)> {
-        let page = receiver().unwrap_or_else(|| PAGE_APP.into());
+    pub fn abilities(&mut self, receiver: &Receiver) -> Result<(bool, bool)> {
+        let page = receiver.id();
         let reply = self.request(json!({
             "type": "GET_APP_AVAILABILITY",
             "appId": [MIRRORING_APP, page],
         }))?;
         let has = |app: &str| reply["availability"][app] == "APP_AVAILABLE";
-        Ok((has(MIRRORING_APP), has(&page)))
+        Ok((has(MIRRORING_APP), has(page)))
     }
 
     pub fn status(&mut self) -> Result<Value> {
@@ -219,6 +271,15 @@ impl Connection {
     }
 
     fn launch(mut self, app_id: &str) -> Result<RunningApp> {
+        let app = self.launch_app(app_id)?;
+        Ok(RunningApp {
+            connection: self,
+            app,
+            app_id: app_id.to_owned(),
+        })
+    }
+
+    fn launch_app(&mut self, app_id: &str) -> Result<App> {
         let id = self.next_request;
         self.next_request += 1;
         self.channel.send(
@@ -229,7 +290,14 @@ impl Connection {
         let app: App = self
             .wait(LAUNCH_TIMEOUT, |m| {
                 match message_type(&m.body) {
-                    "LAUNCH_ERROR" => bail!("the device refused to start the app: {}", m.body),
+                    "LAUNCH_ERROR" => {
+                        let error = anyhow!("the device refused to start the app: {}", m.body);
+                        return Err(match m.body["reason"].as_str() {
+                            Some("NOT_FOUND") => error.context(NoSuchApp),
+                            Some("NOT_ALLOWED" | "CANCELLED") => error.context(NotAllowed),
+                            _ => error,
+                        });
+                    }
                     "LAUNCH_STATUS" => info!("device says: {}", m.body["status"]),
                     _ => {}
                 }
@@ -238,11 +306,7 @@ impl Connection {
             .context("the app did not start")?;
         info!("the app is running on the device");
         self.channel.open(&app.transport_id)?;
-        Ok(RunningApp {
-            connection: self,
-            app,
-            app_id: app_id.to_owned(),
-        })
+        Ok(app)
     }
 }
 
@@ -264,6 +328,21 @@ pub struct RunningApp {
 }
 
 impl RunningApp {
+    /// Ends the app and starts it anew.
+    pub fn restart(&mut self) -> Result<()> {
+        self.connection.request(json!({
+            "type": "STOP",
+            "sessionId": self.app.session_id,
+        }))?;
+        self.app = self.connection.launch_app(&self.app_id)?;
+        Ok(())
+    }
+
+    /// The name that the page knows us by.
+    pub fn sender(&self) -> &str {
+        &self.connection.channel.source_id
+    }
+
     /// Says something to the page of our own receiver app.
     pub fn tell(&self, body: &Value) -> Result<()> {
         let to = &self.app.transport_id;
@@ -524,6 +603,19 @@ fn parse_rate(text: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn receivers_by_name() {
+        let parse = |s: &str| s.parse::<Receiver>();
+        assert_eq!(
+            parse("ab12cd34").unwrap(),
+            Receiver::Ours("AB12CD34".into())
+        );
+        assert_eq!(parse("DashCast").unwrap(), Receiver::DashCast);
+        for bad in ["AB12", "AB12CD3!", "https://example.org"] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn offer_lists_streams_in_index_order() {

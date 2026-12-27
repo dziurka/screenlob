@@ -52,7 +52,7 @@ pub struct Incoming {
 pub struct Channel {
     outgoing: Sender<CastMessage>,
     pub incoming: Receiver<Incoming>,
-    source_id: String,
+    pub source_id: String,
     worker: Option<std::thread::JoinHandle<()>>,
     pub local_addr: SocketAddr,
 }

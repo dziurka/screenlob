@@ -50,6 +50,9 @@ enum Command {
     Probe {
         /// Part of the device name, or its IP address
         device: String,
+        /// The app to ask for: its ID, or `dashcast`
+        #[arg(long, env = "SCREENLOB_RECEIVER", default_value = "")]
+        receiver: cast::Receiver,
     },
     /// Show the screen on a device until Ctrl+C
     Cast(CastArgs),
@@ -159,6 +162,9 @@ struct AirplayArgs {
 
 #[derive(Args)]
 struct WebArgs {
+    /// What opens the page on the TV: the ID of a Cast app, or `dashcast`.
+    #[arg(long, env = "SCREENLOB_RECEIVER", default_value = "")]
+    receiver: cast::Receiver,
     /// Cast device that should open the page: part of its name, or its IP address.
     /// Without one, open the address that is printed
     device: Option<String>,
@@ -219,7 +225,7 @@ fn main() -> Result<()> {
         .init();
     match Cli::parse().command {
         Command::List => list(),
-        Command::Probe { device } => probe(&device),
+        Command::Probe { device, receiver } => probe(&device, &receiver),
         Command::Cast(args) => cast(&args),
         Command::Serve => service::run(),
         Command::Airplay(args) => airplay(&args),
@@ -273,13 +279,13 @@ fn find(device: &str) -> Result<SocketAddr> {
     Ok(first.addr)
 }
 
-fn probe(device: &str) -> Result<()> {
+fn probe(device: &str, receiver: &cast::Receiver) -> Result<()> {
     let mut connection = Connection::open(find(device)?)?;
     println!("connected");
-    let (live, pages) = connection.abilities()?;
+    let (live, pages) = connection.abilities(receiver)?;
     let word = |yes| if yes { "yes" } else { "no" };
     println!("live screen mirroring: {}", word(live));
-    println!("opens web pages: {}", word(pages));
+    println!("opens our page: {}", word(pages));
     println!("status: {}", connection.status()?["status"]);
     Ok(())
 }
@@ -295,7 +301,7 @@ fn cast(args: &CastArgs) -> Result<()> {
         bail!("no working video encoder; install the GStreamer VA or x264 plugin");
     }
     let mut connection = Connection::open(find(&args.device)?)?;
-    if !connection.abilities()?.0 {
+    if !connection.abilities(&cast::Receiver::DashCast)?.0 {
         bail!("this device cannot show a live screen");
     }
     // Settle what to show first, so the TV does not sit on an empty screen meanwhile.
@@ -576,9 +582,10 @@ fn serve_web(args: &WebArgs) -> Result<()> {
     let encoders = web::encoders(args.codec)?;
     let device = args.device.as_deref().map(find).transpose()?;
     let mut capture = Some(Capture::open(&args.source, args.choose)?);
+    let receiver = &args.receiver;
     let server = web::Server::start(web::Settings {
         // Our own receiver page needs no port.
-        port: (device.is_none() || cast::receiver().is_none()).then_some(args.port),
+        port: (device.is_none() || receiver.needs_server()).then_some(args.port),
         through: args.through,
         codecs: encoders.iter().map(|e| e.codec).collect(),
         size: args.size,
@@ -592,13 +599,13 @@ fn serve_web(args: &WebArgs) -> Result<()> {
     let mut app = None;
     if let Some(device) = device {
         let mut connection = Connection::open(device)?;
-        if connection.abilities()?.1 {
-            app = Some(Page::open(connection, server.clone())?);
-        } else if cast::receiver().is_none() {
+        if connection.abilities(receiver)?.1 {
+            app = Some(Page::open(connection, receiver, server.clone())?);
+        } else if receiver.needs_server() {
             println!("This device does not open web pages by itself.");
             by_hand(connection.local_ip());
         } else {
-            bail!("this device cannot start our receiver app");
+            bail!(cast::NoSuchApp);
         }
     } else {
         by_hand(local_address().context("not connected to a network")?);

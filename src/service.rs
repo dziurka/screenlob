@@ -21,9 +21,10 @@ use crate::network::Network;
 use crate::tv::{Tv, Tvs};
 use crate::{airplay, cast};
 
-/// The name on the bus, and of the interface.
-const BUS: &str = "org.screenlob.Engine1";
-const PATH: &str = "/org/screenlob/Engine1";
+/// The name on the bus, and of the interface. The attribute further down needs it once more,
+/// and a test checks that they are the same. The file in `data/` has it too.
+const BUS: &str = "io.github.dziurka.Screenlob.Engine1";
+const PATH: &str = "/io/github/dziurka/Screenlob/Engine1";
 /// Goes up when programs written for the old one would break.
 const VERSION: u32 = 1;
 /// How long to stay when there is nothing to do.
@@ -100,7 +101,8 @@ fn describe_status(device: &str, status: &Status) -> Dict {
     let wanted = status.wanted.map_or("", Protocol::name);
     all.insert("protocol_wanted".into(), value(wanted));
     if let Some(failed) = status.failed {
-        all.insert("protocol_failed".into(), value(failed.name()));
+        all.insert("protocol_failed".into(), value(failed.0.name()));
+        all.insert("protocol_failed_reason".into(), value(failed.1));
     }
     match &status.stage {
         Stage::Connecting => {
@@ -194,10 +196,12 @@ fn protocol(name: &str) -> Result<Option<Protocol>> {
 
 fn parse(options: &Dict) -> Result<Options> {
     let protocol = protocol(text(options, "protocol")?.unwrap_or_default())?;
+    let receiver = text(options, "receiver")?.unwrap_or_default().parse()?;
     Ok(Options {
         source: source(options)?,
         sound_on_tv: sound_on_tv(text(options, "sound")?.unwrap_or("tv"))?,
         protocol,
+        receiver,
         size: match text(options, "resolution")? {
             Some(size) => crate::parse_size(size).map_err(anyhow::Error::msg)?,
             None => (1920, 1080),
@@ -291,7 +295,7 @@ fn invalid(error: anyhow::Error) -> fdo::Error {
     fdo::Error::InvalidArgs(format!("{error:#}"))
 }
 
-#[zbus::interface(name = "org.screenlob.Engine1")]
+#[zbus::interface(name = "io.github.dziurka.Screenlob.Engine1")]
 impl Service {
     #[zbus(property)]
     fn version(&self) -> u32 {
@@ -616,4 +620,18 @@ pub fn run() -> Result<()> {
     }
     connection.release_name(BUS)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_name_everywhere() {
+        use zbus::object_server::Interface;
+        assert_eq!(Service::name().as_str(), BUS);
+        assert_eq!(PATH, format!("/{}", BUS.replace('.', "/")));
+        let file = include_str!("../data/io.github.dziurka.Screenlob.Engine1.service");
+        assert!(file.contains(&format!("Name={BUS}\n")));
+    }
 }

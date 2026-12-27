@@ -210,7 +210,11 @@ class Receiver:
     reaches the TV's own software over a WebSocket on port 8008, which this pretends to be."""
     SYSTEM = "urn:x-cast:com.google.cast.system"
 
-    def __init__(self, app, folder, browser, forward):
+    # A TV puts something of its own before the name that a sender gives itself.
+    PREFIX = "0f3c-77.4:"
+
+    def __init__(self, app, folder, browser, forward, starter=None, intruder=False):
+        self.starter, self.intruder = starter, intruder
         self.app, self.forward, self.senders, self.ws = app, forward, [], None
         self.lock = threading.Lock()
         self.pages = self.serve_pages(folder)
@@ -261,16 +265,21 @@ class Receiver:
     def said(self, conn, m):
         body = json.loads(m["data"]) if isinstance(m["data"], str) else m["data"]
         if m["namespace"] != self.SYSTEM:
-            return self.forward(m["senderId"], m["namespace"], body)
+            if m["senderId"] == "intruder":
+                print("the intruder hears:", body, flush=True)
+                return
+            return self.forward(m["senderId"].removeprefix(self.PREFIX), m["namespace"], body)
         print("cast library:", body.get("type"), flush=True)
         if body.get("type") == "ready":
             with self.lock:
                 self.ws = conn
             self.system({"type": "ready", "applicationId": self.app, "applicationName": "Screenlob",
-                         "sessionId": "s1", "version": "1.68", "launchingSenderId": self.senders[0],
+                         "sessionId": "s1", "version": "1.68", "launchingSenderId": self.starter or self.PREFIX + self.senders[0],
                          "deviceCapabilities": {"display_supported": True}})
             for sender in self.senders:
-                self.system({"type": "senderconnected", "senderId": sender, "userAgent": "fake"})
+                self.system({"type": "senderconnected", "senderId": self.PREFIX + sender, "userAgent": "fake"})
+            if self.intruder:
+                threading.Thread(target=self.intrude, daemon=True).start()
 
     def push(self, sender, namespace, data):
         payload = json.dumps({"namespace": namespace, "senderId": sender, "data": data}).encode()
@@ -285,14 +294,28 @@ class Receiver:
 
     def connect(self, sender):
         self.senders.append(sender)
-        self.system({"type": "senderconnected", "senderId": sender, "userAgent": "fake"})
+        self.system({"type": "senderconnected", "senderId": self.PREFIX + sender, "userAgent": "fake"})
+
+    def intrude(self):
+        """Somebody else on the network, before and during the cast."""
+        self.system({"type": "senderconnected", "senderId": "intruder", "userAgent": "fake"})
+        for _ in range(8):
+            time.sleep(.4)
+            for secret in ("guess", None):
+                self.push("intruder", "urn:x-cast:io.github.dziurka.screenlob", json.dumps(
+                    {"type": "start", "version": 1, "session": "x", "sender": "intruder", "secret": secret}))
+            self.push("intruder", "urn:x-cast:io.github.dziurka.screenlob", json.dumps(
+                {"type": "answer", "id": 1, "description": {"type": "answer", "sdp": "x"}}))
 
     def message(self, sender, namespace, text):
         # What comes before the page is ready is lost, as the sender should expect.
-        self.push(sender, namespace, text)
+        self.push(self.PREFIX + sender, namespace, text)
 
     def close(self):
+        with self.lock:
+            self.ws = None
         os.killpg(self.browser.pid, signal.SIGTERM)
+        self.browser.wait()
         self.bus.close()
         self.pages.shutdown()
 
@@ -335,13 +358,21 @@ def control(conn, args):
                 elif kind == "GET_STATUS":
                     reply(status(rid))
                 elif kind == "LAUNCH":
+                    if args.refuse:
+                        reply({"type": "LAUNCH_ERROR", "requestId": rid, "reason": args.refuse})
+                        continue
                     running = body["appId"]
                     reply(status(rid))
                     if running == args.receiver_id:
                         receiver = Receiver(running, args.receiver, args.browser, lambda to, ns, b: (
-                            conn.sendall(encode("t1", to, ns, b))))
+                            conn.sendall(encode("t1", to, ns, b))),
+                            starter="somebody-else" if args.taken else None, intruder=args.intruder)
+                        args.taken = False
                 elif kind == "STOP":
                     running = False
+                    if receiver:
+                        receiver.close()
+                        receiver = None
                     reply(status(rid))
                 elif "url" in body:
                     # The new page takes the place of the app's own, which closes its connection.
@@ -398,6 +429,9 @@ def main():
     p.add_argument("--browser", help="command that opens the web page we are told to")
     p.add_argument("--receiver", help="folder with our receiver page; --browser has to take its certificate")
     p.add_argument("--receiver-id", default="SCRNLOB1", help="the ID of our receiver app")
+    p.add_argument("--taken", action="store_true", help="the first time, our page belongs to somebody else")
+    p.add_argument("--intruder", action="store_true", help="somebody else tries to take over our page")
+    p.add_argument("--refuse", help="start no app, for this reason, such as NOT_FOUND")
     p.add_argument("--again", action="store_true", help="take another sender after the first")
     p.add_argument("--loss", type=float, default=0, help="percent of packets to lose, each way")
     p.add_argument("--lag", type=float, default=0, help="ms every packet takes")

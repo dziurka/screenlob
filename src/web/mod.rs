@@ -63,6 +63,7 @@ pub struct Settings {
 pub struct Server {
     /// Part of the address. Without it, anyone on the network could watch.
     code: String,
+    secret: String,
     settings: Settings,
     viewer: Mutex<Option<Arc<Viewer>>>,
     opened: AtomicBool,
@@ -138,6 +139,7 @@ impl Server {
             code: (0..8)
                 .map(|_| char::from(letters[rand::random_range(0..letters.len())]))
                 .collect(),
+            secret: format!("{:032x}", rand::random::<u128>()),
             settings,
             viewer: Mutex::new(None),
             opened: AtomicBool::new(false),
@@ -169,6 +171,11 @@ impl Server {
             }
         });
         Ok(server)
+    }
+
+    /// Known only to us and the page that we opened.
+    pub fn secret(&self) -> &str {
+        &self.secret
     }
 
     pub fn address(&self, ip: IpAddr) -> String {

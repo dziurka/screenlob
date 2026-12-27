@@ -10,7 +10,7 @@ repository = "https://github.com/dziurka/screenlob"
 aes = "0.8"
 anyhow = "1"
 aws-lc-rs = "1"
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive", "env"] }
 ctr = "0.9"
 ctrlc = { version = "3", features = ["termination"] }
 fec-rs = "0.1"
