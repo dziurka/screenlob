@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """Installs the archive into the throwaway home, the way a user does."""
 import os
 import subprocess
@@ -13,7 +13,7 @@ HOME = driver.DIR
 assert str(HOME) == os.environ['HOME'], 'only in the hidden Shell'
 FOLDER = HOME / 'unpacked'
 ENGINE = HOME / '.local/lib/screenlob'
-SERVICE = HOME / '.local/share/dbus-1/services/org.screenlob.Engine1.service'
+SERVICE = HOME / '.local/share/dbus-1/services/io.github.dziurka.Screenlob.Engine1.service'
 EXTENSION = driver.SCHEMAS.parent
 STATE = HOME / '.local/state/screenlob'
 
@@ -34,7 +34,7 @@ def install(shell):
     """And starts the Shell, which stands for logging out and in."""
     unpack()
     result = run(FOLDER / 'install.sh')
-    assert result.returncode == 0 and 'Zainstalowane' in result.stdout
+    assert result.returncode == 0 and 'Installed: Screenlob' in result.stdout
     shell.start()
 
 
@@ -47,23 +47,23 @@ def property_of(shell, name):
     if not engine_runs(shell):
         return None
     return shell.bus.call_sync(
-        'org.screenlob.Engine1', '/org/screenlob/Engine1',
+        'io.github.dziurka.Screenlob.Engine1', '/io/github/dziurka/Screenlob/Engine1',
         'org.freedesktop.DBus.Properties', 'Get',
-        driver.GLib.Variant('(ss)', ('org.screenlob.Engine1', name)),
+        driver.GLib.Variant('(ss)', ('io.github.dziurka.Screenlob.Engine1', name)),
         None, 0, 5000, None).unpack()[0]
 
 
 def engine_runs(shell):
     return shell.bus.call_sync(
         'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
-        'NameHasOwner', driver.GLib.Variant('(s)', ('org.screenlob.Engine1',)),
+        'NameHasOwner', driver.GLib.Variant('(s)', ('io.github.dziurka.Screenlob.Engine1',)),
         None, 0, 5000, None).unpack()[0]
 
 
 def engine_pid(shell):
     return shell.bus.call_sync(
         'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
-        'GetConnectionUnixProcessID', driver.GLib.Variant('(s)', ('org.screenlob.Engine1',)),
+        'GetConnectionUnixProcessID', driver.GLib.Variant('(s)', ('io.github.dziurka.Screenlob.Engine1',)),
         None, 0, 5000, None).unpack()[0]
 
 
@@ -99,7 +99,7 @@ def chosen_output():
 def engine_owner(shell):
     return shell.bus.call_sync(
         'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
-        'GetNameOwner', driver.GLib.Variant('(s)', ('org.screenlob.Engine1',)),
+        'GetNameOwner', driver.GLib.Variant('(s)', ('io.github.dziurka.Screenlob.Engine1',)),
         None, 0, 5000, None).unpack()[0]
 
 

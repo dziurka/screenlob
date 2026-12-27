@@ -23,6 +23,10 @@ export class Caster extends EventEmitter {
         this.engine = new Engine(logger);
         // The engine refused the last thing the user asked for.
         this.refused = false;
+        // A running cast is being moved to another protocol.
+        this.switching = false;
+        this._wasCasting = false;
+        this._protocolBefore = '';
 
         this.engine.connectObject(
             'changed', () => this._onEngineChanged(),
@@ -134,6 +138,7 @@ export class Caster extends EventEmitter {
     async setProtocol(protocol) {
         const tv = this.currentTv;
         const before = this._lastCast().options.protocol?.unpack() ?? '';
+        this._protocolBefore = before;
         // Noted first: the news that it failed can come before the answer.
         this._noteProtocol(tv, protocol);
         const accepted = await this._ask(this.engine.setProtocol(protocol));
@@ -142,10 +147,15 @@ export class Caster extends EventEmitter {
         return accepted;
     }
 
-    /** What was asked for in this cast, empty for automatic. */
-    get wantedProtocol() {
-        return this.state.protocolWanted ??
-            this._lastCast().options.protocol?.unpack() ?? '';
+    /** The choice in force, empty for automatic: not one that did not work. */
+    get chosenProtocol() {
+        const {protocol, protocolWanted} = this.state;
+        return protocolWanted && protocol ? protocol : protocolWanted;
+    }
+
+    /** Leaves the question for a PIN: back to the old protocol, if there is one. */
+    cancelPin() {
+        return this.switching ? this.engine.submitPin('') : this.engine.stop();
     }
 
     /** Whether the way we are connected can carry sound at all. */
@@ -171,11 +181,16 @@ export class Caster extends EventEmitter {
     }
 
     _onEngineChanged() {
+        const {state, protocolFailed} = this.state;
+        if (state === 'connecting' || state === 'needs_pin')
+            this.switching ||= this._wasCasting;
+        else
+            this.switching = false;
+        this._wasCasting = state === 'casting';
+
         // Back on the old way, so starting again must not try the other one.
-        const {protocolFailed, protocolWanted} = this.state;
-        if (protocolFailed && protocolWanted !== null &&
-            this._lastCast().options.protocol?.unpack() === protocolFailed)
-            this._noteProtocol(this.currentTv, protocolWanted);
+        if (protocolFailed && this._lastCast().options.protocol?.unpack() === protocolFailed)
+            this._noteProtocol(this.currentTv, this._protocolBefore);
         this.emit('changed');
     }
 

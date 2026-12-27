@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Builds build/screenlob@screenlob.org.shell-extension.zip
+# Builds build/screenlob@dziurka.github.io.shell-extension.zip
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build

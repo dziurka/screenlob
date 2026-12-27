@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """The engine leaves by itself after a minute without work, and nobody complains."""
 import time
 

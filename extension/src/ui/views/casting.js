@@ -120,7 +120,7 @@ export class CastingView extends View {
     }
 
     _updateConnection() {
-        const {engine, state, wantedProtocol} = this._caster;
+        const {engine, state, chosenProtocol} = this._caster;
         const used = protocolName(state.protocol);
         const automatic = used
             ? _('Automatic (%s)').format(used) : _('Automatic');
@@ -128,7 +128,7 @@ export class CastingView extends View {
         this._connection.visible = engine.canSetProtocol;
         this._connection.setTexts(
             _('Connection: %s').format(
-                wantedProtocol ? protocolName(wantedProtocol) : automatic),
+                chosenProtocol ? protocolName(chosenProtocol) : automatic),
             state.protocolFailed
                 ? _('%s did not work, back to %s').format(
                     protocolName(state.protocolFailed), used)

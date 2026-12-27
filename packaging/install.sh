@@ -1,95 +1,222 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 # Installs Screenlob, or updates it, for the current user only. No sudo.
 # Lives in the archive made by build.sh, next to the files it copies. On its own,
 # as "curl ADDRESS/install.sh | bash", it downloads that archive first.
 
 set -eu
 
-# Where the archive and SHA256SUMS are downloaded from. Empty: switched off. After
-# publication: https://github.com/dziurka/screenlob/releases/latest/download
-RELEASES=${SCREENLOB_RELEASES-}
+# Where the archive and SHA256SUMS are downloaded from.
+RELEASES=${SCREENLOB_RELEASES-https://github.com/dziurka/screenlob/releases/latest/download}
+PORT=8770       # where the TV connects to this computer
 
 problems=()     # these stop the installation
 warnings=()     # these do not
-packages=()     # what Solus calls the missing parts
+parts=()        # what has to be installed, see package_of
+extras=()       # what would be nice to have, likewise
 
-need_plugin() { # ELEMENT PACKAGE
-    gst-inspect-1.0 --exists "$1" 2>/dev/null && return
-    problems+=("brakuje elementu GStreamera: $1")
-    packages+=("$2")
+stop() { printf '%s\n' "$*" >&2; exit 1; }
+
+usage() {
+    cat <<'END'
+Usage: install.sh [--uninstall [--keep-settings]]
+
+Installs Screenlob for the current user, or updates it.
+  --uninstall        remove Screenlob, its settings and the TVs it knows
+  --keep-settings    with --uninstall: keep the settings and the known TVs
+END
+}
+
+find_system() { # sets system: fedora, atomic, debian, arch, solus or nothing
+    local ids
+    # shellcheck source=/dev/null
+    ids=$(. /etc/os-release 2>/dev/null && printf ' %s %s ' "${ID-}" "${ID_LIKE-}") || ids=
+    case $ids in
+    *' fedora '*) system=fedora; [ ! -e /run/ostree-booted ] || system=atomic ;;
+    *' debian '* | *' ubuntu '*) system=debian ;;
+    *' arch '*) system=arch ;;
+    *' solus '*) system=solus ;;
+    *) system= ;;
+    esac
+}
+
+package_of() { # PART: what this system calls it
+    case $system:$1 in
+    fedora:tools | atomic:tools) echo gstreamer1 ;;
+    fedora:base | atomic:base) echo gstreamer1-plugins-base ;;
+    fedora:good | atomic:good) echo gstreamer1-plugins-good ;;
+    fedora:va | atomic:va) echo gstreamer1-plugins-bad-free ;;
+    fedora:x264 | atomic:x264) echo gstreamer1-plugins-ugly ;;
+    fedora:pipewiresrc | atomic:pipewiresrc) echo pipewire-gstreamer ;;
+    fedora:pipewire | atomic:pipewire) echo pipewire-utils ;;
+
+    debian:tools) echo gstreamer1.0-tools ;;
+    debian:base) echo gstreamer1.0-plugins-base ;;
+    debian:good) echo gstreamer1.0-plugins-good ;;
+    debian:va) echo gstreamer1.0-plugins-bad ;;
+    debian:x264) echo gstreamer1.0-plugins-ugly ;;
+    debian:pipewiresrc) echo gstreamer1.0-pipewire ;;
+    debian:pipewire) echo pipewire-bin ;;
+
+    arch:tools) echo gstreamer ;;
+    arch:base) echo gst-plugins-base ;;
+    arch:good) echo gst-plugins-good ;;
+    arch:va) echo gst-plugin-va ;;
+    arch:x264) echo gst-plugins-ugly ;;
+    arch:pipewiresrc) echo gst-plugin-pipewire ;;
+    arch:pipewire) echo pipewire ;;
+
+    solus:tools) echo gstreamer ;;
+    solus:base) echo gstreamer-plugins-base ;;
+    solus:good) echo gstreamer-plugins-good ;;
+    solus:va) echo gstreamer-plugins-bad ;;
+    solus:x264) echo gstreamer-plugins-ugly ;;
+    solus:pipewiresrc) echo gstreamer-plugin-pipewire ;;
+    solus:pipewire) echo pipewire ;;
+
+    *:tools) echo "GStreamer tools (gst-inspect-1.0)" ;;
+    *:base) echo "GStreamer base plugins" ;;
+    *:good) echo "GStreamer good plugins" ;;
+    *:va) echo "GStreamer VA plugin" ;;
+    *:x264) echo "GStreamer x264 plugin" ;;
+    *:pipewiresrc) echo "GStreamer PipeWire plugin" ;;
+    *:pipewire) echo "PipeWire tools (pw-cli, pw-metadata)" ;;
+    esac
+}
+
+how_to_install() { # PART...: the command for them, or their names
+    local names
+    names=$(for part in "$@"; do package_of "$part"; done | sort -u)
+    case $system in
+    fedora) say "  sudo dnf install ${names//$'\n'/ }" ;;
+    atomic) say "  rpm-ostree install ${names//$'\n'/ }   (then restart the computer)" ;;
+    debian) say "  sudo apt install ${names//$'\n'/ }" ;;
+    arch) say "  sudo pacman -S --needed ${names//$'\n'/ }" ;;
+    solus) say "  sudo eopkg install ${names//$'\n'/ }" ;;
+    *) say "  - ${names//$'\n'/$'\n'  - }" ;;
+    esac
+}
+
+has_element() { gst-inspect-1.0 --exists "$1" 2>/dev/null; }
+
+need_element() { # ELEMENT PART
+    has_element "$1" && return
+    problems+=("the GStreamer element $1 is missing")
+    parts+=("$2")
+}
+
+check_libraries() {
+    local missing
+    missing=$(LC_ALL=C ldd "$here/screenlob" 2>&1 | grep 'not found' || true)
+    case $missing in
+    '') ;;
+    *GLIBC_*) problems+=("this system is too old: its C library (glibc) is older than the one Screenlob was built for") ;;
+    *)
+        problems+=("system libraries are missing:"$'\n'"$missing")
+        parts+=(tools base)
+        ;;
+    esac
+}
+
+check_gstreamer() {
+    command -v gst-inspect-1.0 >/dev/null || {
+        problems+=("the program gst-inspect-1.0 is missing, so GStreamer cannot be checked")
+        parts+=(tools pipewiresrc base good)
+        return
+    }
+    need_element pipewiresrc pipewiresrc
+    need_element appsink base
+    need_element videoconvertscale base
+    need_element opusenc base
+    need_element videocrop good
+    need_element pulsesrc good
+    need_element vp8enc good
+
+    has_element vapostproc || {
+        warnings+=("GStreamer finds no VA graphics driver, so the processor does all the work. It may run hotter and less smoothly.")
+        extras+=(va)
+    }
+    if ! has_element x264enc && ! has_element vah264enc && ! has_element vah264lpenc && ! has_element nvh264enc; then
+        warnings+=("AirPlay and Google Cast mirroring need an H.264 encoder, and there is none. Only TVs that can open the Screenlob page will work.")
+        extras+=(x264)
+    fi
+}
+
+check_firewall() {
+    local open
+    if systemctl is-active --quiet firewalld 2>/dev/null; then
+        # Fedora Workstation leaves the high ports open.
+        open=$(timeout 5 firewall-cmd --list-ports </dev/null 2>/dev/null || true)
+        port_is_open "$open" ||
+            warnings+=("the firewall may keep the TV out. To let it in:"$'\n'"  sudo firewall-cmd --permanent --add-port=$PORT/tcp && sudo firewall-cmd --reload")
+    elif grep -qi '^ENABLED=yes' /etc/ufw/ufw.conf 2>/dev/null; then
+        # Its service is active on Ubuntu even with the firewall off.
+        warnings+=("the firewall may keep the TV out. To let it in:"$'\n'"  sudo ufw allow $PORT/tcp")
+    fi
+}
+
+port_is_open() { # "80/tcp 1025-65535/tcp ..."
+    local entry range
+    for entry in $1; do
+        [ "${entry#*/}" = tcp ] || continue
+        range=${entry%/*}
+        [ "$PORT" -ge "${range%-*}" ] && [ "$PORT" -le "${range#*-}" ] && return
+    done
+    return 1
 }
 
 check_computer() {
-    [ "$(id -u)" -ne 0 ] || die "Uruchom to jako zwykły użytkownik, bez sudo."
-
+    [ "$(id -u)" -ne 0 ] || die "Run this as your normal user, without sudo."
     [ "$(uname -m)" = x86_64 ] ||
-        problems+=("ta paczka działa tylko na procesorach x86_64, a tu jest $(uname -m)")
+        die "Screenlob only runs on x86_64 processors for now, and this one is $(uname -m)."
+    have_session || die "Run this in a terminal inside your GNOME session. Nothing was installed."
+    grep -q "\"uuid\": *\"$UUID\"" "$here/extension/metadata.json" ||
+        die "This archive does not fit together: the extension is not $UUID. Nothing was installed."
+    grep -qF "$BUS_NAME" "$here/screenlob" ||
+        die "This archive does not fit together: the engine is not $BUS_NAME. Nothing was installed."
+
+    find_system
 
     local gnome
     gnome=$(gnome-shell --version 2>/dev/null | grep -oE '[0-9]+' | head -n 1 || true)
     [ "$gnome" = 50 ] || [ "$gnome" = 51 ] ||
-        problems+=("potrzebny jest GNOME 50 albo 51, a tu jest: ${gnome:-brak GNOME Shell}")
+        problems+=("Screenlob needs GNOME 50 or 51, and this computer has ${gnome:-no GNOME Shell}")
 
-    local missing
-    missing=$(LC_ALL=C ldd "$here/screenlob" 2>&1 | grep 'not found' || true)
-    if [ -n "$missing" ]; then
-        problems+=("brakuje bibliotek systemowych:"$'\n'"$missing")
-        packages+=(gstreamer gstreamer-plugins-base)
-    fi
-
-    if command -v gst-inspect-1.0 >/dev/null; then
-        need_plugin pipewiresrc gstreamer-plugin-pipewire
-        need_plugin appsink gstreamer-plugins-base
-        need_plugin videoconvertscale gstreamer-plugins-base
-        need_plugin opusenc gstreamer-plugins-base
-        need_plugin videocrop gstreamer-plugins-good
-        need_plugin pulsesrc gstreamer-plugins-good
-        need_plugin vp8enc gstreamer-plugins-good
-        need_plugin vapostproc gstreamer-plugins-bad
-        need_plugin x264enc gstreamer-plugins-ugly
-        gst-inspect-1.0 --exists vavp8enc 2>/dev/null ||
-            gst-inspect-1.0 --exists vah264enc 2>/dev/null ||
-            warnings+=("karta graficzna nie zgłasza kodowania obrazu, więc zrobi to procesor. Może być goręcej i mniej płynnie")
-    else
-        problems+=("brakuje programu gst-inspect-1.0")
-        packages+=(gstreamer)
-    fi
+    check_libraries
+    check_gstreamer
 
     local program
     for program in pw-cli pw-metadata; do
         command -v "$program" >/dev/null || {
-            problems+=("brakuje programu $program")
-            packages+=(pipewire)
+            problems+=("the program $program is missing")
+            parts+=(pipewire)
         }
     done
-
-    if systemctl is-active --quiet firewalld 2>/dev/null ||
-        systemctl is-active --quiet ufw 2>/dev/null; then
-        warnings+=("działa zapora sieciowa. Telewizor musi móc połączyć się z tym komputerem na porcie TCP 8770, a obraz idzie po UDP")
-    fi
+    check_firewall
 }
 
-report_problems() {
+report() { # leaves when something is wrong
     local line
     if [ ${#warnings[@]} -gt 0 ]; then
-        for line in "${warnings[@]}"; do say "Uwaga: $line."; done
+        for line in "${warnings[@]}"; do say "Note: $line"; done
+        if [ ${#extras[@]} -gt 0 ]; then
+            say "Optional, for the notes above:"
+            how_to_install "${extras[@]}"
+            case "$system ${extras[*]}" in
+            fedora*x264* | atomic*x264*)
+                say "  (gstreamer1-plugins-ugly comes from RPM Fusion: https://rpmfusion.org/Configuration)" ;;
+            esac
+        fi
+        say ""
     fi
     [ ${#problems[@]} -gt 0 ] || return 0
 
-    say "Nic nie zainstalowałem, bo:"
+    say "Nothing was installed, because:"
     for line in "${problems[@]}"; do say "  - $line"; done
-    if [ ${#packages[@]} -gt 0 ]; then
-        local names
-        names=$(printf '%s\n' "${packages[@]}" | sort -u | tr '\n' ' ')
+    if [ ${#parts[@]} -gt 0 ]; then
         say ""
-        if grep -q '^ID="\?solus' /etc/os-release 2>/dev/null; then
-            say "Doinstaluj brakujące części, a potem uruchom mnie jeszcze raz:"
-            say ""
-            say "  sudo eopkg install ${names% }"
-        else
-            say "Doinstaluj odpowiedniki tych pakietów z Solusa: ${names% }"
-        fi
+        say "Install what is missing, then run this again:"
+        how_to_install "${parts[@]}"
     fi
     exit 1
 }
@@ -106,6 +233,7 @@ copy_files() {
     local receiver environment=
     receiver=$(cat "$here/RECEIVER")
     [ -z "$receiver" ] || environment="/usr/bin/env SCREENLOB_RECEIVER=$receiver "
+    remove_old_names
     cat >"$SERVICE_FILE.new" <<END
 [D-BUS Service]
 Name=$BUS_NAME
@@ -120,7 +248,29 @@ END
     cp -r "$here/extension/." "$EXTENSION_DIR/"
 }
 
-stop() { printf '%s\n' "$*" >&2; exit 1; }
+install_from_here() {
+    check_computer
+    report
+
+    local done_what=Installed
+    [ ! -e "$ENGINE_DIR/screenlob" ] || done_what=Updated
+    stop_engine
+    copy_files
+    set_enabled yes
+
+    say "$done_what: Screenlob $(cat "$here/VERSION")."
+    say ""
+    say "Now log out and back in: GNOME only loads new extensions at login."
+    say "Then open the menu in the top right corner. The Screenlob button is there."
+    if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null)" = true ]; then
+        say ""
+        say "Note: extensions are switched off for all of GNOME. Switch them on in the"
+        say "Extensions app."
+    fi
+    say ""
+    say "To remove it:   $ENGINE_DIR/uninstall.sh"
+    say "Its log:        journalctl --user -b -t screenlob"
+}
 
 fetch() { # FILE FOLDER
     # Nothing unencrypted, except from this computer, for tests.
@@ -130,78 +280,61 @@ fetch() { # FILE FOLDER
     esac
     curl --proto "$allowed" --proto-redir "$allowed" --fail --location --silent --show-error \
         --retry 2 --output "$2/$1" "$RELEASES/$1" ||
-        stop "Nie udało się pobrać $RELEASES/$1. Nic nie zainstalowałem."
+        stop "Could not download $RELEASES/$1. Nothing was changed."
 }
 
 # The sum comes from the same place as the archive: it finds a broken download,
 # not a dishonest server.
-download_and_install() {
-    [ -n "$RELEASES" ] ||
-        stop "Obok tego skryptu brakuje reszty paczki, a pobieranie z sieci nie jest jeszcze włączone. Rozpakuj całą paczkę i uruchom install.sh z jej folderu."
-    [ "$(id -u)" -ne 0 ] || stop "Uruchom to jako zwykły użytkownik, bez sudo."
+download_and_run() { # install.sh or uninstall.sh, with its arguments
+    [ "$(id -u)" -ne 0 ] || stop "Run this as your normal user, without sudo."
     local program
     for program in curl sha256sum tar; do
-        command -v "$program" >/dev/null || stop "Brakuje programu $program."
+        command -v "$program" >/dev/null || stop "The program $program is missing."
     done
 
     downloads=$(mktemp -d)
     trap 'rm -rf "${downloads:?}"' EXIT
 
-    printf 'Pobieram Screenlob…\n'
+    printf 'Downloading Screenlob…\n'
     fetch SHA256SUMS "$downloads"
     local sum name
     read -r sum name <"$downloads/SHA256SUMS" || true
     [[ $sum =~ ^[0-9a-f]{64}$ && ${name-} =~ ^screenlob-[0-9]+(\.[0-9]+)*\.tar\.gz$ ]] ||
-        stop "Plik SHA256SUMS wygląda inaczej, niż powinien. Nic nie zainstalowałem."
+        stop "The file SHA256SUMS does not look right. Nothing was changed."
     fetch "$name" "$downloads"
     (cd "$downloads" && printf '%s  %s\n' "$sum" "$name" | sha256sum --check --status) ||
-        stop "Pobrana paczka jest uszkodzona (inna suma SHA-256). Nic nie zainstalowałem."
+        stop "The download is damaged (wrong SHA-256 sum). Nothing was changed."
 
     tar -xzf "$downloads/$name" -C "$downloads"
-    "$downloads/${name%.tar.gz}/install.sh" </dev/null
-}
-
-install_from_here() {
-    check_computer
-    report_problems
-
-    local updating=
-    [ -e "$ENGINE_DIR/screenlob" ] && updating=yes
-    stop_engine
-    copy_files
-    set_enabled yes
-
-    if [ -n "$updating" ]; then
-        say "Zaktualizowane do wersji $(cat "$here/VERSION")."
-    else
-        say "Zainstalowane, wersja $(cat "$here/VERSION")."
-    fi
-    say ""
-    say "Teraz wyloguj się i zaloguj ponownie. GNOME wczytuje nowe rozszerzenia"
-    say "tylko przy logowaniu. Potem otwórz menu w prawym górnym rogu: jest tam"
-    say "przycisk „Rzucanie”."
-    if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null)" = true ]; then
-        say ""
-        say "Uwaga: rozszerzenia są teraz wyłączone w całym GNOME. Włącz je"
-        say "przełącznikiem w programie Rozszerzenia."
-    fi
-    say ""
-    say "Usuwanie:       $ENGINE_DIR/uninstall.sh"
-    say "Dziennik:       journalctl --user -b -t screenlob"
+    "$downloads/${name%.tar.gz}/$1" "${@:2}" </dev/null
 }
 
 # Last, so that half a download does nothing at all.
 main() {
+    local remove=
+    case ${1-} in
+    '') ;;
+    --uninstall) remove=yes; shift ;;
+    --help | -h) usage; exit ;;
+    *) usage >&2; exit 2 ;;
+    esac
+    [ -n "$remove" ] || [ $# -eq 0 ] || { usage >&2; exit 2; }
+
     local script=${BASH_SOURCE[0]-}
     here=
     [ ! -f "$script" ] || here=$(cd "$(dirname "$(readlink -f "$script")")" && pwd)
     if [ -n "$here" ] && [ -f "$here/common.sh" ] && [ -f "$here/screenlob" ]; then
+        [ -z "$remove" ] || exec "$here/uninstall.sh" "$@"
         # shellcheck source=common.sh
         . "$here/common.sh"
         install_from_here
+    elif [ -n "$remove" ] && [ -x "$HOME/.local/lib/screenlob/uninstall.sh" ]; then
+        exec "$HOME/.local/lib/screenlob/uninstall.sh" "$@"
+    elif [ -n "$remove" ]; then
+        download_and_run uninstall.sh "$@"
     else
-        download_and_install
+        download_and_run install.sh
     fi
 }
 
-main
+main "$@"

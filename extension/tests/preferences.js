@@ -8,7 +8,7 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
 const SERVICE = '/usr/share/gnome-shell/org.gnome.Shell.Extensions.src.gresource';
-const UUID = 'screenlob@screenlob.org';
+const UUID = 'screenlob@dziurka.github.io';
 
 Gio.Resource.load(SERVICE)._register();
 Adw.init();

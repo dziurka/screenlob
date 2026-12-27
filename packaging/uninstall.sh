@@ -1,34 +1,59 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 # Removes everything install.sh added, and what Screenlob has remembered.
+# With --keep-settings the preferences and the known TVs stay.
 
 set -eu
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 # shellcheck source=common.sh
 . "$here/common.sh"
 
-[ "$(id -u)" -ne 0 ] || die "Uruchom to jako zwykły użytkownik, bez sudo."
+keep=
+case ${1-} in
+'') ;;
+--keep-settings) keep=yes ;;
+*) die "Usage: uninstall.sh [--keep-settings]" ;;
+esac
 
-settings() {
-    gsettings --schemadir "$EXTENSION_DIR/schemas" "$1" "$SETTINGS" "${@:2}"
+[ "$(id -u)" -ne 0 ] || die "Run this as your normal user, without sudo."
+have_session || die "Run this in a terminal inside your GNOME session. Nothing was removed."
+
+installed_schemas() { # the folder with our settings, whichever version put it there
+    local uuid
+    for uuid in "$UUID" "${OLD_UUIDS[@]}"; do
+        [ ! -e "$EXTENSIONS/$uuid/schemas/gschemas.compiled" ] || {
+            printf '%s' "$EXTENSIONS/$uuid/schemas"
+            return
+        }
+    done
 }
+
+settings() { gsettings --schemadir "$schemas" "$1" "$SETTINGS" "${@:2}"; }
 
 set_enabled no
 sleep 1     # the extension puts things back itself, if it is running
 stop_engine
 
-if [ -e "$EXTENSION_DIR/schemas/gschemas.compiled" ]; then
+schemas=$(installed_schemas)
+if [ -n "$schemas" ]; then
     # If it was not running, nobody has brought the notifications back.
     if [ "$(settings get banners-hidden-by-us)" = true ]; then
         gsettings set org.gnome.desktop.notifications show-banners true
-        say "Powiadomienia były wyciszone przez Screenlob, więc włączyłem je z powrotem."
+        settings set banners-hidden-by-us false
+        say "Screenlob had muted your notifications, so they are back on."
     fi
-    settings reset-recursively
+    [ -n "$keep" ] || settings reset-recursively
 fi
 
 rm -f "$SERVICE_FILE"
-rm -rf "${EXTENSION_DIR:?}" "${STATE_DIR:?}" "${ENGINE_DIR:?}"
+remove_old_names
+rm -rf "${EXTENSION_DIR:?}" "${ENGINE_DIR:?}"
+[ -n "$keep" ] || rm -rf "${STATE_DIR:?}"
 reload_bus
 
-say "Screenlob usunięty, razem z ustawieniami i zapamiętanymi telewizorami."
-say "Przycisk zniknął od razu, wylogowanie nie jest konieczne."
+if [ -n "$keep" ]; then
+    say "Screenlob is removed. Its settings and known TVs are kept for next time."
+else
+    say "Screenlob is removed, with its settings and known TVs."
+fi
+say "Its button is gone already. You do not need to log out."

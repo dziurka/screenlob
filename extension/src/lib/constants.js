@@ -2,8 +2,8 @@
 // The engine's address on the session bus. The app's own name, uuid and
 // translation domain are in metadata.json and nowhere else.
 
-export const ENGINE_NAME = 'org.screenlob.Engine1';
-export const ENGINE_PATH = '/org/screenlob/Engine1';
+export const ENGINE_NAME = 'io.github.dziurka.Screenlob.Engine1';
+export const ENGINE_PATH = '/io/github/dziurka/Screenlob/Engine1';
 
 /** The version of the D-Bus contract this extension understands. */
 export const ENGINE_VERSION = 1;

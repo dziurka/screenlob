@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 # Puts the engine, the extension and the installer into one archive.
 #
 #   packaging/build.sh ENGINE [FOLDER]     ENGINE is the release build
@@ -23,12 +23,12 @@ mkdir -p "$out/$name/extension"
 python3 -m zipfile -e "$root"/extension/build/screenlob@*.zip "$out/$name/extension"
 glib-compile-schemas --strict "$out/$name/extension/schemas"
 strip --strip-debug -o "$out/$name/screenlob" "$engine"
-cp "$root"/packaging/{install.sh,uninstall.sh,common.sh,CZYTAJ.txt} "$root"/LICENSE* "$out/$name/"
+cp "$root"/packaging/{install.sh,uninstall.sh,common.sh,README.txt} "$root"/LICENSE* "$out/$name/"
 receiver=${RECEIVER-}
 [[ $receiver =~ ^[0-9A-F]{8}$|^$ ]] || { echo "RECEIVER is eight characters, 0-9 and A-F" >&2; exit 1; }
 echo "$receiver" >"$out/$name/RECEIVER"
 cp "$credits" "$out/$name/credits.txt"
-echo "$version (silnik $revision)" >"$out/$name/VERSION"
+echo "$version (engine $revision)" >"$out/$name/VERSION"
 echo "$engine_version ($revision)" >"$out/$name/ENGINE-VERSION"
 
 # The same files give the same archive, and nobody's name is in it.

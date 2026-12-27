@@ -21,7 +21,8 @@ export class ConnectingView extends View {
         super();
         this._caster = caster;
         this._loader = this.add(new Loader());
-        this.add(button(_('Cancel'), onStop));
+        // In the middle of a cast this ends more than the connecting.
+        this.add(button(caster.switching ? _('Stop Casting') : _('Cancel'), onStop));
         this.update();
     }
 
@@ -31,7 +32,7 @@ export class ConnectingView extends View {
 }
 
 export class PinView extends View {
-    constructor(caster, {onStop}) {
+    constructor(caster, {onCancel}) {
         super();
         this._caster = caster;
 
@@ -53,7 +54,7 @@ export class PinView extends View {
         this._entry.clutter_text.connect('text-changed', () => this._onTyped());
 
         this._problem = this.add(paragraph('', 'screenlob-text screenlob-problem'));
-        this.add(button(_('Cancel'), onStop));
+        this.add(button(_('Cancel'), onCancel));
 
         this._sending = false;
         this.update();

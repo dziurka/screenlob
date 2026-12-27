@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """Install, update, uninstall: also in the middle of a cast, and on a bad computer."""
 import os
 import subprocess
@@ -34,7 +34,7 @@ def test_says_what_is_missing(shell):
     (poor / 'gnome-shell').chmod(0o755)
     result = run(HOME / 'unpacked/install.sh', env={**os.environ, 'PATH': str(poor)})
     assert result.returncode == 1
-    for text in ('potrzebny jest GNOME 50 albo 51, a tu jest: 48', 'gst-inspect-1.0', 'pw-cli',
+    for text in ('Screenlob needs GNOME 50 or 51, and this computer has 48', 'gst-inspect-1.0', 'pw-cli',
                  'sudo eopkg install gstreamer pipewire'):
         assert text in result.stdout, text
     assert not SERVICE.exists() and not EXTENSION.exists()
@@ -57,7 +57,7 @@ def test_receiver(shell):
     run(HOME / 'unpacked/install.sh')
     shell.bus.call_sync(
         'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
-        'StartServiceByName', driver.GLib.Variant('(su)', ('org.screenlob.Engine1', 0)),
+        'StartServiceByName', driver.GLib.Variant('(su)', ('io.github.dziurka.Screenlob.Engine1', 0)),
         None, 0, 5000, None)
     pid = package.engine_pid(shell)
     environment = open(f'/proc/{pid}/environ').read().split('\0')
@@ -88,8 +88,8 @@ def test_update_while_casting(shell):
     wait_state(shell, 'casting')
     (EXTENSION / 'left-from-an-old-version.js').touch()
     result = run(HOME / 'unpacked/install.sh')
-    assert result.returncode == 0 and 'Zaktualizowane' in result.stdout
-    assert 'Trwa rzucanie' in result.stdout
+    assert result.returncode == 0 and 'Updated: Screenlob' in result.stdout
+    assert 'Screenlob is casting to a TV' in result.stdout
     assert not (EXTENSION / 'left-from-an-old-version.js').exists()
     assert not package.engine_runs(shell)
     assert shell.banners() is True
@@ -125,7 +125,7 @@ def test_uninstall_after_a_crash(shell):
     shell.setting('banners-hidden-by-us', 'true')
     shell.banners('false')
     result = run(package.ENGINE / 'uninstall.sh')
-    assert 'włączyłem je z powrotem' in result.stdout
+    assert 'so they are back on' in result.stdout
     assert shell.banners() is True
 
 

@@ -1,5 +1,5 @@
 {
-    "uuid": "screenlob@screenlob.org",
+    "uuid": "screenlob@dziurka.github.io",
     "name": "Screenlob",
     "description": "Show your screen, an extra desktop or a single window on a TV, straight from Quick Settings.\n\nNeeds the separate Screenlob casting engine.",
     "shell-version": ["50", "51"],

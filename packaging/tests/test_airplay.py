@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """The PIN, and a way of connecting that has no sound."""
 import package
 from package import driver, wait_state

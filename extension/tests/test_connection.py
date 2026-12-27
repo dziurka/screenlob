@@ -121,6 +121,17 @@ def test_kept_when_the_mode_changes(shell):
     assert "'protocol': <'cast'>" in shell.setting('last-cast')
 
 
+def test_failed_choice_can_be_tried_again(shell):
+    before = len(shell.calls('SetProtocol'))
+    for _ in range(2):
+        shell.click('Connection: Google Cast')
+        shell.click('AirPlay')
+        shell.see('AirPlay did not work, back to Google Cast')
+    assert len(shell.calls('SetProtocol')) == before + 2
+    shell.click('Sound: TV')
+    shell.wait(lambda: 'did not work' not in ' '.join(shell.menu()), 'the text to go')
+
+
 def test_choice_goes_away_with_the_cast(shell):
     shell.click('Connection: Google Cast')
     shell.see('How to connect?')
@@ -135,6 +146,28 @@ def test_only_what_the_tv_has(shell):
     shell.see('How to connect?')
     assert 'AirPlay' not in shell.menu() and 'Google Cast' not in shell.menu()
     shell.click('Back')
+    shell.click('Stop Casting')
+
+
+def test_pin_in_the_middle(shell):
+    shell.click('Office TV (PIN 1234)')
+    shell.click('Extra desktop')
+    shell.see('Enter the PIN')
+    shell.js('T.type("1234")')
+    shell.click('Connection: Automatic (AirPlay)')
+    shell.click('TV web browser')
+    shell.see('Connection: TV web browser')
+    stops = len(shell.calls('Stop'))
+    for leave, sent in ((lambda: shell.click('Cancel'), ''),
+                        (lambda: shell.js('T.type("9999")'), '9999')):
+        shell.click('Connection: TV web browser')
+        shell.click('AirPlay')
+        shell.see('Enter the PIN')
+        leave()
+        shell.see('AirPlay did not work, back to TV web browser')
+        assert shell.calls('SubmitPin')[-1] == [sent]
+    assert len(shell.calls('Stop')) == stops, 'the cast has to go on'
+    assert "'protocol': <'web'>" in shell.setting('last-cast')
     shell.click('Stop Casting')
 
 

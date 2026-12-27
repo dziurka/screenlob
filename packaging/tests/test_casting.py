@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """Menu, installed engine and a pretend Cast TV, from the first click to the last."""
 import time
 

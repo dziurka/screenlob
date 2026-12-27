@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """The way it goes on a Samsung TV: automatic choice, a page in the TV's browser."""
 import package
 from package import driver, wait_state

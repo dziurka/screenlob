@@ -65,7 +65,7 @@ def menu(shell):
     shell.js("T.ext._tile.castMenu._go({name: 'connection'})")
     shell.screenshot('08-connection')
     shell.js('T.ext._tile.castMenu._go(null)')
-    shell.set_state('casting', protocol_wanted='web', protocol_failed='airplay',
+    shell.set_state('casting', protocol_wanted='airplay', protocol_failed='airplay',
                     **{**LIVING, 'mode': 'desktop'})
     shell.screenshot('08-connection-failed')
     shell.set_state('casting', **LIVING)

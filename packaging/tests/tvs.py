@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """Pretend TVs from the tools folder, announced on the hidden network."""
 import json
 import os

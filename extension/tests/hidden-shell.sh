@@ -58,7 +58,7 @@ gsettings set org.gnome.shell welcome-dialog-last-shown-version 999
 # BARE=1 leaves out the extension, to test the installer.
 if [ -z "$BARE" ]; then
     gnome-extensions install --force "$here"/build/screenlob@*.zip
-    gsettings set org.gnome.shell enabled-extensions "['screenlob@screenlob.org']"
+    gsettings set org.gnome.shell enabled-extensions "['screenlob@dziurka.github.io']"
 fi
 gsettings set org.gnome.desktop.interface enable-animations false
 "$@"

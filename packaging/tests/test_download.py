@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 """install.sh on its own, as "curl … | bash": good and bad downloads, from this computer."""
 import functools
 import os
@@ -52,16 +52,16 @@ def test_switched_off(shell):
 
 
 def test_bad_downloads(shell):
-    refused(pipe(address()), 'Nie udało się pobrać')
-    refused(pipe('http://localhost.example'), 'Nie udało się pobrać')
+    refused(pipe(address()), 'Could not download')
+    refused(pipe('http://localhost.example'), 'Could not download')
     sums = SITE / 'SHA256SUMS'
     sums.write_text('<html>not found</html>\n')
-    refused(pipe(address()), 'wygląda inaczej')
+    refused(pipe(address()), 'does not look right')
     sums.write_text(f'{"0" * 64}  ../../evil.tar.gz\n')
-    refused(pipe(address()), 'wygląda inaczej')
+    refused(pipe(address()), 'does not look right')
     shutil.copy(ARCHIVE, SITE)
     sums.write_text(f'{"0" * 64}  {ARCHIVE.name}\n')
-    refused(pipe(address()), 'uszkodzona')
+    refused(pipe(address()), 'damaged')
     # Cut off in the middle, as a lost connection would.
     text = (package.FOLDER / 'install.sh').read_text()
     half = subprocess.run(['bash'], input=text[:len(text) * 3 // 4], text=True, capture_output=True)
@@ -72,7 +72,7 @@ def test_good_download(shell):
     (SITE / 'SHA256SUMS').write_text(subprocess.check_output(
         ['sha256sum', ARCHIVE.name], cwd=ARCHIVE.parent, text=True))
     result = pipe(address())
-    assert result.returncode == 0 and 'Zainstalowane' in result.stdout, result
+    assert result.returncode == 0 and 'Installed: Screenlob' in result.stdout, result
     assert SERVICE.exists() and EXTENSION.exists()
     shell.start()
     shell.wait(lambda: package.engine_runs(shell), 'the engine')

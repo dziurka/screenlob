@@ -13,7 +13,7 @@ from gi.repository import Gio, GLib
 
 ROOT = Path(__file__).resolve().parent.parent
 DIR = Path(os.environ['TEST_DIR'])
-UUID = 'screenlob@screenlob.org'
+UUID = 'screenlob@dziurka.github.io'
 SCHEMA = 'org.gnome.shell.extensions.screenlob'
 SCHEMAS = DIR / '.local/share/gnome-shell/extensions' / UUID / 'schemas'
 
@@ -219,8 +219,8 @@ class Shell:
         return self.calls('Start')[-1][1]
 
     def fake(self, method, args=None):
-        self.bus.call_sync('org.screenlob.Engine1', '/org/screenlob/Engine1',
-                           'org.screenlob.Fake1', method, args, None, 0, 5000, None)
+        self.bus.call_sync('io.github.dziurka.Screenlob.Engine1', '/io/github/dziurka/Screenlob/Engine1',
+                           'io.github.dziurka.Screenlob.Fake1', method, args, None, 0, 5000, None)
         time.sleep(0.3)
 
     def set_state(self, state, **extra):

@@ -118,7 +118,7 @@ export class CastMenu {
         case 'connecting':
             return new ConnectingView(caster, {onStop});
         case 'needs_pin':
-            return new PinView(caster, {onStop});
+            return new PinView(caster, {onCancel: () => caster.cancelPin()});
         case 'reconnecting':
             return new ReconnectingView(caster, {onRetry, onStop});
         case 'casting':
@@ -267,7 +267,7 @@ export class CastMenu {
 
     _switchProtocol(protocol) {
         this._page = null;
-        if (protocol !== this._caster.wantedProtocol)
+        if (protocol !== this._caster.chosenProtocol)
             this._caster.setProtocol(protocol);
         this.sync();
     }

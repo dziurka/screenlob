@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 22:32+0100\n"
+"POT-Creation-Date: 2026-12-27 22:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -118,7 +118,7 @@ msgid ""
 "remembered TVs with their pairing. If you are casting now, casting will end."
 msgstr ""
 
-#: src/prefs/about.js:133 src/ui/views/connect.js:24 src/ui/views/connect.js:56
+#: src/prefs/about.js:133 src/ui/views/connect.js:25 src/ui/views/connect.js:57
 msgid "Cancel"
 msgstr ""
 
@@ -442,7 +442,7 @@ msgstr ""
 msgid "Choose a TV"
 msgstr ""
 
-#: src/ui/tile.js:32 src/ui/tile.js:88 src/ui/views/connect.js:29
+#: src/ui/tile.js:32 src/ui/tile.js:88 src/ui/views/connect.js:30
 msgid "Connecting…"
 msgstr ""
 
@@ -470,7 +470,7 @@ msgstr ""
 msgid "That did not work. Try again."
 msgstr ""
 
-#: src/ui/views/casting.js:47
+#: src/ui/views/casting.js:47 src/ui/views/connect.js:25
 msgid "Stop Casting"
 msgstr ""
 
@@ -550,46 +550,46 @@ msgstr ""
 msgid "No windows are open. Open one and come back here."
 msgstr ""
 
-#: src/ui/views/connect.js:39
+#: src/ui/views/connect.js:40
 msgid "The TV is showing four digits. You only have to type them once."
 msgstr ""
 
-#: src/ui/views/connect.js:46
+#: src/ui/views/connect.js:47
 msgid "PIN from the TV"
 msgstr ""
 
-#: src/ui/views/connect.js:74
+#: src/ui/views/connect.js:75
 msgid "That is not the right PIN. Try again."
 msgstr ""
 
-#: src/ui/views/connect.js:115
+#: src/ui/views/connect.js:116
 msgid "Time left"
 msgstr ""
 
-#: src/ui/views/connect.js:117
+#: src/ui/views/connect.js:118
 msgid "Try Now"
 msgstr ""
 
-#: src/ui/views/connect.js:120
+#: src/ui/views/connect.js:121
 msgid "Stop"
 msgstr ""
 
-#: src/ui/views/connect.js:127
+#: src/ui/views/connect.js:128
 msgid "Connecting again…"
 msgstr ""
 
-#: src/ui/views/connect.js:132
+#: src/ui/views/connect.js:133
 #, javascript-format
 msgid "%d second left."
 msgid_plural "%d seconds left."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/views/connect.js:134
+#: src/ui/views/connect.js:135
 msgid "Your windows are safe."
 msgstr ""
 
-#: src/ui/views/connect.js:148
+#: src/ui/views/connect.js:149
 msgid "Try Again"
 msgstr ""
 

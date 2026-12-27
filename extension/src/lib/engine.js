@@ -157,6 +157,7 @@ export class Engine extends EventEmitter {
         return this._call(SET_PROTOCOL, protocol);
     }
 
+    /** @param {string} pin - empty to give up on the protocol that wants it */
     submitPin(pin) {
         return this._call('SubmitPin', pin);
     }

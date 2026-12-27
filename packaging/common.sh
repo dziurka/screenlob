@@ -1,17 +1,19 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 # shellcheck shell=bash disable=SC2034
 # Shared by install.sh and uninstall.sh: where things are, and how to stop them.
 
-UUID=screenlob@screenlob.org
+UUID=screenlob@dziurka.github.io
+OLD_UUIDS=(screenlob@screenlob.org)         # of 0.1 and 0.2
 SETTINGS=org.gnome.shell.extensions.screenlob
-BUS_NAME=org.screenlob.Engine1
-BUS_PATH=/org/screenlob/Engine1
+BUS_NAME=io.github.dziurka.Screenlob.Engine1
+OLD_BUS_NAMES=(org.screenlob.Engine1)       # likewise
 
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 ENGINE_DIR=$HOME/.local/lib/screenlob
 SERVICE_DIR=$DATA/dbus-1/services
 SERVICE_FILE=$SERVICE_DIR/$BUS_NAME.service
-EXTENSION_DIR=$DATA/gnome-shell/extensions/$UUID
+EXTENSIONS=$DATA/gnome-shell/extensions
+EXTENSION_DIR=$EXTENSIONS/$UUID
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/screenlob
 
 say() { printf '%s\n' "$*"; }
@@ -22,39 +24,55 @@ bus() { # METHOD ARGS...: asks the session bus itself
         --object-path /org/freedesktop/DBus --method "org.freedesktop.DBus.$1" "${@:2}"
 }
 
+# Without a session bus everything below would fail halfway.
+have_session() { bus GetId >/dev/null 2>&1; }
+
 reload_bus() { bus ReloadConfig >/dev/null; }
 
-engine_runs() { [ "$(bus NameHasOwner "$BUS_NAME")" = '(true,)' ]; }
+runs() { [ "$(bus NameHasOwner "$1")" = '(true,)' ]; } # BUS NAME
 
-stop_engine() {
-    engine_runs || return 0
+stop_engine() { # this version's, and one that an older version may have left
+    local name
+    for name in "$BUS_NAME" "${OLD_BUS_NAMES[@]}"; do stop_one "$name"; done
+}
 
-    local state pid
-    state=$(gdbus call --session --dest "$BUS_NAME" --object-path "$BUS_PATH" \
-        --method org.freedesktop.DBus.Properties.Get "$BUS_NAME" State 2>/dev/null || true)
+stop_one() { # BUS NAME
+    runs "$1" || return 0
+
+    local state pid path=/${1//.//}
+    state=$(gdbus call --session --dest "$1" --object-path "$path" --timeout 5 \
+        --method org.freedesktop.DBus.Properties.Get "$1" State 2>/dev/null || true)
     case $state in
     *"'connecting'"* | *"'needs_pin'"* | *"'casting'"* | *"'reconnecting'"*)
-        say "Trwa rzucanie na telewizor. Kończę je."
-        gdbus call --session --dest "$BUS_NAME" --object-path "$BUS_PATH" \
-            --method "$BUS_NAME.Stop" >/dev/null || true
+        say "Screenlob is casting to a TV. Stopping that first."
+        gdbus call --session --dest "$1" --object-path "$path" --timeout 5 \
+            --method "$1.Stop" >/dev/null || true
         sleep 1
         ;;
     esac
 
-    pid=$(bus GetConnectionUnixProcessID "$BUS_NAME" 2>/dev/null | grep -oE '[0-9]+' | tail -n 1 || true)
+    pid=$(bus GetConnectionUnixProcessID "$1" 2>/dev/null | grep -oE '[0-9]+' | tail -n 1 || true)
     [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
     for _ in $(seq 100); do
-        engine_runs || return 0
+        runs "$1" || return 0
         sleep 0.1
     done
-    die "Silnik Screenlob nie chce się zakończyć (proces $pid). Zakończ go i spróbuj jeszcze raz."
+    die "The Screenlob engine does not want to stop (process $pid). End it and try again."
+}
+
+without_us() { # KEY: that list of extensions, without any of our names
+    local list uuid
+    list=$(gsettings get org.gnome.shell "$1" | sed 's/^@as //')
+    for uuid in "$UUID" "${OLD_UUIDS[@]}"; do
+        list=$(printf '%s' "$list" | sed "s/, *'$uuid'//g; s/'$uuid', *//g; s/'$uuid'//g")
+    done
+    printf '%s' "$list"
 }
 
 set_enabled() { # yes | no
     local list
-    list=$(gsettings get org.gnome.shell enabled-extensions)
-    # Take it out in any case, so that it is never there twice.
-    list=$(printf '%s' "$list" | sed "s/@as //; s/, *'$UUID'//g; s/'$UUID', *//g; s/'$UUID'//g")
+    # Taken out in any case, so that it is never there twice.
+    list=$(without_us enabled-extensions)
     if [ "$1" = yes ]; then
         if [ "$list" = '[]' ]; then
             list="['$UUID']"
@@ -63,8 +81,11 @@ set_enabled() { # yes | no
         fi
     fi
     gsettings set org.gnome.shell enabled-extensions "$list"
+    gsettings set org.gnome.shell disabled-extensions "$(without_us disabled-extensions)"
+}
 
-    list=$(gsettings get org.gnome.shell disabled-extensions |
-        sed "s/@as //; s/, *'$UUID'//g; s/'$UUID', *//g; s/'$UUID'//g")
-    gsettings set org.gnome.shell disabled-extensions "$list"
+remove_old_names() { # what an older version left under names no longer used
+    local uuid name
+    for name in "${OLD_BUS_NAMES[@]}"; do rm -f "$SERVICE_DIR/${name:?}.service"; done
+    for uuid in "${OLD_UUIDS[@]}"; do rm -rf "${EXTENSIONS:?}/${uuid:?}"; done
 }

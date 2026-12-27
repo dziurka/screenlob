@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-only
 # Tests a finished archive: throwaway homes, hidden Shells, pretend TVs.
 #
 #   packaging/tests/run.sh ARCHIVE [FOLDER [NAME...]]

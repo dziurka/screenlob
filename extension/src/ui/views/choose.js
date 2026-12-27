@@ -90,10 +90,10 @@ export class ConnectionView extends View {
     }
 
     update() {
-        const {currentTv, wantedProtocol} = this._caster;
+        const {currentTv, chosenProtocol} = this._caster;
         for (const [protocol, row] of this._rows) {
             row.visible = protocol === '' || !!currentTv?.protocols[protocol];
-            row.setChosen(protocol === wantedProtocol);
+            row.setChosen(protocol === chosenProtocol);
         }
     }
 }

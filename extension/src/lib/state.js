@@ -22,9 +22,8 @@ export function parseState(raw) {
         mode: text(raw?.mode),
         sound: text(raw?.sound),
         protocol: text(raw?.protocol),
-        // What the user asked for, empty for automatic, null when not told.
-        protocolWanted: typeof raw?.[StateField.WANTED] === 'string'
-            ? raw[StateField.WANTED] : null,
+        // The last one asked for, even if it did not work; empty for automatic.
+        protocolWanted: text(raw?.[StateField.WANTED]),
         // The one that did not work, so the engine went back to the old one.
         protocolFailed: text(raw?.[StateField.FAILED]),
         step: text(raw?.[StateField.STEP]),
