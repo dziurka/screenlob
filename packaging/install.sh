@@ -249,6 +249,38 @@ END
     cp -r "$here/extension/." "$EXTENSION_DIR/"
 }
 
+# GNOME looks for new extensions only at login. Its own console can load one at
+# once, also on Wayland, but only an extension this session has never seen: the
+# code of a known one stays in memory.
+can_load_now() {
+    local known
+    known=$(timeout 5 gnome-extensions list 2>/dev/null) || return
+    ! grep -qxF "$UUID" <<<"$known" &&
+        [ "$(gsettings get org.gnome.shell development-tools 2>/dev/null)" = true ] &&
+        [ "$(gsettings get org.gnome.desktop.lockdown disable-command-line 2>/dev/null)" = false ]
+}
+
+how_to_start() {
+    if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null)" = true ]; then
+        say "Extensions are switched off for all of GNOME. Switch them on in the Extensions"
+        say "app, then log out and back in."
+    elif can_load_now; then
+        say "To use it now, without logging out:"
+        say "  1. Copy this line:"
+        say ""
+        say "const m=Main.extensionManager,u='$UUID';m.lookup(u)||m.loadExtension(m.createExtensionObject(u,Gio.File.new_for_path(global.userdatadir+'/extensions/'+u),2))"
+        say ""
+        say "  2. Press Alt+F2, type lg and press Enter. GNOME's own console opens."
+        say "  3. Paste the line with Ctrl+V, press Enter, then Esc to close the console."
+        say ""
+        say "Or log out and back in. You need only one of the two, and only this once."
+    else
+        say "Now log out and back in: GNOME only loads the new version at login."
+    fi
+    say ""
+    say "The Screenlob button is in the menu in the top right corner."
+}
+
 install_from_here() {
     check_computer
     report
@@ -266,13 +298,7 @@ install_from_here() {
 
     say "$done_what: Screenlob $(cat "$here/VERSION")."
     say ""
-    say "Now log out and back in: GNOME only loads new extensions at login."
-    say "Then open the menu in the top right corner. The Screenlob button is there."
-    if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null)" = true ]; then
-        say ""
-        say "Note: extensions are switched off for all of GNOME. Switch them on in the"
-        say "Extensions app."
-    fi
+    how_to_start
     say ""
     say "To remove it:   $ENGINE_DIR/uninstall.sh"
     say "Its log:        journalctl --user -b -t screenlob"

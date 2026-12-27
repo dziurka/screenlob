@@ -21,9 +21,12 @@ done
 
 failed=0
 for name in "${!jobs[@]}"; do
-    wait "${jobs[$name]}" || failed=1
+    wait "${jobs[$name]}"
+    status=$?
+    [ $status -eq 0 ] || failed=1
     echo "== $name"
     sed -n '/^ok /p; /^FAIL /,/^A connection/p' "$out/$name/output.log"
+    [ $status -ne 124 ] || echo "FAIL  $name: stopped, as it took too long"
 done
 echo "Logs: $out"
 exit $failed

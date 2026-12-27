@@ -9,16 +9,20 @@ def cast(shell, mode):
     shell.set_state('casting', mode=mode, **LIVING)
 
 
+def banners_are(shell, value):
+    shell.wait(lambda: shell.banners() is value, f'banners: {value}')
+
+
 def test_only_for_a_copy(shell):
     shell.start_engine()
     for mode, banners in (('desktop', True), ('mirror', False), ('window', True),
                           ('mirror', False)):
         cast(shell, mode)
-        assert shell.banners() is banners, mode
+        banners_are(shell, banners)
     shell.set_state('reconnecting', mode='mirror', deadline=0, **LIVING)
-    assert shell.banners() is False
+    banners_are(shell, False)
     shell.set_state('stopped', reason='user')
-    assert shell.banners() is True
+    banners_are(shell, True)
 
 
 def test_button(shell):
@@ -26,35 +30,35 @@ def test_button(shell):
     shell.open_menu()
     shell.click('Notifications: muted')
     shell.see('Notifications: on')
-    assert shell.banners() is True
+    banners_are(shell, True)
     shell.click('Notifications: on')
     shell.see('Notifications: muted')
-    assert shell.banners() is False
+    banners_are(shell, False)
     shell.close_menu()
 
 
 def test_switched_on_elsewhere(shell):
     shell.banners('true')
-    assert shell.banners() is True, 'the last word is the user’s'
+    banners_are(shell, True)
     shell.set_state('stopped', reason='user')
-    assert shell.banners() is True
+    banners_are(shell, True)
 
 
 def test_disable_restores(shell):
     cast(shell, 'mirror')
-    assert shell.banners() is False
+    banners_are(shell, False)
     shell.extension('disable')
-    assert shell.banners() is True
+    banners_are(shell, True)
     shell.extension('enable')
-    assert shell.banners() is False
+    banners_are(shell, False)
     shell.set_state('stopped', reason='user')
-    assert shell.banners() is True
+    banners_are(shell, True)
 
 
 def test_switched_off_in_settings(shell):
     shell.setting('mute-notifications', 'false')
     cast(shell, 'mirror')
-    assert shell.banners() is True
+    banners_are(shell, True)
     shell.set_state('stopped', reason='user')
     shell.setting('mute-notifications', 'true')
 
@@ -66,15 +70,15 @@ def test_own_do_not_disturb_is_kept(shell):
     shell.see('Do Not Disturb is on')
     shell.close_menu()
     shell.set_state('stopped', reason='user')
-    assert shell.banners() is False
+    banners_are(shell, False)
     shell.banners('true')
 
 
 def test_engine_crash_restores(shell):
     cast(shell, 'mirror')
-    assert shell.banners() is False
+    banners_are(shell, False)
     shell.stop_engine()
-    assert shell.banners() is True
+    banners_are(shell, True)
 
 
 def test_shell_crash(shell):
@@ -82,14 +86,14 @@ def test_shell_crash(shell):
         shell.start_engine()
         cast(shell, 'mirror')
         shell.kill()
-        assert shell.banners() is False, 'nobody was there to restore it'
+        banners_are(shell, False)
         if not still_casting:
             shell.stop_engine()
         shell.start()
         assert shell.banners() is not still_casting
         if still_casting:
             shell.set_state('stopped', reason='user')
-            assert shell.banners() is True
+            banners_are(shell, True)
             shell.stop_engine()
 
 

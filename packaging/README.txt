@@ -8,8 +8,8 @@ To install or update:
 
     ./install.sh
 
-Then log out and back in once. The Screenlob button is in the menu in the top
-right corner.
+Then log out and back in, or follow the steps it shows to start Screenlob without
+logging out. The Screenlob button is in the menu in the top right corner.
 
 To get the newest release later:
 

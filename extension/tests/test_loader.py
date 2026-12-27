@@ -85,7 +85,7 @@ def test_less_motion(shell):
     shell.gsettings(*motion, 'no-preference')
     shell.wait(lambda: shell.js('T.turning()'), 'the spinner to go on')
     animations(shell, 'false')
-    assert shell.js('T.turning()') is False
+    shell.wait(lambda: shell.js('T.turning()') is False, 'the spinner to stop')
     shell.see('Connecting again…')
     shell.click('Stop')
     shell.see('Choose a TV')

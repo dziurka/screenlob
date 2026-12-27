@@ -41,16 +41,10 @@ def test_first_click_asks(shell):
     assert 'Notifications: muted' not in shell.menu()
 
 
-def set_scale(shell, value):
-    shell.setting('scale', str(value))
-    shell.wait(lambda: shell.js("T.ext._caster._settings.get_double('scale')") == value,
-               'the Shell to notice')
-
-
 def test_scale(shell):
     """Only when chosen, and only for the extra desktop."""
     shell.stop_casting()
-    set_scale(shell, 1.25)
+    shell.setting('scale', '1.25')
     shell.click('Living Room TV')
     shell.see('Stop Casting')
     assert shell.start_options()['scale'] == 1.25, shell.start_options()
@@ -59,7 +53,7 @@ def test_scale(shell):
     assert 'scale' not in shell.calls('SetMode')[-1][0]
     shell.click('Extra desktop')
     shell.wait(lambda: shell.calls('SetMode')[-1][0].get('scale') == 1.25, 'the scale')
-    set_scale(shell, 0)
+    shell.setting('scale', '0')
     shell.stop_casting()
     shell.click('Living Room TV')
     shell.see('Stop Casting')

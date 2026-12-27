@@ -143,6 +143,12 @@ class Shell:
         self.process.kill()
         self.process.wait()
 
+    def running(self):
+        return self.bus.call_sync(
+            'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+            'NameHasOwner', GLib.Variant('(s)', ('org.gnome.Shell',)),
+            None, 0, 5000, None).unpack()[0]
+
     def js(self, code):
         ok, result = self.bus.call_sync(
             'org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell', 'Eval',
@@ -263,8 +269,28 @@ class Shell:
     # Settings
 
     def gsettings(self, *args):
-        return subprocess.run(['gsettings', *args], check=True, text=True,
-                              capture_output=True).stdout.strip()
+        result = subprocess.run(['gsettings', *args], check=True, text=True,
+                                capture_output=True).stdout.strip()
+        if 'set' in args:
+            at = args.index('set')
+            self.wait(lambda: self._noticed(args[:at], *args[at + 1:at + 3]),
+                      f'the Shell to notice {args[at + 2]}')
+        return result
+
+    def _noticed(self, where, schema, key):
+        """A busy Shell hears late of a change from outside, and of two quick ones only once.
+
+        Asked anew each time, as the Shell may change the setting right away."""
+        saved = self.gsettings(*where, 'get', schema, key)
+        if not self.running():
+            return True
+        there = self.js(f"""(() => {{
+            const settings = '{schema}' === '{SCHEMA}'
+                ? T.ext?._settings : new imports.gi.Gio.Settings({{schema_id: '{schema}'}});
+            return settings?.settings_schema.has_key('{key}')
+                ? settings.get_value('{key}').print(true) : null;
+        }})()""")
+        return there is None or there == saved
 
     def setting(self, key, value=None):
         where = ['--schemadir', str(SCHEMAS)]
@@ -277,7 +303,7 @@ class Shell:
         if value is None:
             return self.gsettings('get', *where) == 'true'
         self.gsettings('set', *where, value)
-        time.sleep(0.5)
+        time.sleep(0.2)
 
     def extension(self, action):
         subprocess.run(['gnome-extensions', action, UUID], check=True)
