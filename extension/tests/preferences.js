@@ -142,6 +142,9 @@ async function test() {
     row('Use DashCast').active = false;
     same(id.sensitive, true, 'the ID with DashCast off');
 
+    row('Check for updates once a day').active = false;
+    same(settings.get_boolean('check-for-updates'), false, 'updates');
+
     same(settings.get_boolean('show-quality'), false, 'quality is off at first');
     row('Show the delay and frame rate').active = true;
     same(settings.get_boolean('show-quality'), true, 'quality');

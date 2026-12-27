@@ -13,6 +13,7 @@ import {tvDetails} from './lib/details.js';
 import {Health} from './lib/engine.js';
 import {Muter} from './lib/muter.js';
 import {Notifier} from './lib/notifier.js';
+import {Updater} from './lib/updater.js';
 import {appIcon} from './ui/icons.js';
 import {endingText} from './ui/texts.js';
 import {CastIndicator, CastTile} from './ui/tile.js';
@@ -20,9 +21,14 @@ import {CastIndicator, CastTile} from './ui/tile.js';
 export default class ScreenlobExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
-        this._caster = new Caster(this._settings, this.getLogger());
+        this._caster = new Caster(this._settings, this.getLogger(), {
+            version: this.metadata['version-name'],
+            metadataPath: this.dir.get_child('metadata.json').get_path(),
+        });
         this._muter = new Muter(this._settings, this._caster);
         this._notifier = new Notifier(this.metadata.name, appIcon());
+        this._updater = new Updater(this._settings, this._caster,
+            new Notifier(this.metadata.name, appIcon()), this.metadata['version-name']);
 
         this._tile = new CastTile(this._caster, this._muter, {
             openSettings: () => this.openPreferences(),
@@ -56,6 +62,7 @@ export default class ScreenlobExtension extends Extension {
     disable() {
         Main.panel.statusArea.quickSettings.menu.disconnectObject(this);
         this._caster.disconnectObject(this);
+        this._updater.destroy();
         this._muter.destroy();
         this._tile.destroyWithMenu();
         this._indicator.destroy();
@@ -64,6 +71,7 @@ export default class ScreenlobExtension extends Extension {
         this._caster.close();
 
         this._caster = null;
+        this._updater = null;
         this._muter = null;
         this._tile = null;
         this._indicator = null;
@@ -78,10 +86,12 @@ export default class ScreenlobExtension extends Extension {
     }
 
     _lookForTvs(looking) {
-        if (looking)
+        if (looking) {
+            this._caster.lookForUpdate();
             this._caster.engine.startDiscovery();
-        else
+        } else {
             this._caster.engine.stopDiscovery();
+        }
     }
 
     _onEnded(state, previous) {
@@ -98,8 +108,12 @@ export default class ScreenlobExtension extends Extension {
             });
 
         this._tile.castMenu.showProblem(text);
-        this._notifier.castEnded(text,
-            this._caster.canStartAgain ? () => this._startAgain() : null);
+        this._notifier.show({
+            title: _('Casting has ended'),
+            body: text,
+            buttons: this._caster.canStartAgain
+                ? [[_('Connect Again'), () => this._startAgain()]] : [],
+        });
     }
 
     async _copyDetails() {

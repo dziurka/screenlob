@@ -53,7 +53,7 @@ class ScreenlobTile extends QuickMenuToggle {
     get _oneClickTv() {
         const last = this._caster.currentTv;
         const tv = last && this._caster.findTv(last.id);
-        return tv && this._caster.modeFor(tv.id) ? tv : null;
+        return tv && !this._caster.outdated && this._caster.modeFor(tv.id) ? tv : null;
     }
 
     _onClicked() {

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// One notification when a cast ends without the user asking for it.
+// Notifications, one at a time: that a cast has ended, or about an update.
 
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
-
 
 export class Notifier {
     /**
@@ -18,10 +16,12 @@ export class Notifier {
     }
 
     /**
-     * @param {string} body
-     * @param {Function|null} startAgain - adds a button when given
+     * @param {object} params
+     * @param {string} params.title
+     * @param {string} [params.body]
+     * @param {Array[]} [params.buttons] - a label and what it does
      */
-    castEnded(body, startAgain) {
+    show({title, body = '', buttons = []}) {
         // Never two at once.
         this.clear();
 
@@ -31,11 +31,10 @@ export class Notifier {
 
         const notification = new MessageTray.Notification({
             source: this._source,
-            title: _('Casting has ended'),
+            title,
             body,
         });
-        if (startAgain)
-            notification.addAction(_('Connect Again'), startAgain);
+        buttons.forEach(([label, action]) => notification.addAction(label, action));
         this._source.addNotification(notification);
     }
 

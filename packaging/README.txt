@@ -11,6 +11,10 @@ To install or update:
 Then log out and back in once. The Screenlob button is in the menu in the top
 right corner.
 
+To get the newest release later:
+
+    ~/.local/lib/screenlob/update.sh
+
 To remove it, at any time, use the button at the bottom of its preferences, or
 
     ~/.local/lib/screenlob/uninstall.sh

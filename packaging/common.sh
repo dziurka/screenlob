@@ -84,6 +84,12 @@ set_enabled() { # yes | no
     gsettings set org.gnome.shell disabled-extensions "$(without_us disabled-extensions)"
 }
 
+has_old_extension() {
+    local uuid
+    for uuid in "${OLD_UUIDS[@]}"; do [ ! -d "$EXTENSIONS/$uuid" ] || return 0; done
+    return 1
+}
+
 remove_old_names() { # what an older version left under names no longer used
     local uuid name
     for name in "${OLD_BUS_NAMES[@]}"; do rm -f "$SERVICE_DIR/${name:?}.service"; done

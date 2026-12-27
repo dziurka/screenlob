@@ -76,7 +76,8 @@ def tests(version):
         old_names(shell, False)
         shell.start()
         assert shell.setting('position') == "'left'"
-        assert shell.setting('protocol') == "'cast'"
+        assert shell.setting('protocol') == "''", 'moved to the TV'
+        assert "'choice': <'cast'>" in shell.setting('tv-connections')
         assert shell.banners() is True
         shell.open_menu()
         shell.see('Remembered: Copy of the screen')

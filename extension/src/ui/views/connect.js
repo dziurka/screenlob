@@ -154,3 +154,11 @@ export class EngineProblemView extends View {
         this._text.text = healthText(this._caster.engine.health).body;
     }
 }
+
+/** A newer version is installed, and this one must not talk to its engine. */
+export class UpdatedView extends View {
+    constructor() {
+        super();
+        this.add(paragraph(_('Screenlob was updated. Log out and back in to finish.')));
+    }
+}

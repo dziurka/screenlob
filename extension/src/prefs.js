@@ -32,7 +32,7 @@ export default class ScreenlobPreferences extends ExtensionPreferences {
         page.add(privacyGroup(settings));
         page.add(advancedGroup(settings));
         const details = detailsRow(settings, this.metadata['version-name'], PACKAGE_VERSION);
-        page.add(aboutGroup(this.metadata, window, details));
+        page.add(aboutGroup(settings, this.metadata, window, details));
         window.add(page);
 
         window.connect('close-request', () => {

@@ -50,7 +50,7 @@ def test_start(shell):
     shell.engine = subprocess.Popen(
         [ENGINE, 'serve'], stdout=(driver.DIR / 'engine.log').open('w'),
         stderr=subprocess.STDOUT)
-    shell.wait(lambda: shell.js('T.ext._caster.engine.canSetProtocol'), 'the engine')
+    shell.wait(lambda: shell.js('T.ext._caster.engine.knowsPurposes'), 'the engine')
 
 
 def test_tile_before_and_after_the_tv(shell):
@@ -65,40 +65,49 @@ def test_tile_before_and_after_the_tv(shell):
     assert state(shell)['state'] == 'idle'
 
 
-def test_automatic(shell):
+def test_work(shell):
     shell.click('Pretend TV')
-    wait_state(shell, 'casting', protocol='web')
-    shell.see('Connection: Automatic (TV web browser)')
+    wait_state(shell, 'casting', protocol='web', purpose='work')
+    shell.see('Work')
     assert shell.js('T.tile()')[1] == 'Pretend TV'
     assert monitors(shell) == 2
 
 
 def test_pin_cancelled(shell):
-    shell.click('Connection: Automatic (TV web browser)')
-    shell.click('AirPlay')
+    shell.pick('Work', 'AirPlay')
     shell.see('Enter the PIN', 15)
     assert monitors(shell) == 2, 'the windows have to stay'
     shell.click('Cancel')
-    wait_state(shell, 'casting', protocol='web')
-    shell.see('AirPlay did not work, back to TV web browser')
+    wait_state(shell, 'casting', protocol='web', purpose='work')
+    shell.see('Click to change')
+    shell.see('Work')
     assert monitors(shell) == 2
 
 
 def test_airplay(shell):
-    shell.click('Connection: TV web browser')
-    shell.click('AirPlay')
+    shell.pick('Work', 'AirPlay')
     shell.see('Enter the PIN', 15)
     shell.js('T.type("1234")')
-    wait_state(shell, 'casting', protocol='airplay')
-    shell.see('Connection: AirPlay')
+    wait_state(shell, 'casting', protocol='airplay', purpose='')
+    shell.see('Manual: AirPlay')
+    assert '"choice":"airplay"' in shell.connection('cast-1')
     assert monitors(shell) == 2
 
 
-def test_automatic_again(shell):
-    shell.click('Connection: AirPlay')
-    shell.click('Automatic')
-    wait_state(shell, 'casting', protocol='web')
-    shell.see('Connection: Automatic (TV web browser)')
+def test_film(shell):
+    shell.click('Manual: AirPlay')
+    shell.click('Film')
+    wait_state(shell, 'casting', purpose='film')
+    shell.see('Click to change')
+    shell.see('Film')
+    shell.wait(lambda: '"choice":"film"' in shell.connection('cast-1'), 'the choice to stay')
+
+
+def test_work_again(shell):
+    shell.click('Film')
+    shell.click('Work')
+    wait_state(shell, 'casting', protocol='web', purpose='work')
+    shell.see('Click to change')
     shell.click('Stop Casting')
     wait_state(shell, 'stopped', reason='user')
     shell.wait(lambda: monitors(shell) == 1, 'the extra desktop to go')

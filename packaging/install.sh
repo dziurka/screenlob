@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Installs Screenlob, or updates it, for the current user only. No sudo.
 # Lives in the archive made by build.sh, next to the files it copies. On its own,
-# as "curl ADDRESS/install.sh | bash", it downloads that archive first.
+# as "curl ADDRESS/install.sh | bash", it downloads that archive first. So does the
+# copy it leaves in ~/.local/lib/screenlob, for update.sh.
 
 set -eu
 
@@ -218,7 +219,7 @@ report() { # leaves when something is wrong
         say "Install what is missing, then run this again:"
         how_to_install "${parts[@]}"
     fi
-    exit 1
+    exit 3      # update.sh knows this one
 }
 
 copy_files() {
@@ -227,7 +228,7 @@ copy_files() {
     # Put aside and renamed, so that there is never half a file.
     install -m 755 "$here/screenlob" "$ENGINE_DIR/screenlob.new"
     mv -f "$ENGINE_DIR/screenlob.new" "$ENGINE_DIR/screenlob"
-    install -m 755 "$here/uninstall.sh" "$here/common.sh" "$ENGINE_DIR/"
+    install -m 755 "$here"/{install,update,uninstall,common}.sh "$ENGINE_DIR/"
     cp "$here"/LICENSE* "$here/credits.txt" "$here/ENGINE-VERSION" "$ENGINE_DIR/"
 
     local receiver environment=
@@ -255,6 +256,11 @@ install_from_here() {
     local done_what=Installed
     [ ! -e "$ENGINE_DIR/screenlob" ] || done_what=Updated
     stop_engine
+    if has_old_extension; then
+        # Out of the running GNOME first: it does not like its folder to vanish.
+        set_enabled no
+        sleep 1
+    fi
     copy_files
     set_enabled yes
 
@@ -323,7 +329,7 @@ main() {
     local script=${BASH_SOURCE[0]-}
     here=
     [ ! -f "$script" ] || here=$(cd "$(dirname "$(readlink -f "$script")")" && pwd)
-    if [ -n "$here" ] && [ -f "$here/common.sh" ] && [ -f "$here/screenlob" ]; then
+    if [ -n "$here" ] && [ -f "$here/common.sh" ] && [ -d "$here/extension" ]; then
         [ -z "$remove" ] || exec "$here/uninstall.sh" "$@"
         # shellcheck source=common.sh
         . "$here/common.sh"

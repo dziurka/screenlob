@@ -13,7 +13,9 @@ import {stateIcon} from './icons.js';
 import {healthText, modeName, protocolName} from './texts.js';
 import {CastingView} from './views/casting.js';
 import {ConnectionView, ModeView, PurposeView, WindowView} from './views/choose.js';
-import {ConnectingView, EngineProblemView, PinView, ReconnectingView} from './views/connect.js';
+import {
+    ConnectingView, EngineProblemView, PinView, ReconnectingView, UpdatedView,
+} from './views/connect.js';
 import {ListView} from './views/list.js';
 
 export class CastMenu {
@@ -110,6 +112,8 @@ export class CastMenu {
             return ['window', 'purpose', 'connection'].includes(this._page?.name)
                 ? this._page.name : 'casting';
         }
+        if (this._caster.outdated)
+            return 'updated';
         if (this._caster.engine.health !== Health.OK)
             return 'problem';
         return this._page?.name ?? 'list';
@@ -148,6 +152,8 @@ export class CastMenu {
             return new EngineProblemView(caster, {
                 onRetry: () => caster.engine.startDiscovery(),
             });
+        case 'updated':
+            return new UpdatedView();
         case 'mode':
             return new ModeView(caster.wantsToRemember(page.tv.id), {
                 onPick: (mode, remember) => this._onModePicked(mode, remember),
@@ -218,6 +224,7 @@ export class CastMenu {
             purpose: [_('What are you casting?'), tvName],
             // Translators: %s is the name of the TV
             connection: [_('Connection to %s').format(tvName), ''],
+            updated: ['Screenlob', ''],
             problem: [healthText(engine.health).title, ''],
             mode: [_('What to show?'), this._page?.tv?.name],
             window: [_('Which window?'), this._page?.tv?.name],

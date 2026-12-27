@@ -76,10 +76,27 @@
       <summary>Show the delay and the frame rate in the menu while casting</summary>
     </key>
 
+    <key name="check-for-updates" type="b">
+      <default>true</default>
+      <summary>Ask GitHub once a day whether there is a newer version</summary>
+    </key>
+
     <!-- What the extension notes down for itself -->
     <key name="last-cast" type="a{sv}">
       <default>{}</default>
       <summary>The TV and the options of the last cast, to start it again</summary>
+    </key>
+    <key name="last-update-check" type="x">
+      <default>0</default>
+      <summary>When GitHub was last asked, in seconds since 1970</summary>
+    </key>
+    <key name="offered-update" type="s">
+      <default>''</default>
+      <summary>The version that the user has been told about</summary>
+    </key>
+    <key name="update-address-for-tests" type="s">
+      <default>''</default>
+      <summary>Only for tests: ask here instead of GitHub, and without waiting</summary>
     </key>
     <key name="banners-hidden-by-us" type="b">
       <default>false</default>

@@ -10,7 +10,7 @@ tv = Tv('Pretend TV', cast=True, airplay=True, takes_sound=False,
 
 
 def choose(shell, protocol):
-    shell.setting('protocol', protocol)
+    package.connect_by(shell, protocol)
     driver.time.sleep(0.5)      # the running Shell has to notice
 
 

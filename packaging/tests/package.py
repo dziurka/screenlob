@@ -38,6 +38,11 @@ def install(shell):
     shell.start()
 
 
+def connect_by(shell, choice, tv='cast-1'):
+    """Chooses the connection for a TV, as in the preferences."""
+    shell.setting('tv-connections', f"{{'{tv}': {{'choice': <'{choice}'>}}}}")
+
+
 def state(shell):
     return property_of(shell, 'State')
 

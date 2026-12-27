@@ -33,7 +33,7 @@ def test_says_what_is_missing(shell):
     (poor / 'gnome-shell').write_text('#!/bin/sh\necho GNOME Shell 48.2\n')
     (poor / 'gnome-shell').chmod(0o755)
     result = run(HOME / 'unpacked/install.sh', env={**os.environ, 'PATH': str(poor)})
-    assert result.returncode == 1
+    assert result.returncode == 3
     for text in ('Screenlob needs GNOME 50 or 51, and this computer has 48', 'gst-inspect-1.0', 'pw-cli',
                  'sudo eopkg install gstreamer ', ' pipewire'):
         assert text in result.stdout, text
@@ -79,7 +79,7 @@ def test_clean_environment(shell):
 
 
 def test_update_while_casting(shell):
-    shell.setting('protocol', 'cast')
+    package.connect_by(shell, 'cast')
     time.sleep(0.5)     # the running Shell has to notice
     tv.switch_on()
     shell.open_menu()

@@ -15,7 +15,7 @@ def test_install(shell):
     shell.wait(lambda: package.engine_runs(shell), 'the engine after login')
     assert package.property_of(shell, 'Devices') == [], 'nobody has asked for TVs'
     # The page needs a browser on the TV; that has a test of its own.
-    shell.setting('protocol', 'cast')
+    package.connect_by(shell, 'cast')
     tv.switch_on()
 
 

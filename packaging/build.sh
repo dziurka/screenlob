@@ -23,7 +23,7 @@ mkdir -p "$out/$name/extension"
 python3 -m zipfile -e "$root"/extension/build/screenlob@*.zip "$out/$name/extension"
 glib-compile-schemas --strict "$out/$name/extension/schemas"
 strip --strip-debug -o "$out/$name/screenlob" "$engine"
-cp "$root"/packaging/{install.sh,uninstall.sh,common.sh,README.txt} "$root"/LICENSE* "$out/$name/"
+cp "$root"/packaging/{install.sh,update.sh,uninstall.sh,common.sh,README.txt} "$root"/LICENSE* "$out/$name/"
 receiver=${RECEIVER-}
 [[ $receiver =~ ^[0-9A-F]{8}$|^$ ]] || { echo "RECEIVER is eight characters, 0-9 and A-F" >&2; exit 1; }
 echo "$receiver" >"$out/$name/RECEIVER"

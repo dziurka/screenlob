@@ -2,12 +2,14 @@
 // Who made this, from what, and how to get rid of it.
 
 import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {installedText, uninstall, uninstaller} from './installation.js';
+import {installedScript, runScript} from '../lib/scripts.js';
+import {installedText} from './installation.js';
 
 const AUTHOR = 'dziurka';
 
@@ -22,8 +24,14 @@ const OTHERS = [
 /** The list of every library, with the licences in full; made for the engine. */
 const CREDITS = 'credits.txt';
 
-export function aboutGroup(metadata, window, detailsRow) {
+export function aboutGroup(settings, metadata, window, detailsRow) {
     const group = new Adw.PreferencesGroup();
+    const updates = new Adw.SwitchRow({
+        title: _('Check for updates once a day'),
+        subtitle: _('Asks GitHub which version is the newest'),
+    });
+    settings.bind('check-for-updates', updates, 'active', Gio.SettingsBindFlags.DEFAULT);
+    group.add(updates);
     group.add(detailsRow);
     group.add(linkRow({
         title: _('About Screenlob'),
@@ -40,7 +48,7 @@ export function aboutGroup(metadata, window, detailsRow) {
         }));
     }
 
-    const script = uninstaller();
+    const script = installedScript('uninstall.sh');
     if (script)
         group.add(removalRow(script, window));
     return group;
@@ -118,7 +126,7 @@ function removalRow(script, window) {
 
     button.connect('clicked', () => confirmRemoval(window, async () => {
         button.sensitive = false;
-        const removed = await uninstall(script);
+        const {ok: removed} = await runScript(script);
         button.sensitive = !removed;
         reportRemoval(window, removed);
     }));
