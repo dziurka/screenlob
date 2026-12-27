@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Tells one network from another. Two homes often use the same addresses, so what we know
 //! about a TV holds only for the network where we saw it.
 

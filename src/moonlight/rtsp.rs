@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND BSD-2-Clause
+
 //! Agrees on the details of a stream. Clients open one connection per request.
 
 use std::io::{Read, Write};

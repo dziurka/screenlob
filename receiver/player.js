@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Shows what the computer sends over WebRTC. Used by the receiver page in this folder and
 // by the page that the engine serves itself.
 //

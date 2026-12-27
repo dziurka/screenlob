@@ -93,6 +93,6 @@ mkfifo /tmp/pin; unshare -Urnm sh -c 'ip link set lo up; exec 9<>/tmp/pin
 
 ## Licence
 
-GPL 3, see [LICENSE](LICENSE). [data/credits.txt](data/credits.txt) lists the open source software we use, with its licences; `tools/credits.py` writes it.
+GPL, version 3 only, see [LICENSE](LICENSE). The parts written after other projects also keep the licences of those, in the `LICENSE-*` files. [data/credits.txt](data/credits.txt) lists the open source software we use, with its licences; `tools/credits.py` writes it.
 
 Project page: <https://github.com/dziurka/screenlob>

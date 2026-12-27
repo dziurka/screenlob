@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Opens our page on a Cast device and keeps talking to it.
 //!
 //! With our own receiver app the page comes from the internet and talks to us over the Cast

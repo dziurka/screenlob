@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Shows something on a TV from start to stop, whatever the protocol, and connects again
 //! when the TV goes away. This is what the service runs.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND BSD-3-Clause
+
 //! Sends encoded frames over UDP and keeps resending what the receiver is missing.
 //!
 //! In Cast Streaming every delta frame builds on the previous one and the stream

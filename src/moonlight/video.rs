@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND BSD-2-Clause
+
 //! Sends pictures as RTP with parity packets, so that a few lost ones do not matter.
 
 use std::collections::HashMap;

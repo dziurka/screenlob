@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 // The page a TV opens for Screenlob. It shows the screen of the computer that started it, and
 // nothing else: it opens no address that it is told, and it has no way to play a file.
 //

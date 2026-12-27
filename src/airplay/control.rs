@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND MIT
+
 //! RTSP requests and answers, encrypted once both sides are paired. The TV uses the same
 //! format to tell us about events, with the roles swapped.
 

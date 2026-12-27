@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND BSD-2-Clause
+
 //! The control connection. It starts the stream, asks for key frames, and its end is the
 //! end of the stream. The client's keys and mouse also come this way; they are ignored,
 //! since this only shows the screen.

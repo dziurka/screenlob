@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND BSD-2-Clause
+
 //! Serves the screen to Moonlight clients, the way Sunshine does.
 //!
 //! The client starts everything: it pairs over HTTP with a PIN, asks for a stream over

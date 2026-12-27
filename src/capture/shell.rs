@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Capture through the interface GNOME Shell has for its own tools and remote desktop.
 //! Only the program that made a stream can control it.
 

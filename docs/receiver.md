@@ -12,7 +12,7 @@ Until there is an ID, DashCast opens a page that the engine serves itself. To us
 
 A page from HTTPS may not fetch anything from a plain HTTP address, and it does not have to. Nothing about the picture passes through the server that hosts the page.
 
-Checked on 2026-12-23 with Google's Cast library in desktop Chrome, the page on HTTPS and a pretend TV: `tools/fake_tv.py --receiver receiver --browser "some-browser --ignore-certificate-errors"`, and `--receiver SCRNLOB1` for `screenlob web`. Not yet on a TV.
+Checked on 2026-12-27 with Google's Cast library in desktop Chrome, the page on HTTPS and a pretend TV: `tools/fake_tv.py --receiver receiver --browser "some-browser --ignore-certificate-errors"`, and `--receiver SCRNLOB1` for `screenlob web`. Not yet on a TV.
 
 ## Who can watch
 
@@ -24,9 +24,9 @@ With DashCast, the engine answers only the address of the TV, only while casting
 
 ## Hosting
 
-Any HTTPS server that can serve two static files. While the app is not published, Google allows plain HTTP and an address inside the home network too.
+Any HTTPS server that can serve three static files. While the app is not published, Google allows plain HTTP and an address inside the home network too.
 
-GitHub Pages works from a public repository on a free account. With Pages set to the root of the main branch, the page would be at `https://dziurka.github.io/screenlob/receiver/`.
+GitHub Pages works from a public repository on a free account. With Pages set to the root of the main branch, the page is at `https://dziurka.github.io/screenlob/receiver/`, which is the address to register.
 
 Google's rules ask for a few things that the page does (terms 3.4.1, 3.4.4, 3.4.7, 3.4.10):
 
@@ -37,4 +37,4 @@ Google's rules ask for a few things that the page does (terms 3.4.1, 3.4.4, 3.4.
 
 If the page is down, no TV can start it, for anybody. A cast that already runs goes on. The engine gives up after 20 seconds and tries AirPlay, then plain Cast.
 
-Everybody gets the same page whatever engine they have, so it must keep working with old engines. `VERSION` in `index.html` and `src/page.rs` goes up only when that is impossible.
+Everybody gets the same page whatever engine they have, so it must keep working with old engines. `VERSION` in `receiver.js` and `src/page.rs` goes up only when that is impossible.

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """A pretend Cast TV for testing without one. Written from the protocol documents,
 separately from the sender, so that a shared misunderstanding is less likely.
 

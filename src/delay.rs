@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Finds the shortest playout delay the network and the TV can keep up with.
 //!
 //! Nearly all of the delay is the time the TV holds each picture before showing it.

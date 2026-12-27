@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """Writes data/credits.txt: the open source software in and around the engine, with the
 licences in full. Run it again after changing the dependencies. Fails if a licence is new,
 so that somebody looks at whether it goes with the GPL 3.
@@ -30,11 +31,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE."""
 
 BASED_ON = [
+    ("Open Screen", "BSD-3-Clause", "https://chromium.googlesource.com/openscreen/",
+     "the Cast protocol and its live streaming"),
     ("Moonshine", "BSD-2-Clause", "https://github.com/hgaiser/moonshine", "the Moonlight protocol"),
     ("omarchy-airplay", "MIT OR Apache-2.0, used under MIT", "https://github.com/jonspinks/omarchy-airplay",
      "the AirPlay protocol"),
+]
+# Read to learn how a protocol works, with no code taken from it.
+LEARNED_FROM = [
     ("moonlight-common-c", "GPL-3.0", "https://github.com/moonlight-stream/moonlight-common-c",
-     "the Moonlight protocol; its licence is that of Screenlob itself, see the file LICENSE"),
+     "message formats and constants of the Moonlight protocol"),
 ]
 # Installed separately, by the Linux distribution, and not part of our package.
 AROUND = [
@@ -108,7 +114,7 @@ def main():
         sys.exit(f"look at these licences first: {unknown}")
 
     out = ["Screenlob engine: the open source software it uses", "",
-           "Screenlob is free software under the GNU General Public License, version 3.",
+           "Screenlob is free software under the GNU General Public License, version 3 only.",
            "Thank you to everybody who made what is listed here.", "",
            "1. What parts of the engine were written after",
            "2. Rust libraries inside the program",
@@ -117,6 +123,9 @@ def main():
     entry = lambda name, licence, link, what: [name, f"    Licence: {licence}", f"    {link}", f"    {what}", ""]
     out += [LINE, "1. What parts of the engine were written after", LINE, ""]
     for item in BASED_ON:
+        out += entry(*item)
+    out += ["No code comes from this one, only knowledge of the protocol:", ""]
+    for item in LEARNED_FROM:
         out += entry(*item)
     out += [LINE, "2. Rust libraries inside the program", LINE, ""]
     out += ["Rust standard library", "    Licence: MIT OR Apache-2.0", "    https://github.com/rust-lang/rust", ""]
@@ -132,7 +141,8 @@ def main():
         found = texts.setdefault(" ".join(text.split()), (text, []))
         if name not in found[1]:
             found[1].append(name)
-    for name, file in (("Moonshine", "LICENSE-moonshine"), ("omarchy-airplay", "LICENSE-omarchy-airplay")):
+    for name, file in (("Open Screen", "LICENSE-openscreen"),
+                       ("Moonshine", "LICENSE-moonshine"), ("omarchy-airplay", "LICENSE-omarchy-airplay")):
         with open(os.path.join(ROOT, file), encoding="utf-8") as f:
             add(f.read().strip(), name)
     add(f"Copyright (c) The Rust Project Contributors\n\n{MIT}", "Rust standard library")

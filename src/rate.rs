@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Picks the video bitrate from how well the network keeps up.
 
 /// Seconds of clean delivery before trying a higher bitrate.

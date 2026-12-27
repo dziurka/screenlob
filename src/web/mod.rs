@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Shows the screen on a web page, over WebRTC. Any browser can open it, and a Cast TV can
 //! be told to, so nothing has to be installed on the TV.
 //!

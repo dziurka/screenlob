@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND BSD-3-Clause
+
 //! Google Cast: finding devices, starting their mirroring app and streaming to it.
 //!
 //! This uses the live mirroring protocol browsers use (app `0F5096E8`), not the

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND BSD-2-Clause
+
 //! The web server clients pair with and ask for streams on.
 
 use std::collections::HashMap;

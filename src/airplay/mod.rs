@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND MIT
+
 //! Sends the screen to an AirPlay 2 TV. It shows each picture at the time written on it, on
 //! our clock, so the delay is ours to choose. Formats follow
 //! [omarchy-airplay](https://github.com/jonspinks/omarchy-airplay).

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND MIT
+
 //! What the computer plays, sent to an AirPlay TV next to the picture: uncompressed sound
 //! in ALAC frames, each in an encrypted RTP packet. Packets on a second port tell the TV
 //! when to play which sample. Formats follow omarchy-airplay (MIT).

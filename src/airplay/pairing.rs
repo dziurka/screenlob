@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND MIT
+
 //! Pairing as HomeKit does it: once with a PIN that the TV shows (SRP-6a), and from then on
 //! with the keys both sides have saved.
 

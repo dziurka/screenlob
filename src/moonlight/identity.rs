@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND BSD-2-Clause
+
 //! Who we are, whom we have paired with, and the pairing handshake.
 //!
 //! Both sides prove that they know the PIN shown on the client, and that they own the

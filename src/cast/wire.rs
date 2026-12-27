@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only AND BSD-3-Clause
+
 //! Cast Streaming wire format: frame encryption, RTP packets and RTCP reports.
 //!
 //! Follows Open Screen's `cast/streaming/impl` (rtp_defines.h, frame_crypto.cc,

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The service that a desktop extension controls over the session bus. It finds the TVs,
 //! and casts to one at a time. It is started when needed, and ends when nobody needs it.
 

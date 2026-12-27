@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """A pretend Moonlight client for testing without a TV. Follows moonlight-common-c, and is
 written separately from the host, so that a shared misunderstanding is less likely.
 

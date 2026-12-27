@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Wraps H.264 in fragmented MP4, one picture per fragment, which is what the media player
 //! of a browser takes from a script.
 

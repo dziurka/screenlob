@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Sends what the computer plays to the TV instead of its own speakers. While casting there
 //! is an extra output in the sound settings, and it is the chosen one. PipeWire goes back to
 //! the previous output by itself if the program dies.

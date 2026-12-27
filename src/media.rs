@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Turns a captured screen (and system sound) into encoded frames.
 //!
 //! Knows nothing about the protocol: frames go to a [`FrameSink`], so another

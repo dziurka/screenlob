@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The TVs we know. One that speaks both Cast and AirPlay is one TV here.
 
 use std::net::SocketAddr;

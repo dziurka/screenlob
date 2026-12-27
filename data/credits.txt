@@ -1,6 +1,6 @@
 Screenlob engine: the open source software it uses
 
-Screenlob is free software under the GNU General Public License, version 3.
+Screenlob is free software under the GNU General Public License, version 3 only.
 Thank you to everybody who made what is listed here.
 
 1. What parts of the engine were written after
@@ -12,6 +12,11 @@ Thank you to everybody who made what is listed here.
 1. What parts of the engine were written after
 ==============================================================================
 
+Open Screen
+    Licence: BSD-3-Clause
+    https://chromium.googlesource.com/openscreen/
+    the Cast protocol and its live streaming
+
 Moonshine
     Licence: BSD-2-Clause
     https://github.com/hgaiser/moonshine
@@ -22,10 +27,12 @@ omarchy-airplay
     https://github.com/jonspinks/omarchy-airplay
     the AirPlay protocol
 
+No code comes from this one, only knowledge of the protocol:
+
 moonlight-common-c
     Licence: GPL-3.0
     https://github.com/moonlight-stream/moonlight-common-c
-    the Moonlight protocol; its licence is that of Screenlob itself, see the file LICENSE
+    message formats and constants of the Moonlight protocol
 
 ==============================================================================
 2. Rust libraries inside the program
@@ -1049,6 +1056,38 @@ DashCast
 ==============================================================================
 
 The text of the GPL 3 itself is in the file LICENSE.
+
+==============================================================================
+For: Open Screen
+==============================================================================
+
+Copyright 2018 The Chromium Authors
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
 For: Moonshine

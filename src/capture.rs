@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Screen capture sources. All of them end up as a GStreamer source element.
 
 mod shell;
