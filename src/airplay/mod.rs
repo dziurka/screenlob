@@ -4,6 +4,11 @@
 //! our clock, so the delay is ours to choose. Formats follow
 //! [omarchy-airplay](https://github.com/jonspinks/omarchy-airplay).
 
+#[cfg(feature = "appletv")]
+mod appletv;
+#[cfg(not(feature = "appletv"))]
+#[path = "no_appletv.rs"]
+mod appletv;
 mod control;
 mod pairing;
 mod sound;
@@ -23,7 +28,8 @@ use plist::{Dictionary, Value};
 use tracing::{debug, info, warn};
 
 use crate::media::{EncodedFrame, FrameSink, Kind, SoundFormat, nal_kind, nal_units, now_ns};
-use control::Control;
+use appletv::AppleTv;
+use control::{Answered, Control};
 use pairing::{Credentials, cipher, derive};
 
 pub use pairing::{Refused, Stranger};
@@ -36,6 +42,25 @@ pub const SOUND_DELAY: Duration = Duration::from_millis(200);
 const BEHIND: Duration = Duration::from_millis(50);
 /// After this long the TV will not take it any more. That happened on an S90F.
 const STUCK: Duration = Duration::from_millis(2500);
+
+/// A bit of `features`: the TV can protect what it gets with Apple's FairPlay.
+const FAIRPLAY: u32 = 14;
+
+fn has(features: u64, bit: u32) -> bool {
+    features >> bit & 1 == 1
+}
+
+/// The TV needs something that is not there, so trying again does not help.
+#[derive(Debug)]
+pub struct Unsupported(&'static str);
+
+impl std::fmt::Display for Unsupported {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "this receiver is not supported: {}", self.0)
+    }
+}
+
+impl std::error::Error for Unsupported {}
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -154,6 +179,8 @@ pub fn is_paired(id: &str, addr: SocketAddr) -> bool {
 pub struct Tv {
     addr: SocketAddr,
     saved: Credentials,
+    apple: Option<AppleTv>,
+    features: u64,
 }
 
 impl Tv {
@@ -165,25 +192,56 @@ impl Tv {
     ) -> Result<Self> {
         let mut control = dial(addr)?;
         // Addresses change, so remember the TV by its own number if it tells.
-        let id = control
+        let about = control
             .request("GET", "/info", &[], &[])
             .and_then(|body| control::dictionary(&body))
-            .ok()
-            .and_then(|info| Some(info.get("deviceID")?.as_string()?.to_owned()))
-            .unwrap_or_else(|| addr.ip().to_string());
+            .inspect_err(|e| debug!("the TV tells nothing about itself: {e:#}"))
+            .unwrap_or_default();
+        let id = about
+            .get("deviceID")
+            .and_then(Value::as_string)
+            .map_or_else(|| addr.ip().to_string(), str::to_owned);
+        let features = about.get("features").map_or(0, |f| {
+            f.as_unsigned_integer()
+                .or_else(|| f.as_signed_integer().map(i64::cast_unsigned))
+                .unwrap_or_default()
+        });
+        let apple = AppleTv::new(&about, features)?;
         let mut all = paired()?;
         if !again && let Some(saved) = all.get(&id) {
             return Ok(Self {
                 addr,
                 saved: saved.clone(),
+                apple,
+                features,
             });
         }
         let mut control = dial(addr)?;
+        control.apple = apple;
         let saved = pairing::pair(&mut control, pin)?;
         info!("paired with the TV");
         all.insert(id, saved.clone());
         crate::capture::save_secret(&path()?, &serde_json::to_vec_pretty(&all)?)?;
-        Ok(Self { addr, saved })
+        Ok(Self {
+            addr,
+            saved,
+            apple,
+            features,
+        })
+    }
+}
+
+impl Tv {
+    /// Tells in the log what may be behind it when the TV turns a session down.
+    fn explain(&self, error: anyhow::Error) -> anyhow::Error {
+        if !error.is::<Answered>() || !has(self.features, FAIRPLAY) {
+            return error;
+        }
+        warn!("{error:#}; the TV knows FairPlay and may demand it, which is not there");
+        match self.apple {
+            Some(_) => error.context(Unsupported("it may demand FairPlay")),
+            None => error,
+        }
     }
 }
 
@@ -215,9 +273,11 @@ fn stream_port(answer: &Dictionary, name: &str) -> Option<u16> {
         .find_map(|s| port(s, name))
 }
 
+/// Seconds from the start of NTP's time to that of ours.
+const SINCE_1900: u64 = 2_208_988_800;
+
 /// Time as NTP writes it: seconds and their fraction, 32 bits each.
 fn ntp(ns: u64) -> u64 {
-    const SINCE_1900: u64 = 2_208_988_800;
     let fraction = ((ns % 1_000_000_000) << 32) / 1_000_000_000;
     (ns / 1_000_000_000 + SINCE_1900) << 32 | fraction
 }
@@ -250,6 +310,7 @@ pub struct Session {
 impl Session {
     pub fn open(tv: &Tv, sender: &Arc<Sender>) -> Result<Self> {
         let mut control = dial(tv.addr)?;
+        control.apple = tv.apple;
         let shared = pairing::connect(&mut control, &tv.saved)?;
         let keys = |name| derive(&shared, "Control-Salt", name);
         let write = keys("Control-Write-Encryption-Key");
@@ -271,7 +332,8 @@ impl Session {
 
         let number = || rand::random::<u64>() >> 1;
         let host = SocketAddr::new(tv.addr.ip(), PORT);
-        let uri = format!("rtsp://{host}/{}", number());
+        let session = number();
+        let uri = format!("rtsp://{host}/{session}");
         let id = uuid();
         let mac: Vec<_> = rand::random::<[u8; 5]>()
             .iter()
@@ -298,7 +360,10 @@ impl Session {
         );
         // From here on, leaving early has to stop the clock.
         let guard = Guard(over.clone());
-        let answer = answer?;
+        let answer = answer.map_err(|e| tv.explain(e))?;
+        if tv.apple.is_some() {
+            info!("the receiver agreed to a session");
+        }
         if let Some(port) = port(&answer, "timingPort") {
             let mut ask = [0; 32];
             ask[..2].copy_from_slice(&[0x80, 0xd2]);
@@ -330,15 +395,24 @@ impl Session {
             }
         });
         let skip = answer.get("skipRecord").and_then(Value::as_boolean);
-        if skip != Some(true) {
+        let record = |control: &mut Control| {
+            if skip == Some(true) {
+                return;
+            }
             let headers = [
                 ("Session", id.as_str()),
                 ("Range", "npt=0-"),
                 ("RTP-Info", "seq=0;rtptime=0"),
             ];
-            if let Err(e) = control.request("RECORD", &uri, &headers, &[]) {
-                debug!("{e:#}");
+            match control.request("RECORD", &uri, &headers, &[]) {
+                Err(e) if tv.apple.is_some() => warn!("{e:#}"),
+                Err(e) => debug!("{e:#}"),
+                Ok(_) => {}
             }
+        };
+        // Apple's want to know all streams first.
+        if tv.apple.is_none() {
+            record(&mut control);
         }
 
         let video = |control: &mut Control| -> Result<(u16, u64)> {
@@ -363,28 +437,45 @@ impl Session {
         let audio = |control: &mut Control, delay: Duration| -> Result<sound::Sound> {
             let socket = UdpSocket::bind("0.0.0.0:0")?;
             let key: [u8; 32] = rand::random();
-            let answer = control.setup(
-                &format!("rtsp://{host}/{}", number()),
-                streams(dict(vec![
-                    ("type", 96u64.into()),
-                    ("streamConnectionID", number().into()),
-                    ("ct", 2u64.into()),
-                    ("spf", (sound::FRAME as u64).into()),
-                    ("sr", u64::from(sound::RATE).into()),
-                    ("audioFormat", 0x40000u64.into()),
-                    ("audioMode", "default".into()),
-                    ("usingScreen", true.into()),
-                    ("latencyMin", 0u64.into()),
-                    ("latencyMax", u64::from(sound::samples(delay)).into()),
-                    ("controlPort", u64::from(socket.local_addr()?.port()).into()),
-                    ("shk", Value::Data(key.to_vec())),
-                ])),
-            )?;
+            // Apple's want the first stream to go by the name of the session.
+            let (to, connection) = match tv.apple {
+                Some(_) => (uri.clone(), session),
+                None => (format!("rtsp://{host}/{}", number()), number()),
+            };
+            let stream = dict(vec![
+                ("type", 96u64.into()),
+                ("streamConnectionID", connection.into()),
+                ("ct", 2u64.into()),
+                ("spf", (sound::FRAME as u64).into()),
+                ("sr", u64::from(sound::RATE).into()),
+                ("audioFormat", 0x40000u64.into()),
+                ("audioMode", "default".into()),
+                ("usingScreen", true.into()),
+                ("latencyMin", 0u64.into()),
+                ("latencyMax", u64::from(sound::samples(delay)).into()),
+                ("controlPort", u64::from(socket.local_addr()?.port()).into()),
+                ("shk", Value::Data(key.to_vec())),
+            ]);
+            let mut ways = tv
+                .apple
+                .map_or_else(|| vec![stream.clone()], |a| a.sound(&stream))
+                .into_iter();
+            let mut answer = loop {
+                let way = ways.next().context("no way to ask for sound")?;
+                match control.setup(&to, streams(way)) {
+                    Err(e) if e.is::<Answered>() && ways.len() > 0 => {
+                        info!("{e:#}; asking for sound another way");
+                    }
+                    other => break other?,
+                }
+            };
+            appletv::plain_ports(&mut answer);
             let to = |name| {
                 let found = stream_port(&answer, name).context("the TV does not take sound")?;
                 anyhow::Ok(SocketAddr::new(tv.addr.ip(), found))
             };
-            sound::Sound::new(socket, to("dataPort")?, to("controlPort")?, &key, delay)
+            let (data, control) = (to("dataPort")?, to("controlPort")?);
+            sound::Sound::new(socket, data, control, &key, delay, tv.apple.is_some())
         };
         // Sound goes first: some TVs want it that way.
         let mut sound = sender.sound_delay.and_then(|delay| {
@@ -399,7 +490,7 @@ impl Session {
                 sound = Some(audio(&mut control, Duration::from_millis(200))?);
                 video(&mut control)?
             }
-            Err(e) => return Err(e),
+            Err(e) => return Err(tv.explain(e)),
         };
         let data = TcpStream::connect_timeout(
             &SocketAddr::new(tv.addr.ip(), port),
@@ -413,7 +504,12 @@ impl Session {
             &format!("DataStream-Salt{stream}"),
             "DataStream-Output-Encryption-Key",
         );
-        *lock(&sender.stream) = Some(Stream::new(data, cipher(&key)));
+        if tv.apple.is_some() {
+            record(&mut control);
+            let sound = if sound.is_some() { "with" } else { "without" };
+            info!("the receiver takes the picture, {sound} sound");
+        }
+        *lock(&sender.stream) = Some(Stream::new(data, cipher(&key), tv.apple.is_some()));
         *lock(&sender.sound) = sound.filter(|_| sender.sound_delay.is_some());
         control.set_timeout(Duration::from_secs(4));
         std::mem::forget(guard);
@@ -527,6 +623,8 @@ pub struct Sender {
 struct Stream {
     socket: TcpStream,
     key: LessSafeKey,
+    /// Pictures carry the plain time of our clock, as from Apple's own devices.
+    plain_time: bool,
     frames: u64,
     last_time: u64,
     parameters: Option<(Vec<u8>, Vec<u8>)>,
@@ -536,10 +634,11 @@ struct Stream {
 }
 
 impl Stream {
-    fn new(socket: TcpStream, key: LessSafeKey) -> Self {
+    fn new(socket: TcpStream, key: LessSafeKey, plain_time: bool) -> Self {
         Self {
             socket,
             key,
+            plain_time,
             frames: 0,
             last_time: 0,
             parameters: None,
@@ -577,7 +676,11 @@ impl Stream {
                 .find(|u| nal_kind(u) == kind)
                 .map(<[u8]>::to_vec)
         };
-        let time = ntp(frame.captured + lead.as_nanos() as u64).max(self.last_time + 1);
+        let mut time = ntp(frame.captured + lead.as_nanos() as u64);
+        if self.plain_time {
+            time -= SINCE_1900 << 32;
+        }
+        let time = time.max(self.last_time + 1);
         if let (Some(sps), Some(pps)) = (find(7), find(8)) {
             let new = Some((sps, pps));
             if self.parameters != new {
@@ -636,9 +739,15 @@ impl Stream {
 }
 
 impl Sender {
-    pub fn new(lead: Duration, size: (u32, u32), sound_delay: Option<Duration>) -> Arc<Self> {
+    /// `lead` can end up longer, if this TV needs that.
+    pub fn new(
+        tv: &Tv,
+        lead: Duration,
+        size: (u32, u32),
+        sound_delay: Option<Duration>,
+    ) -> Arc<Self> {
         Arc::new(Self {
-            lead,
+            lead: tv.apple.map_or(lead, |a| a.lead(lead)),
             size,
             sound_delay,
             stream: Mutex::new(None),

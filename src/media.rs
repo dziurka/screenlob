@@ -77,6 +77,7 @@ pub enum SoundFormat {
     /// 10 ms of 48 kHz stereo each.
     Opus,
     /// 44.1 kHz stereo, 16 bits, low byte first.
+    #[cfg_attr(not(feature = "airplay"), allow(dead_code))]
     Pcm,
 }
 

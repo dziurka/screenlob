@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+#[cfg(feature = "airplay")]
+mod airplay;
+#[cfg(not(feature = "airplay"))]
+#[path = "no_airplay.rs"]
 mod airplay;
 mod capture;
 mod cast;
@@ -506,6 +510,7 @@ fn airplay(args: &AirplayArgs) -> Result<()> {
         bitrate_kbps: args.bitrate * 1000,
     };
     let sender = airplay::Sender::new(
+        &tv,
         Duration::from_millis(args.delay.into()),
         args.size,
         (!args.no_sound).then(|| Duration::from_millis(args.sound_delay.into())),

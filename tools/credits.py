@@ -36,7 +36,14 @@ BASED_ON = [
     ("Moonshine", "BSD-2-Clause", "https://github.com/hgaiser/moonshine", "the Moonlight protocol"),
     ("omarchy-airplay", "MIT OR Apache-2.0, used under MIT", "https://github.com/jonspinks/omarchy-airplay",
      "the AirPlay protocol"),
+    ("RustPlay", "GPL-3.0-or-later", "https://github.com/alvarilloo/rustplay",
+     "what an Apple TV needs over AirPlay (Copyright (C) 2026 The RustPlay contributors)"),
 ]
+# The engine can be built, and passed on, without these parts.
+if not os.path.isdir(os.path.join(ROOT, "src", "airplay")):
+    BASED_ON = [b for b in BASED_ON if b[0] not in ("omarchy-airplay", "RustPlay")]
+elif not os.path.exists(os.path.join(ROOT, "src", "airplay", "appletv.rs")):
+    BASED_ON = [b for b in BASED_ON if b[0] != "RustPlay"]
 # Read to learn how a protocol works, with no code taken from it.
 LEARNED_FROM = [
     ("moonlight-common-c", "GPL-3.0", "https://github.com/moonlight-stream/moonlight-common-c",
@@ -143,6 +150,8 @@ def main():
             found[1].append(name)
     for name, file in (("Open Screen", "LICENSE-openscreen"),
                        ("Moonshine", "LICENSE-moonshine"), ("omarchy-airplay", "LICENSE-omarchy-airplay")):
+        if name not in [b[0] for b in BASED_ON]:
+            continue
         with open(os.path.join(ROOT, file), encoding="utf-8") as f:
             add(f.read().strip(), name)
     add(f"Copyright (c) The Rust Project Contributors\n\n{MIT}", "Rust standard library")

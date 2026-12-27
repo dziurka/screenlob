@@ -282,6 +282,8 @@ fn reason(error: &anyhow::Error) -> &'static str {
         "refused"
     } else if error.is::<cast::NoSuchApp>() {
         "receiver_unavailable"
+    } else if error.is::<airplay::Unsupported>() {
+        "not_supported"
     } else {
         "tv_unreachable"
     }
@@ -677,8 +679,7 @@ impl Connector {
         };
         let later = delay.saturating_sub(shortest.delay(Protocol::Airplay));
         let sound_delay = Some(airplay::SOUND_DELAY + later);
-        let sender = airplay::Sender::new(delay, self.options.size, sound_delay);
-        let open = |again| -> Result<airplay::Session> {
+        let open = |again| -> Result<(airplay::Session, Arc<airplay::Sender>)> {
             let mut asked = false;
             let tv = airplay::Tv::new(addr, again, || {
                 asked = true;
@@ -693,9 +694,10 @@ impl Connector {
                 true => e.context(Reason("wrong_pin")),
                 false => e,
             })?;
-            airplay::Session::open(&tv, &sender)
+            let sender = airplay::Sender::new(&tv, delay, self.options.size, sound_delay);
+            Ok((airplay::Session::open(&tv, &sender)?, sender))
         };
-        let session = match open(false) {
+        let (session, sender) = match open(false) {
             // The TV has forgotten us. The new code also proves that it is the right TV.
             Err(e)
                 if reason(&e) != "wrong_pin"

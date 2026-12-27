@@ -116,6 +116,10 @@ class Channel:
         return first.split(), headers, body
 
 
+class Refuse(Exception):
+    """Answers with this status instead of OK."""
+
+
 class Tv:
     def __init__(self, args):
         self.args = args
@@ -150,7 +154,7 @@ class Client:
     def __init__(self, tv, sock, peer):
         self.tv, self.args, self.peer = tv, tv.args, peer
         self.channel, self.shared, self.srp = Channel(sock), None, {}
-        self.open = [sock]
+        self.open, self.pictures = [sock], 0
 
     def run(self):
         try:
@@ -159,26 +163,38 @@ class Client:
                 keys = None
                 if path in ("/pair-setup", "/pair-verify", "/pair-pin-start"):
                     assert headers["x-apple-hkp"] == "3"
+                    if self.args.apple:
+                        assert headers["x-apple-client-name"] and len(headers["x-apple-client-id"]) == 36
+                        assert ("x-apple-pd" in headers) == (path == "/pair-verify")
+                status = "200 OK"
                 if path == "/pair-pin-start":
                     say(event="showing the PIN", pin=self.args.pin)
                     answer = b""
+                    if self.args.apple:
+                        status = "453 Not Enough Bandwidth"
                 elif path == "/pair-setup":
                     answer = self.pair_setup(untlv(body))
                 elif path == "/pair-verify":
                     answer, keys = self.pair_verify(untlv(body))
                 elif path == "/info":
-                    answer = plistlib.dumps({"deviceID": self.tv.id.decode(), "name": "Fake", "model": "S90F"}, fmt=plistlib.FMT_BINARY)
+                    answer = plistlib.dumps({"deviceID": self.tv.id.decode(), "name": "Fake", **self.about()}, fmt=plistlib.FMT_BINARY)
                 elif self.channel.keys is None:
                     raise ValueError(f"{method} without pairing")
                 elif method == "SETUP":
-                    answer = self.setup(plistlib.loads(body))
+                    try:
+                        answer = self.setup(plistlib.loads(body), path)
+                    except Refuse as e:
+                        say(event="refused", status=str(e))
+                        status, answer = str(e), b""
                 elif method in ("RECORD", "TEARDOWN") or path == "/feedback":
                     if path != "/feedback":
                         say(event=method)
+                    if method == "RECORD" and self.args.apple:
+                        assert self.pictures == 1, "too early"
                     answer = b""
                 else:
                     raise ValueError(f"unknown request {method} {path}")
-                head = f"RTSP/1.0 200 OK\r\nCSeq: {headers['cseq']}\r\nContent-Length: {len(answer)}\r\n\r\n"
+                head = f"RTSP/1.0 {status}\r\nCSeq: {headers['cseq']}\r\nContent-Length: {len(answer)}\r\n\r\n"
                 self.channel.send(head.encode() + answer)
                 if keys:
                     self.channel.encrypt(*keys)
@@ -191,6 +207,12 @@ class Client:
                 except OSError:
                     pass
                 sock.close()
+
+    def about(self):
+        if not self.args.apple:
+            return {"model": "S90F"}
+        bits = [7, 14] if self.args.apple == "old" else [7, 14, 38, 43, 46, 48, 59]
+        return {"model": "AppleTV14,1", "sourceVersion": "870.14.1", "features": sum(1 << b for b in bits), "statusFlags": 0x44}
 
     def pair_setup(self, ask):
         s = self.srp
@@ -238,8 +260,11 @@ class Client:
         control = lambda name: hkdf(self.shared, "Control-Salt", f"Control-{name}-Encryption-Key")
         return tlv([(6, b"\4")]), (control("Write"), control("Read"))
 
-    def setup(self, ask):
+    def setup(self, ask, path):
         if "streams" not in ask:
+            if self.args.apple == "fairplay":
+                raise Refuse("403 Forbidden")
+            self.path = path
             assert ask["timingProtocol"] == "NTP" and ask["isScreenMirroringSession"] is True
             threading.Thread(target=self.ask_time, args=(ask["timingPort"],), daemon=True).start()
             events = socket.create_server((self.args.address, 0))
@@ -248,6 +273,16 @@ class Client:
         stream = ask["streams"][0]
         if stream["type"] == 96:
             assert (stream["ct"], stream["spf"], stream["sr"], stream["audioFormat"]) == (2, 352, 44100, 0x40000)
+            by_connection = "streamConnections" in ask["streams"][0]
+            if self.args.apple:
+                assert path == self.path and path.endswith(f"/{stream['streamConnectionID']}") and stream["redundantAudio"] == 2
+                if by_connection == (self.args.apple == "plain"):
+                    raise Refuse("400 Bad Request")
+                if by_connection:
+                    assert "controlPort" not in stream
+                    stream["controlPort"] = stream["streamConnections"]["streamConnectionTypeRTCP"]["streamConnectionKeyPort"]
+            else:
+                assert not by_connection
             if self.args.no_sound:
                 return plistlib.dumps({}, fmt=plistlib.FMT_BINARY)
             say(event="sound", latency=stream["latencyMax"])
@@ -256,9 +291,14 @@ class Client:
                 s.bind((self.args.address, 0))
                 self.open.append(s)
             threading.Thread(target=self.sound, args=(data, control, stream), daemon=True).start()
+            if by_connection:
+                kinds = {"RTP": data, "RTCP": control}
+                ports = {f"streamConnectionType{k}": {"streamConnectionKeyPort": s.getsockname()[1]} for k, s in kinds.items()}
+                return plistlib.dumps({"streams": [{"type": 96, "streamConnections": ports}]}, fmt=plistlib.FMT_BINARY)
             return plistlib.dumps({"streams": [{"type": 96, "dataPort": data.getsockname()[1], "controlPort": control.getsockname()[1]}]}, fmt=plistlib.FMT_BINARY)
         assert stream["type"] == 110
         say(event="picture", latency=stream["latencyMs"])
+        self.pictures += 1
         data = socket.create_server((self.args.address, 0))
         data.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096 if self.args.hiccups else 262144)
         threading.Thread(target=self.picture, args=(data, stream["streamConnectionID"]), daemon=True).start()
@@ -271,6 +311,7 @@ class Client:
         first_session = self.tv.sessions == 0
         data.settimeout(0.5)
         out, first_at, count, spare, missing, again, loud, reported = {}, None, 0, [], 0, 0, 0, time.monotonic()
+        twice = 0
         try:
             while True:
                 try:
@@ -307,6 +348,9 @@ class Client:
                     assert bits & 7 == 7 and bits >> 3 + 1408 * 8 == 1 << 20 | 1
                     pcm = bytearray((bits >> 3 & (1 << 1408 * 8) - 1).to_bytes(1408, "big"))
                     pcm[::2], pcm[1::2] = pcm[1::2], pcm[::2]
+                    twice += at in out
+                    if self.args.apple and at in out:
+                        continue
                     first_at = at if first_at is None else first_at
                     out[at] = bytes(pcm)
                     loud = max(loud, max(abs(v[0]) for v in struct.iter_unpack("<h", pcm)))
@@ -315,8 +359,8 @@ class Client:
                 if time.monotonic() - reported >= 1 and spare:
                     spare.sort()
                     say(sound=len(spare), spare_ms=round(spare[len(spare) // 2], 1), spare_min_ms=round(spare[0], 1),
-                        loudest=loud, missing=missing, again=again)
-                    spare, missing, again, loud, reported = [], 0, 0, 0, time.monotonic()
+                        loudest=loud, missing=missing, again=again, twice=twice)
+                    spare, missing, again, loud, twice, reported = [], 0, 0, 0, 0, time.monotonic()
         except OSError:
             pass
         except Exception as e:
@@ -366,6 +410,8 @@ class Client:
         box = ChaCha20Poly1305(hkdf(self.shared, f"DataStream-Salt{stream}", "DataStream-Output-Encryption-Key"))
         out = open(self.args.save, "wb") if self.args.save and first_session else None
         count = frames = keys = size = alive = 0
+        # Apple's own devices leave the start of NTP's time out here.
+        offset = self.offset - (2208988800 if self.args.apple else 0)
         last, slack, parameters = 0, [], False
         try:
             while True:
@@ -405,7 +451,7 @@ class Client:
                 frames += 1
                 size += len(plain)
                 keys += flags == 0x10
-                slack.append((moment / 2**32 - time.monotonic() - self.offset) * 1000)
+                slack.append((moment / 2**32 - time.monotonic() - offset) * 1000)
                 i = units = 0
                 while i < len(plain):
                     n = struct.unpack(">I", plain[i:i + 4])[0]
@@ -431,6 +477,8 @@ class Client:
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--address", default="127.0.0.1")
 parser.add_argument("--port", type=int, default=7000)
+parser.add_argument("--apple", nargs="?", const="new", choices=["new", "plain", "old", "fairplay"],
+                    help="behave like an Apple TV: a new one, one that wants ports told the plain way, one without HomeKit pairing, one that demands FairPlay")
 parser.add_argument("--pin", default="1234")
 parser.add_argument("--identity", help="any text; the same one gives the same keys")
 parser.add_argument("--known", help="remember who paired with us in this file")

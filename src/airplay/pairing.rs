@@ -43,7 +43,8 @@ pub struct Credentials {
 
 /// Sends a request and returns the body of the answer.
 pub trait Post {
-    fn post(&mut self, path: &str, body: &[u8]) -> Result<Vec<u8>>;
+    /// `id` is what we call ourselves.
+    fn post(&mut self, path: &str, id: &str, body: &[u8]) -> Result<Vec<u8>>;
 }
 
 /// The TV did not accept our proof, so pairing has to start over.
@@ -224,9 +225,13 @@ impl Srp {
 
 /// Pairs with a PIN. `pin` is called once the TV shows it.
 pub fn pair(tv: &mut impl Post, pin: impl FnOnce() -> Result<String>) -> Result<Credentials> {
-    tv.post("/pair-pin-start", &[])?;
+    let mut id = hex(&rand::random::<[u8; 16]>()).to_uppercase();
+    for at in [20, 16, 12, 8] {
+        id.insert(at, '-');
+    }
+    tv.post("/pair-pin-start", &id, &[])?;
     let first = encode(&[(tag::METHOD, &[0]), (tag::STATE, &[1])]);
-    let mut answer = decode(&tv.post("/pair-setup", &first)?)?;
+    let mut answer = decode(&tv.post("/pair-setup", &id, &first)?)?;
     let salt = take(&mut answer, tag::SALT)?;
     let theirs = take(&mut answer, tag::PUBLIC_KEY)?;
     let srp = Srp::new(&pin()?, &salt, &theirs, &rand::random())?;
@@ -236,7 +241,7 @@ pub fn pair(tv: &mut impl Post, pin: impl FnOnce() -> Result<String>) -> Result<
         (tag::PUBLIC_KEY, &srp.public),
         (tag::PROOF, &srp.proof),
     ]);
-    let mut answer = decode(&tv.post("/pair-setup", &third)?)?;
+    let mut answer = decode(&tv.post("/pair-setup", &id, &third)?)?;
     if take(&mut answer, tag::PROOF)? != srp.expected {
         bail!("the TV does not know the PIN it shows");
     }
@@ -244,10 +249,6 @@ pub fn pair(tv: &mut impl Post, pin: impl FnOnce() -> Result<String>) -> Result<
     let seed: [u8; 32] = rand::random();
     let ours = Ed25519KeyPair::from_seed_unchecked(&seed)?;
     let public = ours.public_key().as_ref();
-    let mut id = hex(&rand::random::<[u8; 16]>()).to_uppercase();
-    for at in [20, 16, 12, 8] {
-        id.insert(at, '-');
-    }
     let sign = |name: &str| {
         derive(
             &srp.key,
@@ -278,7 +279,7 @@ pub fn pair(tv: &mut impl Post, pin: impl FnOnce() -> Result<String>) -> Result<
         (tag::STATE, &[5]),
         (tag::ENCRYPTED, &seal(&key, b"PS-Msg05", &about_us)?),
     ]);
-    let mut answer = decode(&tv.post("/pair-setup", &fifth)?)?;
+    let mut answer = decode(&tv.post("/pair-setup", &id, &fifth)?)?;
     let sealed = take(&mut answer, tag::ENCRYPTED)?;
     let mut about_tv = decode(&open(&key, b"PS-Msg06", sealed)?)?;
     let tv_id = take(&mut about_tv, tag::IDENTIFIER)?;
@@ -301,7 +302,7 @@ pub fn connect(tv: &mut impl Post, saved: &Credentials) -> Result<[u8; 32]> {
     let ours = EphemeralPrivateKey::generate(&X25519, &SystemRandom::new())?;
     let public = ours.compute_public_key()?;
     let first = encode(&[(tag::STATE, &[1]), (tag::PUBLIC_KEY, public.as_ref())]);
-    let mut answer = decode(&tv.post("/pair-verify", &first)?)?;
+    let mut answer = decode(&tv.post("/pair-verify", &saved.id, &first)?)?;
     let theirs = take(&mut answer, tag::PUBLIC_KEY)?;
     let shared: [u8; 32] = agree_ephemeral(
         ours,
@@ -334,7 +335,7 @@ pub fn connect(tv: &mut impl Post, saved: &Credentials) -> Result<[u8; 32]> {
         (tag::STATE, &[3]),
         (tag::ENCRYPTED, &seal(&key, b"PV-Msg03", &about_us)?),
     ]);
-    decode(&tv.post("/pair-verify", &third)?)?;
+    decode(&tv.post("/pair-verify", &saved.id, &third)?)?;
     Ok(shared)
 }
 

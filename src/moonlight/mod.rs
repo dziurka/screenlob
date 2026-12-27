@@ -25,6 +25,7 @@ use mdns_sd::{ServiceDaemon, ServiceInfo};
 use tracing::info;
 
 use identity::Identity;
+#[cfg_attr(not(feature = "airplay"), allow(unused_imports))]
 pub use identity::{hex, unhex};
 pub use video::{PARITY, VideoSender};
 

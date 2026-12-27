@@ -26,6 +26,8 @@ const FRAME_BYTES: usize = FRAME * 4;
 const TELL: u32 = RATE;
 /// The TV hears about a jump of the clock larger than this at once.
 const JUMP: i64 = 20_000_000;
+/// How often a packet goes along with later ones, for TVs that want that.
+pub const REPEAT: usize = 2;
 /// Packets kept in case the TV asks for them again, about a second.
 const KEEP: usize = 128;
 
@@ -41,6 +43,8 @@ pub struct Sound {
     waiting: Vec<u8>,
     /// Packets so far. Numbers everything else.
     count: u64,
+    /// Whether to send the packets before along with each one.
+    repeat: bool,
     /// When the sample at the front of the last packet that told the time was captured.
     told: Option<(u32, u64)>,
     packets: Arc<Packets>,
@@ -55,6 +59,7 @@ impl Sound {
         control_to: SocketAddr,
         key: &[u8; 32],
         delay: Duration,
+        repeat: bool,
     ) -> Result<Self> {
         let data = UdpSocket::bind("0.0.0.0:0")?;
         data.connect(data_to).context("sound channel")?;
@@ -67,6 +72,7 @@ impl Sound {
             delay: samples(delay),
             waiting: Vec::new(),
             count: 0,
+            repeat,
             told: None,
             packets: Arc::default(),
             over: Arc::default(),
@@ -124,8 +130,13 @@ impl Sound {
         }
         let packet = packet(&self.key, self.count, number, at, pcm)?;
         self.count += 1;
-        let sent = self.data.send(&packet);
         let mut packets = lock(&self.packets);
+        if self.repeat {
+            for (_, before) in packets.iter().rev().take(REPEAT).rev() {
+                let _ = self.data.send(before);
+            }
+        }
+        let sent = self.data.send(&packet);
         packets.push_back((number, packet));
         if packets.len() > KEEP {
             packets.pop_front();

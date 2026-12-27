@@ -36,7 +36,11 @@ Both `cast --audio` and `web` (unless `--no-sound`) play the sound on the TV ins
 screenlob airplay "Living room" --stats   # the first time, type the code that the TV shows
 ```
 
-The TV shows each picture `--delay` milliseconds (40 by default) after it was captured, going by our clock, which it asks for over UDP. Pairing is remembered in `~/.local/state/screenlob/airplay.json`. If the TV drops the connection or stops taking the picture, a new session starts by itself. The sound is played on the TV as well, `--sound-delay` milliseconds (200 by default) after the computer played it, not yet tried on a real TV; `--no-sound` leaves it on the computer. Works on a Samsung S90F (2026-12-23): the delay can be felt, about the same with `--delay` 40 and 100, so the TV seems to add its own. Apple TV may want FairPlay, which is not there.
+The TV shows each picture `--delay` milliseconds (40 by default) after it was captured, going by our clock, which it asks for over UDP. Pairing is remembered in `~/.local/state/screenlob/airplay.json`. If the TV drops the connection or stops taking the picture, a new session starts by itself. The sound is played on the TV as well, `--sound-delay` milliseconds (200 by default) after the computer played it, not yet tried on a real TV; `--no-sound` leaves it on the computer. Works on a Samsung S90F (2026-12-23): the delay can be felt, about the same with `--delay` 40 and 100, so the TV seems to add its own.
+
+Apple TVs and Macs are asked for a session their own way (`airplay/appletv.rs`), after pairing as HomeKit does it. So far that has been tried only with `tools/fake_airplay.py --apple`, not with a real one. There is no FairPlay: a receiver that has no HomeKit pairing, or turns the session down, ends with the reason `not_supported`, and the log says so.
+
+AirPlay can be left out: `cargo build --release --no-default-features` builds an engine with web and Cast only, and `--features airplay` one without the part for Apple's receivers. To take the source out as well, delete `src/airplay` and `LICENSE-omarchy-airplay` (or only `src/airplay/appletv.rs`), take the same names out of `default` in `Cargo.toml`, and run `tools/credits.py`.
 
 ### Through Moonlight
 

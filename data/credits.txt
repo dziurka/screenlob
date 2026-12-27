@@ -27,6 +27,11 @@ omarchy-airplay
     https://github.com/jonspinks/omarchy-airplay
     the AirPlay protocol
 
+RustPlay
+    Licence: GPL-3.0-or-later
+    https://github.com/alvarilloo/rustplay
+    what an Apple TV needs over AirPlay (Copyright (C) 2026 The RustPlay contributors)
+
 No code comes from this one, only knowledge of the protocol:
 
 moonlight-common-c

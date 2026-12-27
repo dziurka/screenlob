@@ -6,6 +6,13 @@ description = "Low-latency GNOME screen casting to TVs"
 license = "GPL-3.0-only"
 repository = "https://github.com/dziurka/screenlob"
 
+[features]
+default = ["airplay", "appletv"]
+# Without it, src/airplay can be deleted and web and Cast still work.
+airplay = ["dep:num-bigint", "dep:plist"]
+# The part of AirPlay that is only for Apple's own receivers.
+appletv = ["airplay"]
+
 [dependencies]
 aes = "0.8"
 anyhow = "1"
@@ -19,8 +26,8 @@ gstreamer-app = "0.24"
 gstreamer-video = "0.24"
 libc = "0.2"
 mdns-sd = "0.13"
-num-bigint = "0.4"
-plist = { version = "1", default-features = false, features = ["serde"] }
+num-bigint = { version = "0.4", optional = true }
+plist = { version = "1", default-features = false, features = ["serde"], optional = true }
 prost = "0.13"
 rand = "0.9"
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem", "crypto"] }

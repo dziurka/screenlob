@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail, ensure};
 use aws_lc_rs::aead::{Aad, LessSafeKey, Nonce};
 
+use super::appletv::AppleTv;
 use super::pairing::{Post, cipher, derive};
 
 /// Larger than anything a TV sends.
@@ -24,7 +25,24 @@ pub struct Control {
     pending: Vec<u8>,
     sequence: u32,
     timeout: Duration,
+    /// Set for receivers by Apple.
+    pub apple: Option<AppleTv>,
 }
+
+/// The TV answered with something other than OK.
+#[derive(Debug)]
+pub struct Answered {
+    status: String,
+    request: String,
+}
+
+impl std::fmt::Display for Answered {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the TV answered {} to {}", self.status, self.request)
+    }
+}
+
+impl std::error::Error for Answered {}
 
 struct Keys {
     write: LessSafeKey,
@@ -91,6 +109,7 @@ impl Control {
             pending: Vec::new(),
             sequence: 0,
             timeout,
+            apple: None,
         })
     }
 
@@ -197,11 +216,13 @@ impl Control {
                 continue;
             }
             let status = answer.first.split_whitespace().nth(1).unwrap_or("nothing");
-            ensure!(
-                status == "200",
-                "the TV answered {status} to {method} {}",
-                path.rsplit('/').next().unwrap_or(path)
-            );
+            if status != "200" {
+                let path = path.rsplit('/').next().unwrap_or(path);
+                bail!(Answered {
+                    status: status.to_owned(),
+                    request: format!("{method} {path}"),
+                });
+            }
             return Ok(answer.body);
         }
     }
@@ -238,18 +259,27 @@ pub fn dictionary(bytes: &[u8]) -> Result<plist::Dictionary> {
 }
 
 impl Post for Control {
-    fn post(&mut self, path: &str, body: &[u8]) -> Result<Vec<u8>> {
-        let headers = [
-            // Pairing with a PIN.
-            ("X-Apple-HKP", "3"),
-            ("Content-Type", "application/octet-stream"),
-        ];
-        let headers = if body.is_empty() {
-            &headers[..1]
-        } else {
-            &headers[..]
-        };
-        self.request("POST", path, headers, body)
+    fn post(&mut self, path: &str, id: &str, body: &[u8]) -> Result<Vec<u8>> {
+        // Pairing with a PIN.
+        let mut headers = vec![("X-Apple-HKP", "3")];
+        if !body.is_empty() {
+            headers.push(("Content-Type", "application/octet-stream"));
+        }
+        let names = self.apple.map(|a| a.headers(path, id)).unwrap_or_default();
+        headers.extend(names.iter().map(|(name, value)| (*name, value.as_str())));
+        let answer = self.request("POST", path, &headers, body);
+        match &answer {
+            // Apple's may say that they are busy, and show the PIN all the same.
+            Err(e)
+                if self.apple.is_some()
+                    && path == "/pair-pin-start"
+                    && e.downcast_ref::<Answered>()
+                        .is_some_and(|a| a.status == "453") =>
+            {
+                Ok(Vec::new())
+            }
+            _ => answer,
+        }
     }
 }
 
