@@ -10,6 +10,7 @@ pub mod sender;
 mod wire;
 
 use std::net::{IpAddr, SocketAddr};
+use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
@@ -40,6 +41,8 @@ pub const DEFAULT_PORT: u16 = 8009;
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
 /// Long, because the TV may ask its owner to allow the connection.
 const LAUNCH_TIMEOUT: Duration = Duration::from_secs(60);
+/// The same for an app that the device says it does not have, unless it then shows a sign.
+const DOUBTFUL_TIMEOUT: Duration = Duration::from_secs(10);
 
 // Android TV receivers insist on these payload types whatever the codec, so Chrome
 // always sends them.
@@ -185,6 +188,8 @@ pub struct Connection {
     channel: Channel,
     remote: IpAddr,
     next_request: u32,
+    /// Whether the device says that it does not have the page we asked about.
+    doubtful: bool,
 }
 
 impl Connection {
@@ -195,6 +200,7 @@ impl Connection {
             channel,
             remote: addr.ip(),
             next_request: 1,
+            doubtful: false,
         })
     }
 
@@ -203,14 +209,17 @@ impl Connection {
         self.channel.local_addr.ip()
     }
 
-    /// Whether the device can show a live screen, and whether it can open our page.
+    /// Whether the device can show a live screen, and whether it says that it can open our
+    /// page. A TV may say no and still do it, so only starting the app tells for sure.
     pub fn abilities(&mut self, receiver: &Receiver) -> Result<(bool, bool)> {
         let page = receiver.id();
         let reply = self.request(json!({
             "type": "GET_APP_AVAILABILITY",
             "appId": [MIRRORING_APP, page],
         }))?;
+        info!("the device says about its apps: {reply}");
         let has = |app: &str| reply["availability"][app] == "APP_AVAILABLE";
+        self.doubtful = !has(page);
         Ok((has(MIRRORING_APP), has(page)))
     }
 
@@ -290,23 +299,45 @@ impl Connection {
             NS_RECEIVER,
             &json!({"type": "LAUNCH", "requestId": id, "appId": app_id}),
         )?;
-        let app: App = self
-            .wait(LAUNCH_TIMEOUT, |m| {
+        let doubtful = self.doubtful && app_id != MIRRORING_APP;
+        let mut timeout = if doubtful {
+            DOUBTFUL_TIMEOUT
+        } else {
+            LAUNCH_TIMEOUT
+        };
+        let app = loop {
+            // Nothing yet, but a sign that something is going on, such as a question to
+            // the people at the device.
+            let sign = self.wait(timeout, |m| {
                 match message_type(&m.body) {
                     "LAUNCH_ERROR" => {
+                        info!("the device says about the start: {}", m.body);
                         let error = anyhow!("the device refused to start the app: {}", m.body);
                         return Err(match m.body["reason"].as_str() {
-                            Some("NOT_FOUND") => error.context(NoSuchApp),
                             Some("NOT_ALLOWED" | "CANCELLED") => error.context(NotAllowed),
+                            Some("NOT_FOUND") => error.context(NoSuchApp),
+                            _ if doubtful => error.context(NoSuchApp),
                             _ => error,
                         });
                     }
-                    "LAUNCH_STATUS" => info!("device says: {}", m.body["status"]),
+                    "LAUNCH_STATUS" => {
+                        info!("the device says about the start: {}", m.body);
+                        return Ok(Some(None));
+                    }
                     _ => {}
                 }
-                Ok(running_app(&m.body, app_id))
-            })
-            .context("the app did not start")?;
+                Ok(running_app(&m.body, app_id).map(Some))
+            });
+            match sign {
+                Ok(Some(app)) => break app,
+                Ok(None) => timeout = LAUNCH_TIMEOUT,
+                Err(e) if doubtful && e.is::<RecvTimeoutError>() => {
+                    info!("the device says nothing about the start");
+                    return Err(e.context(NoSuchApp));
+                }
+                Err(e) => return Err(e.context("the app did not start")),
+            }
+        };
         info!("the app is running on the device");
         self.channel.open(&app.transport_id)?;
         Ok(app)

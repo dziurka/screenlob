@@ -291,7 +291,7 @@ fn probe(device: &str, receiver: &cast::Receiver) -> Result<()> {
     let (live, pages) = connection.abilities(receiver)?;
     let word = |yes| if yes { "yes" } else { "no" };
     println!("live screen mirroring: {}", word(live));
-    println!("opens our page: {}", word(pages));
+    println!("says it can open our page: {}", word(pages));
     println!("status: {}", connection.status()?["status"]);
     Ok(())
 }
@@ -609,13 +609,12 @@ fn serve_web(args: &WebArgs) -> Result<()> {
     let mut app = None;
     if let Some(device) = device {
         let mut connection = Connection::open(device)?;
-        if connection.abilities(receiver)?.1 {
+        // One that says no may still open our own app.
+        if connection.abilities(receiver)?.1 || !receiver.needs_server() {
             app = Some(Page::open(connection, receiver, server.clone())?);
-        } else if receiver.needs_server() {
+        } else {
             println!("This device does not open web pages by itself.");
             by_hand(connection.local_ip());
-        } else {
-            bail!(cast::NoSuchApp);
         }
     } else {
         by_hand(local_address().context("not connected to a network")?);

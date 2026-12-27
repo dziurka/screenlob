@@ -627,7 +627,10 @@ impl Connector {
         };
         let mut connection = Connection::open(addr)?;
         let receiver = &self.options.receiver;
-        ensure!(connection.abilities(receiver)?.1, cast::NoSuchApp);
+        if !connection.abilities(receiver)?.1 {
+            ensure!(!receiver.needs_server(), cast::NoSuchApp);
+            info!("the device does not offer our receiver app, trying to start it anyway");
+        }
         let delay = self.options.route.delay(Protocol::Web);
         server.set_buffer(delay);
         server.forget_page();

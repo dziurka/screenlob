@@ -358,10 +358,13 @@ def control(conn, args):
                 rid = body.get("requestId")
                 if kind == "GET_APP_AVAILABILITY":
                     reply({"responseType": kind, "requestId": rid,
-                           "availability": {a: "APP_AVAILABLE" for a in body["appId"]}})
+                           "availability": {a: "APP_UNAVAILABLE" if args.unoffered and a == args.receiver_id
+                                            else "APP_AVAILABLE" for a in body["appId"]}})
                 elif kind == "GET_STATUS":
                     reply(status(rid))
                 elif kind == "LAUNCH":
+                    if args.refuse == "SILENCE":
+                        continue
                     if args.refuse:
                         reply({"type": "LAUNCH_ERROR", "requestId": rid, "reason": args.refuse})
                         continue
@@ -436,7 +439,8 @@ def main():
     p.add_argument("--taken", action="store_true", help="the first time, our page belongs to somebody else")
     p.add_argument("--intruder", action="store_true", help="somebody else tries to take over our page")
     p.add_argument("--unnamed", action="store_true", help="do not tell our page who started it")
-    p.add_argument("--refuse", help="start no app, for this reason, such as NOT_FOUND")
+    p.add_argument("--refuse", help="start no app, for this reason, such as NOT_FOUND, or SILENCE to say nothing")
+    p.add_argument("--unoffered", action="store_true", help="say that our receiver app is not available")
     p.add_argument("--again", action="store_true", help="take another sender after the first")
     p.add_argument("--loss", type=float, default=0, help="percent of packets to lose, each way")
     p.add_argument("--lag", type=float, default=0, help="ms every packet takes")
