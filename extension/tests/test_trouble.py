@@ -12,7 +12,7 @@ ENDINGS = {
                       'Your windows are on the computer screen.',
     'wrong_pin': 'Living Room TV did not accept the PIN.',
     'refused': 'Living Room TV refused the connection.',
-    'not_supported': 'Living Room TV asks for a protection that Screenlob does not support. '
+    'not_supported': 'Living Room TV seems to ask for a protection that Screenlob does not support. '
                      'Try another connection.',
     'no_encoder': 'This computer cannot prepare the picture for Living Room TV.',
     'capture_denied': 'GNOME did not allow the screen to be captured.',

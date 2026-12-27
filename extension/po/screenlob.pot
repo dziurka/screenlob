@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 00:39+0100\n"
+"POT-Creation-Date: 2026-12-28 00:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,15 +18,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: src/extension.js:129
+#: src/extension.js:130
 msgid "The casting engine has stopped working."
 msgstr ""
 
-#: src/extension.js:137
+#: src/extension.js:138
 msgid "Casting has ended"
 msgstr ""
 
-#: src/extension.js:140
+#: src/extension.js:141
 msgid "Connect Again"
 msgstr ""
 
@@ -488,13 +488,13 @@ msgstr ""
 #: src/ui/texts.js:69
 #, javascript-format
 msgid ""
-"%s asks for a protection that Screenlob does not support. Try another "
-"connection."
+"%s seems to ask for a protection that Screenlob does not support. Try "
+"another connection."
 msgstr ""
 
 #: src/ui/texts.js:70
 #, javascript-format
-msgid "%s asks for a protection that Screenlob does not support."
+msgid "%s seems to ask for a protection that Screenlob does not support."
 msgstr ""
 
 #: src/ui/texts.js:74

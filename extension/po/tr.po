@@ -4,9 +4,9 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 00:39+0100\n"
-"PO-Revision-Date: 2026-12-28 00:15+0100\n"
+"Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
+"POT-Creation-Date: 2026-12-28 00:53+0100\n"
+"PO-Revision-Date: 2026-12-28 01:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Turkish\n"
 "Language: tr\n"
@@ -15,19 +15,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/extension.js:129
+#: src/extension.js:130
 msgid "The casting engine has stopped working."
 msgstr "Yansıtma programı çalışmayı durdurdu."
 
-#: src/extension.js:137
+#: src/extension.js:138
 msgid "Casting has ended"
 msgstr "Yansıtma sona erdi"
 
-#: src/extension.js:140
+#: src/extension.js:141
 msgid "Connect Again"
 msgstr "Yeniden Bağlan"
 
-#. Translators: What the TV is used for: work at the computer. A noun, next to “Film”
+#. Translators: What the TV is used for: work at the computer. A noun, next to
+#. “Film”
 #: src/lib/connections.js:26
 msgid "Work"
 msgstr "Çalışma"
@@ -36,7 +37,8 @@ msgstr "Çalışma"
 msgid "Fastest response to mouse and keyboard"
 msgstr "Fare ve klavyeye en hızlı yanıt"
 
-#. Translators: What the TV is used for: watching films or videos. A noun, next to “Work”
+#. Translators: What the TV is used for: watching films or videos. A noun,
+#. next to “Work”
 #: src/lib/connections.js:28
 msgid "Film"
 msgstr "Film"
@@ -45,7 +47,8 @@ msgstr "Film"
 msgid "Smooth picture for watching"
 msgstr "İzlemek için akıcı görüntü"
 
-#. Translators: One of the ways to send the picture: through the web browser that is built into the TV
+#. Translators: One of the ways to send the picture: through the web browser
+#. that is built into the TV
 #: src/lib/connections.js:39
 msgid "TV web browser"
 msgstr "TV’nin web tarayıcısı"
@@ -62,7 +65,8 @@ msgstr "Akıcı görüntü"
 msgid "Works with most TVs"
 msgstr "Çoğu TV ile çalışır"
 
-#. Translators: The user chose the connection. %s is its name, such as “AirPlay”
+#. Translators: The user chose the connection. %s is its name, such as
+#. “AirPlay”
 #: src/lib/connections.js:56
 #, javascript-format
 msgid "Manual: %s"
@@ -130,8 +134,8 @@ msgid ""
 "Screenlob is for showing your own screen on your own devices. It does not "
 "play or unlock protected films."
 msgstr ""
-"Screenlob, kendi ekranınızı kendi aygıtlarınızda göstermek içindir. Korumalı "
-"filmleri oynatmaz ve kilidini açmaz."
+"Screenlob, kendi ekranınızı kendi aygıtlarınızda göstermek içindir. Korumalı"
+" filmleri oynatmaz ve kilidini açmaz."
 
 #: src/prefs/about.js:69
 msgid ""
@@ -199,9 +203,11 @@ msgid ""
 "remembered TVs with their pairing. If you are casting now, casting will end."
 msgstr ""
 "Bu işlem uzantıyı, yansıtma programını, tüm ayarları ve anımsanan TV’leri "
-"eşleştirmeleriyle birlikte kaldırır. Şu anda yansıtma yapıyorsanız sona erer."
+"eşleştirmeleriyle birlikte kaldırır. Şu anda yansıtma yapıyorsanız sona "
+"erer."
 
-#: src/prefs/about.js:153 src/ui/views/connect.js:23 src/ui/views/connect.js:42
+#: src/prefs/about.js:153 src/ui/views/connect.js:23
+#: src/ui/views/connect.js:42
 msgid "Cancel"
 msgstr "İptal"
 
@@ -273,8 +279,8 @@ msgid ""
 "In the menu, while casting. A still screen needs only a few frames, and the "
 "delay is without the network."
 msgstr ""
-"Yansıtma sırasında menüde. Duran bir ekran yalnızca birkaç kareye gereksinim "
-"duyar; gecikmeye ağ dahil değildir."
+"Yansıtma sırasında menüde. Duran bir ekran yalnızca birkaç kareye gereksinim"
+" duyar; gecikmeye ağ dahil değildir."
 
 #: src/prefs/desktop.js:13
 msgid "Position of the TV"
@@ -290,7 +296,8 @@ msgstr ""
 msgid "Extra Desktop"
 msgstr "Ek Masaüstü"
 
-#. Translators: How large texts and buttons are, like in the display settings of GNOME
+#. Translators: How large texts and buttons are, like in the display settings
+#. of GNOME
 #: src/prefs/desktop.js:22
 msgid "Scale"
 msgstr "Ölçek"
@@ -304,7 +311,8 @@ msgstr "Her şeyin TV’de ne kadar büyük göründüğü"
 msgid "Same as the main screen"
 msgstr "Ana ekranla aynı"
 
-#. Translators: The computer screen, in the middle of the four places for the TV
+#. Translators: The computer screen, in the middle of the four places for the
+#. TV
 #. Translators: Where the sound plays
 #: src/prefs/desktop.js:49 src/prefs/privacy.js:32
 msgid "Computer"
@@ -315,12 +323,14 @@ msgstr "Bilgisayar"
 msgid "Above"
 msgstr "Üstte"
 
-#. Translators: Where the TV is, seen from the computer screen: to the left of it
+#. Translators: Where the TV is, seen from the computer screen: to the left of
+#. it
 #: src/prefs/desktop.js:59
 msgid "Left"
 msgstr "Solda"
 
-#. Translators: Where the TV is, seen from the computer screen: to the right of it
+#. Translators: Where the TV is, seen from the computer screen: to the right
+#. of it
 #: src/prefs/desktop.js:61
 msgid "Right"
 msgstr "Sağda"
@@ -339,8 +349,8 @@ msgid ""
 "For reporting a problem with the TV you used last. The name you gave it "
 "stays out."
 msgstr ""
-"Son kullandığınız TV ile ilgili bir sorunu bildirmek için. Ona verdiğiniz ad "
-"eklenmez."
+"Son kullandığınız TV ile ilgili bir sorunu bildirmek için. Ona verdiğiniz ad"
+" eklenmez."
 
 #: src/prefs/details.js:16
 msgid "For reporting a problem. Cast to a TV first."
@@ -420,7 +430,8 @@ msgstr "“Seçimimi anımsa” açıkken yansıttığınız TV burada görünü
 msgid "Forget This TV"
 msgstr "Bu TV’yi Unut"
 
-#. Translators: What the TV shows: a new, empty desktop next to the computer screen
+#. Translators: What the TV shows: a new, empty desktop next to the computer
+#. screen
 #: src/prefs/tvs.js:80 src/ui/texts.js:15
 msgid "Extra desktop"
 msgstr "Ek masaüstü"
@@ -454,7 +465,8 @@ msgstr "PIN’i Girin"
 msgid "Connection lost"
 msgstr "Bağlantı kesildi"
 
-#. Translators: Title of a list of ways to send the picture; the name of the TV is below
+#. Translators: Title of a list of ways to send the picture; the name of the
+#. TV is below
 #: src/ui/menu.js:226
 msgid "Connection"
 msgstr "Bağlantı"
@@ -509,16 +521,18 @@ msgid "%s refused the connection."
 msgstr "%s bağlantıyı reddetti."
 
 #: src/ui/texts.js:69
-#, fuzzy, javascript-format
+#, javascript-format
 msgid ""
-"%s asks for a protection that Screenlob does not support. Try another "
-"connection."
-msgstr "%s, Screenlob uygulamasını açamadı. Başka bir bağlantı deneyin."
+"%s seems to ask for a protection that Screenlob does not support. Try "
+"another connection."
+msgstr ""
+"%s, Screenlob’un desteklemediği bir koruma istiyor gibi görünüyor. Başka bir"
+" bağlantı deneyin."
 
 #: src/ui/texts.js:70
 #, javascript-format
-msgid "%s asks for a protection that Screenlob does not support."
-msgstr ""
+msgid "%s seems to ask for a protection that Screenlob does not support."
+msgstr "%s, Screenlob’un desteklemediği bir koruma istiyor gibi görünüyor."
 
 #: src/ui/texts.js:74
 #, javascript-format
@@ -571,7 +585,8 @@ msgstr ""
 msgid "%s could not open the Screenlob app. Try another connection."
 msgstr "%s, Screenlob uygulamasını açamadı. Başka bir bağlantı deneyin."
 
-#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or
+#. “Film” and “Work”
 #: src/ui/texts.js:111
 #, javascript-format
 msgid "%s did not work. Still using %s."
@@ -631,9 +646,11 @@ msgstr "Yansıtma programı durdu"
 
 #: src/ui/texts.js:150
 msgid "Your windows and settings are safe. Try again to start it."
-msgstr "Pencereleriniz ve ayarlarınız güvende. Başlatmak için yeniden deneyin."
+msgstr ""
+"Pencereleriniz ve ayarlarınız güvende. Başlatmak için yeniden deneyin."
 
-#. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
+#. Translators: The name of the button in Quick Settings: show the screen on a
+#. TV. A verb
 #: src/ui/tile.js:23
 msgid "Cast"
 msgstr "Yansıt"
@@ -656,7 +673,8 @@ msgstr "Kapalı"
 msgid "Desktop"
 msgstr "Masaüstü"
 
-#. Translators: Short name on a narrow button: a copy of the computer screen on the TV. A noun
+#. Translators: Short name on a narrow button: a copy of the computer screen
+#. on the TV. A noun
 #: src/ui/views/casting.js:26
 msgid "Copy"
 msgstr "Kopya"
@@ -845,10 +863,3 @@ msgstr "İlk seferde PIN sorar"
 #: src/ui/views/list.js:91
 msgid "Ready"
 msgstr "Hazır"
-
-#~ msgid "Log out and back in to use it."
-#~ msgstr "Kullanmak için oturumu kapatıp yeniden açın."
-
-#~ msgid "Screenlob was updated. Log out and back in to finish."
-#~ msgstr ""
-#~ "Screenlob güncellendi. Tamamlamak için oturumu kapatıp yeniden açın."

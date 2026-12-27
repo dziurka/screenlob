@@ -4,31 +4,31 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 00:39+0100\n"
-"PO-Revision-Date: 2026-12-28 00:15+0100\n"
+"Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
+"POT-Creation-Date: 2026-12-28 00:53+0100\n"
+"PO-Revision-Date: 2026-12-28 01:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
-"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: src/extension.js:129
+#: src/extension.js:130
 msgid "The casting engine has stopped working."
 msgstr "Программа трансляции перестала работать."
 
-#: src/extension.js:137
+#: src/extension.js:138
 msgid "Casting has ended"
 msgstr "Трансляция завершена"
 
-#: src/extension.js:140
+#: src/extension.js:141
 msgid "Connect Again"
 msgstr "Подключиться снова"
 
-#. Translators: What the TV is used for: work at the computer. A noun, next to “Film”
+#. Translators: What the TV is used for: work at the computer. A noun, next to
+#. “Film”
 #: src/lib/connections.js:26
 msgid "Work"
 msgstr "Работа"
@@ -37,7 +37,8 @@ msgstr "Работа"
 msgid "Fastest response to mouse and keyboard"
 msgstr "Самый быстрый отклик на мышь и клавиатуру"
 
-#. Translators: What the TV is used for: watching films or videos. A noun, next to “Work”
+#. Translators: What the TV is used for: watching films or videos. A noun,
+#. next to “Work”
 #: src/lib/connections.js:28
 msgid "Film"
 msgstr "Фильм"
@@ -46,7 +47,8 @@ msgstr "Фильм"
 msgid "Smooth picture for watching"
 msgstr "Плавная картинка для просмотра"
 
-#. Translators: One of the ways to send the picture: through the web browser that is built into the TV
+#. Translators: One of the ways to send the picture: through the web browser
+#. that is built into the TV
 #: src/lib/connections.js:39
 msgid "TV web browser"
 msgstr "Веб-браузер телевизора"
@@ -63,7 +65,8 @@ msgstr "Плавная картинка"
 msgid "Works with most TVs"
 msgstr "Работает с большинством телевизоров"
 
-#. Translators: The user chose the connection. %s is its name, such as “AirPlay”
+#. Translators: The user chose the connection. %s is its name, such as
+#. “AirPlay”
 #: src/lib/connections.js:56
 #, javascript-format
 msgid "Manual: %s"
@@ -142,8 +145,8 @@ msgid ""
 "and receive your picture and sound."
 msgstr ""
 "Транслируйте только в сети, которой доверяете. Screenlob не проверяет "
-"подлинность телевизора, поэтому другое устройство в той же сети может выдать "
-"себя за него и получить ваше изображение и звук."
+"подлинность телевизора, поэтому другое устройство в той же сети может выдать"
+" себя за него и получить ваше изображение и звук."
 
 #. Translators: %s is the version of the program that sends the picture
 #: src/prefs/about.js:73
@@ -203,7 +206,8 @@ msgstr ""
 "телевизоры вместе с их сопряжением. Если трансляция идёт сейчас, она "
 "завершится."
 
-#: src/prefs/about.js:153 src/ui/views/connect.js:23 src/ui/views/connect.js:42
+#: src/prefs/about.js:153 src/ui/views/connect.js:23
+#: src/ui/views/connect.js:42
 msgid "Cancel"
 msgstr "Отменить"
 
@@ -275,8 +279,8 @@ msgid ""
 "In the menu, while casting. A still screen needs only a few frames, and the "
 "delay is without the network."
 msgstr ""
-"В меню во время трансляции. Неподвижному экрану хватает нескольких кадров, а "
-"задержка указана без учёта сети."
+"В меню во время трансляции. Неподвижному экрану хватает нескольких кадров, а"
+" задержка указана без учёта сети."
 
 #: src/prefs/desktop.js:13
 msgid "Position of the TV"
@@ -293,7 +297,8 @@ msgstr ""
 msgid "Extra Desktop"
 msgstr "Дополнительный рабочий стол"
 
-#. Translators: How large texts and buttons are, like in the display settings of GNOME
+#. Translators: How large texts and buttons are, like in the display settings
+#. of GNOME
 #: src/prefs/desktop.js:22
 msgid "Scale"
 msgstr "Масштаб"
@@ -307,7 +312,8 @@ msgstr "Насколько крупно всё выглядит на телев�
 msgid "Same as the main screen"
 msgstr "Как на основном экране"
 
-#. Translators: The computer screen, in the middle of the four places for the TV
+#. Translators: The computer screen, in the middle of the four places for the
+#. TV
 #. Translators: Where the sound plays
 #: src/prefs/desktop.js:49 src/prefs/privacy.js:32
 msgid "Computer"
@@ -318,12 +324,14 @@ msgstr "Компьютер"
 msgid "Above"
 msgstr "Сверху"
 
-#. Translators: Where the TV is, seen from the computer screen: to the left of it
+#. Translators: Where the TV is, seen from the computer screen: to the left of
+#. it
 #: src/prefs/desktop.js:59
 msgid "Left"
 msgstr "Слева"
 
-#. Translators: Where the TV is, seen from the computer screen: to the right of it
+#. Translators: Where the TV is, seen from the computer screen: to the right
+#. of it
 #: src/prefs/desktop.js:61
 msgid "Right"
 msgstr "Справа"
@@ -424,7 +432,8 @@ msgstr ""
 msgid "Forget This TV"
 msgstr "Забыть этот телевизор"
 
-#. Translators: What the TV shows: a new, empty desktop next to the computer screen
+#. Translators: What the TV shows: a new, empty desktop next to the computer
+#. screen
 #: src/prefs/tvs.js:80 src/ui/texts.js:15
 msgid "Extra desktop"
 msgstr "Дополнительный рабочий стол"
@@ -458,7 +467,8 @@ msgstr "Введите PIN-код"
 msgid "Connection lost"
 msgstr "Соединение потеряно"
 
-#. Translators: Title of a list of ways to send the picture; the name of the TV is below
+#. Translators: Title of a list of ways to send the picture; the name of the
+#. TV is below
 #: src/ui/menu.js:226
 msgid "Connection"
 msgstr "Подключение"
@@ -513,17 +523,19 @@ msgid "%s refused the connection."
 msgstr "%s: в подключении отказано."
 
 #: src/ui/texts.js:69
-#, fuzzy, javascript-format
+#, javascript-format
 msgid ""
-"%s asks for a protection that Screenlob does not support. Try another "
-"connection."
+"%s seems to ask for a protection that Screenlob does not support. Try "
+"another connection."
 msgstr ""
-"%s: не удалось открыть приложение Screenlob. Попробуйте другое подключение."
+"%s: похоже, устройство требует защиту, которую Screenlob не поддерживает. "
+"Попробуйте другое подключение."
 
 #: src/ui/texts.js:70
 #, javascript-format
-msgid "%s asks for a protection that Screenlob does not support."
+msgid "%s seems to ask for a protection that Screenlob does not support."
 msgstr ""
+"%s: похоже, устройство требует защиту, которую Screenlob не поддерживает."
 
 #: src/ui/texts.js:74
 #, javascript-format
@@ -559,8 +571,8 @@ msgid ""
 "%s could not open DashCast. Try another connection, or switch DashCast off "
 "in the casting settings."
 msgstr ""
-"%s: не удалось открыть DashCast. Попробуйте другое подключение или отключите "
-"DashCast в настройках трансляции."
+"%s: не удалось открыть DashCast. Попробуйте другое подключение или отключите"
+" DashCast в настройках трансляции."
 
 #: src/ui/texts.js:92
 #, javascript-format
@@ -577,7 +589,8 @@ msgid "%s could not open the Screenlob app. Try another connection."
 msgstr ""
 "%s: не удалось открыть приложение Screenlob. Попробуйте другое подключение."
 
-#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or
+#. “Film” and “Work”
 #: src/ui/texts.js:111
 #, javascript-format
 msgid "%s did not work. Still using %s."
@@ -638,9 +651,11 @@ msgstr "Программа трансляции остановлена"
 
 #: src/ui/texts.js:150
 msgid "Your windows and settings are safe. Try again to start it."
-msgstr "Ваши окна и настройки в безопасности. Попробуйте запустить её ещё раз."
+msgstr ""
+"Ваши окна и настройки в безопасности. Попробуйте запустить её ещё раз."
 
-#. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
+#. Translators: The name of the button in Quick Settings: show the screen on a
+#. TV. A verb
 #: src/ui/tile.js:23
 msgid "Cast"
 msgstr "Трансляция"
@@ -663,7 +678,8 @@ msgstr "Выкл"
 msgid "Desktop"
 msgstr "Стол"
 
-#. Translators: Short name on a narrow button: a copy of the computer screen on the TV. A noun
+#. Translators: Short name on a narrow button: a copy of the computer screen
+#. on the TV. A noun
 #: src/ui/views/casting.js:26
 msgid "Copy"
 msgstr "Копия"
@@ -828,7 +844,8 @@ msgstr "Поиск телевизоров…"
 #: src/ui/views/list.js:22
 msgid "Make sure the TV is on and on the same network as this computer."
 msgstr ""
-"Убедитесь, что телевизор включён и находится в одной сети с этим компьютером."
+"Убедитесь, что телевизор включён и находится в одной сети с этим "
+"компьютером."
 
 #: src/ui/views/list.js:27
 msgid "Casting Settings"
@@ -853,11 +870,3 @@ msgstr "В первый раз запросит PIN-код"
 #: src/ui/views/list.js:91
 msgid "Ready"
 msgstr "Готов"
-
-#~ msgid "Log out and back in to use it."
-#~ msgstr "Чтобы использовать новую версию, выйдите из сеанса и войдите снова."
-
-#~ msgid "Screenlob was updated. Log out and back in to finish."
-#~ msgstr ""
-#~ "Screenlob обновлён. Чтобы завершить обновление, выйдите из сеанса и "
-#~ "войдите снова."

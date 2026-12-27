@@ -64,10 +64,10 @@ export function endingText(reason, {tvName, mode = '', receiver = '', otherWays 
     case 'refused':
         return _('%s refused the connection.').format(tvName);
     case 'not_supported':
-        // Translators: %s is the name of a TV. It demands a kind of encryption that we do not have
+        // Translators: %s is the name of a TV. It probably demands a kind of encryption that we do not have
         return (otherWays
-            ? _('%s asks for a protection that Screenlob does not support. Try another connection.')
-            : _('%s asks for a protection that Screenlob does not support.')).format(tvName);
+            ? _('%s seems to ask for a protection that Screenlob does not support. Try another connection.')
+            : _('%s seems to ask for a protection that Screenlob does not support.')).format(tvName);
     case 'receiver_unavailable':
         return receiverText(receiver).format(tvName);
     case 'no_encoder':

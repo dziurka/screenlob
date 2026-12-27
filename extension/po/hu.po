@@ -4,9 +4,9 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 00:39+0100\n"
-"PO-Revision-Date: 2026-12-28 00:15+0100\n"
+"Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
+"POT-Creation-Date: 2026-12-28 00:53+0100\n"
+"PO-Revision-Date: 2026-12-28 01:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Hungarian\n"
 "Language: hu\n"
@@ -15,19 +15,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/extension.js:129
+#: src/extension.js:130
 msgid "The casting engine has stopped working."
 msgstr "A kivetítőprogram leállt."
 
-#: src/extension.js:137
+#: src/extension.js:138
 msgid "Casting has ended"
 msgstr "A kivetítés befejeződött"
 
-#: src/extension.js:140
+#: src/extension.js:141
 msgid "Connect Again"
 msgstr "Kapcsolódás újra"
 
-#. Translators: What the TV is used for: work at the computer. A noun, next to “Film”
+#. Translators: What the TV is used for: work at the computer. A noun, next to
+#. “Film”
 #: src/lib/connections.js:26
 msgid "Work"
 msgstr "Munka"
@@ -36,7 +37,8 @@ msgstr "Munka"
 msgid "Fastest response to mouse and keyboard"
 msgstr "A leggyorsabb válasz az egérre és a billentyűzetre"
 
-#. Translators: What the TV is used for: watching films or videos. A noun, next to “Work”
+#. Translators: What the TV is used for: watching films or videos. A noun,
+#. next to “Work”
 #: src/lib/connections.js:28
 msgid "Film"
 msgstr "Film"
@@ -45,7 +47,8 @@ msgstr "Film"
 msgid "Smooth picture for watching"
 msgstr "Folyamatos kép filmnézéshez"
 
-#. Translators: One of the ways to send the picture: through the web browser that is built into the TV
+#. Translators: One of the ways to send the picture: through the web browser
+#. that is built into the TV
 #: src/lib/connections.js:39
 msgid "TV web browser"
 msgstr "A tévé webböngészője"
@@ -62,7 +65,8 @@ msgstr "Folyamatos kép"
 msgid "Works with most TVs"
 msgstr "A legtöbb tévével működik"
 
-#. Translators: The user chose the connection. %s is its name, such as “AirPlay”
+#. Translators: The user chose the connection. %s is its name, such as
+#. “AirPlay”
 #: src/lib/connections.js:56
 #, javascript-format
 msgid "Manual: %s"
@@ -197,11 +201,12 @@ msgid ""
 "This removes the extension, the casting engine, all settings, and the "
 "remembered TVs with their pairing. If you are casting now, casting will end."
 msgstr ""
-"Ez eltávolítja a kiterjesztést, a kivetítőprogramot, az összes beállítást és "
-"a megjegyzett tévéket a párosításukkal együtt. A folyamatban lévő kivetítés "
-"véget ér."
+"Ez eltávolítja a kiterjesztést, a kivetítőprogramot, az összes beállítást és"
+" a megjegyzett tévéket a párosításukkal együtt. A folyamatban lévő kivetítés"
+" véget ér."
 
-#: src/prefs/about.js:153 src/ui/views/connect.js:23 src/ui/views/connect.js:42
+#: src/prefs/about.js:153 src/ui/views/connect.js:23
+#: src/ui/views/connect.js:42
 msgid "Cancel"
 msgstr "Mégse"
 
@@ -272,8 +277,8 @@ msgid ""
 "In the menu, while casting. A still screen needs only a few frames, and the "
 "delay is without the network."
 msgstr ""
-"A menüben, kivetítés közben. Az álló képernyőhöz néhány képkocka is elég, és "
-"a késleltetés a hálózatot nem tartalmazza."
+"A menüben, kivetítés közben. Az álló képernyőhöz néhány képkocka is elég, és"
+" a késleltetés a hálózatot nem tartalmazza."
 
 #: src/prefs/desktop.js:13
 msgid "Position of the TV"
@@ -290,7 +295,8 @@ msgstr ""
 msgid "Extra Desktop"
 msgstr "További asztal"
 
-#. Translators: How large texts and buttons are, like in the display settings of GNOME
+#. Translators: How large texts and buttons are, like in the display settings
+#. of GNOME
 #: src/prefs/desktop.js:22
 msgid "Scale"
 msgstr "Méretezés"
@@ -304,7 +310,8 @@ msgstr "Mekkora minden a tévén"
 msgid "Same as the main screen"
 msgstr "Mint a fő képernyőn"
 
-#. Translators: The computer screen, in the middle of the four places for the TV
+#. Translators: The computer screen, in the middle of the four places for the
+#. TV
 #. Translators: Where the sound plays
 #: src/prefs/desktop.js:49 src/prefs/privacy.js:32
 msgid "Computer"
@@ -315,12 +322,14 @@ msgstr "Számítógép"
 msgid "Above"
 msgstr "Fent"
 
-#. Translators: Where the TV is, seen from the computer screen: to the left of it
+#. Translators: Where the TV is, seen from the computer screen: to the left of
+#. it
 #: src/prefs/desktop.js:59
 msgid "Left"
 msgstr "Balra"
 
-#. Translators: Where the TV is, seen from the computer screen: to the right of it
+#. Translators: Where the TV is, seen from the computer screen: to the right
+#. of it
 #: src/prefs/desktop.js:61
 msgid "Right"
 msgstr "Jobbra"
@@ -385,8 +394,8 @@ msgid ""
 "That is not an app ID. It has eight characters: digits and the letters A to "
 "F."
 msgstr ""
-"Ez nem alkalmazásazonosító. Az azonosító nyolc karakter: számjegyek és az A–"
-"F betűk."
+"Ez nem alkalmazásazonosító. Az azonosító nyolc karakter: számjegyek és az "
+"A–F betűk."
 
 #: src/prefs/receiver.js:43
 msgid "Use DashCast"
@@ -422,7 +431,8 @@ msgstr ""
 msgid "Forget This TV"
 msgstr "A tévé elfelejtése"
 
-#. Translators: What the TV shows: a new, empty desktop next to the computer screen
+#. Translators: What the TV shows: a new, empty desktop next to the computer
+#. screen
 #: src/prefs/tvs.js:80 src/ui/texts.js:15
 msgid "Extra desktop"
 msgstr "További asztal"
@@ -456,7 +466,8 @@ msgstr "Adja meg a PIN-kódot"
 msgid "Connection lost"
 msgstr "A kapcsolat megszakadt"
 
-#. Translators: Title of a list of ways to send the picture; the name of the TV is below
+#. Translators: Title of a list of ways to send the picture; the name of the
+#. TV is below
 #: src/ui/menu.js:226
 msgid "Connection"
 msgstr "Kapcsolat"
@@ -513,17 +524,19 @@ msgid "%s refused the connection."
 msgstr "%s elutasította a kapcsolatot."
 
 #: src/ui/texts.js:69
-#, fuzzy, javascript-format
+#, javascript-format
 msgid ""
-"%s asks for a protection that Screenlob does not support. Try another "
-"connection."
+"%s seems to ask for a protection that Screenlob does not support. Try "
+"another connection."
 msgstr ""
-"%s nem tudta megnyitni a Screenlob alkalmazást. Próbáljon másik kapcsolatot."
+"Úgy tűnik, hogy %s olyan védelmet kér, amelyet a Screenlob nem támogat. "
+"Próbáljon másik kapcsolatot."
 
 #: src/ui/texts.js:70
 #, javascript-format
-msgid "%s asks for a protection that Screenlob does not support."
+msgid "%s seems to ask for a protection that Screenlob does not support."
 msgstr ""
+"Úgy tűnik, hogy %s olyan védelmet kér, amelyet a Screenlob nem támogat."
 
 #: src/ui/texts.js:74
 #, javascript-format
@@ -568,8 +581,8 @@ msgid ""
 "%s could not open the Screenlob app. Try another connection, or check the "
 "app ID in the casting settings."
 msgstr ""
-"%s nem tudta megnyitni a Screenlob alkalmazást. Próbáljon másik kapcsolatot, "
-"vagy ellenőrizze az alkalmazásazonosítót a kivetítés beállításaiban."
+"%s nem tudta megnyitni a Screenlob alkalmazást. Próbáljon másik kapcsolatot,"
+" vagy ellenőrizze az alkalmazásazonosítót a kivetítés beállításaiban."
 
 #: src/ui/texts.js:93
 #, javascript-format
@@ -577,7 +590,8 @@ msgid "%s could not open the Screenlob app. Try another connection."
 msgstr ""
 "%s nem tudta megnyitni a Screenlob alkalmazást. Próbáljon másik kapcsolatot."
 
-#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or
+#. “Film” and “Work”
 #: src/ui/texts.js:111
 #, javascript-format
 msgid "%s did not work. Still using %s."
@@ -641,7 +655,8 @@ msgid "Your windows and settings are safe. Try again to start it."
 msgstr ""
 "Az ablakai és a beállításai biztonságban vannak. Próbálja újraindítani."
 
-#. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
+#. Translators: The name of the button in Quick Settings: show the screen on a
+#. TV. A verb
 #: src/ui/tile.js:23
 msgid "Cast"
 msgstr "Kivetítés"
@@ -664,7 +679,8 @@ msgstr "Ki"
 msgid "Desktop"
 msgstr "Asztal"
 
-#. Translators: Short name on a narrow button: a copy of the computer screen on the TV. A noun
+#. Translators: Short name on a narrow button: a copy of the computer screen
+#. on the TV. A noun
 #: src/ui/views/casting.js:26
 msgid "Copy"
 msgstr "Másolat"
@@ -828,8 +844,8 @@ msgstr "Tévék keresése…"
 #: src/ui/views/list.js:22
 msgid "Make sure the TV is on and on the same network as this computer."
 msgstr ""
-"Ellenőrizze, hogy a tévé be van-e kapcsolva, és ugyanazon a hálózaton van-e, "
-"mint ez a számítógép."
+"Ellenőrizze, hogy a tévé be van-e kapcsolva, és ugyanazon a hálózaton van-e,"
+" mint ez a számítógép."
 
 #: src/ui/views/list.js:27
 msgid "Casting Settings"
@@ -854,9 +870,3 @@ msgstr "Első alkalommal PIN-kódot kér"
 #: src/ui/views/list.js:91
 msgid "Ready"
 msgstr "Kész"
-
-#~ msgid "Log out and back in to use it."
-#~ msgstr "A használatához jelentkezzen ki, majd be."
-
-#~ msgid "Screenlob was updated. Log out and back in to finish."
-#~ msgstr "A Screenlob frissült. A befejezéshez jelentkezzen ki, majd be."
