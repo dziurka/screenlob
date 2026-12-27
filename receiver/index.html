@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<meta charset="utf-8">
+<title>Screenlob</title>
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://www.gstatic.com;
+  frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none }
+  video { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; object-fit: contain }
+  h1 { position: fixed; left: 50vw; top: 50vh; margin: 0; transform: translate(-50%, -50%);
+    color: #ddd; font: 500 9vh sans-serif }
+  .dim h1 { color: #555 }
+  .on h1, body:not(.on) video { visibility: hidden }
+</style>
+<h1>Screenlob</h1>
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<script src="player.js"></script>
+<script src="receiver.js"></script>
