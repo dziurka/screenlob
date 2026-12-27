@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
-"Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
-"POT-Creation-Date: 2026-12-28 00:53+0100\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 00:59+0100\n"
 "PO-Revision-Date: 2026-12-28 01:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
@@ -27,8 +27,7 @@ msgstr "La transmisión ha terminado"
 msgid "Connect Again"
 msgstr "Conectar de nuevo"
 
-#. Translators: What the TV is used for: work at the computer. A noun, next to
-#. “Film”
+#. Translators: What the TV is used for: work at the computer. A noun, next to “Film”
 #: src/lib/connections.js:26
 msgid "Work"
 msgstr "Trabajo"
@@ -37,8 +36,7 @@ msgstr "Trabajo"
 msgid "Fastest response to mouse and keyboard"
 msgstr "La respuesta más rápida al ratón y al teclado"
 
-#. Translators: What the TV is used for: watching films or videos. A noun,
-#. next to “Work”
+#. Translators: What the TV is used for: watching films or videos. A noun, next to “Work”
 #: src/lib/connections.js:28
 msgid "Film"
 msgstr "Película"
@@ -47,8 +45,7 @@ msgstr "Película"
 msgid "Smooth picture for watching"
 msgstr "Imagen fluida para ver vídeos"
 
-#. Translators: One of the ways to send the picture: through the web browser
-#. that is built into the TV
+#. Translators: One of the ways to send the picture: through the web browser that is built into the TV
 #: src/lib/connections.js:39
 msgid "TV web browser"
 msgstr "Navegador web de la TV"
@@ -65,8 +62,7 @@ msgstr "Imagen fluida"
 msgid "Works with most TVs"
 msgstr "Funciona con la mayoría de las TV"
 
-#. Translators: The user chose the connection. %s is its name, such as
-#. “AirPlay”
+#. Translators: The user chose the connection. %s is its name, such as “AirPlay”
 #: src/lib/connections.js:56
 #, javascript-format
 msgid "Manual: %s"
@@ -134,8 +130,8 @@ msgid ""
 "Screenlob is for showing your own screen on your own devices. It does not "
 "play or unlock protected films."
 msgstr ""
-"Screenlob sirve para mostrar su propia pantalla en sus propios dispositivos."
-" No reproduce ni desbloquea películas protegidas."
+"Screenlob sirve para mostrar su propia pantalla en sus propios dispositivos. "
+"No reproduce ni desbloquea películas protegidas."
 
 #: src/prefs/about.js:69
 msgid ""
@@ -144,8 +140,8 @@ msgid ""
 "and receive your picture and sound."
 msgstr ""
 "Transmita solo en una red de confianza. Screenlob no comprueba que una TV "
-"sea auténtica, así que otro dispositivo de la misma red podría hacerse pasar"
-" por su TV y recibir su imagen y su sonido."
+"sea auténtica, así que otro dispositivo de la misma red podría hacerse pasar "
+"por su TV y recibir su imagen y su sonido."
 
 #. Translators: %s is the version of the program that sends the picture
 #: src/prefs/about.js:73
@@ -168,8 +164,8 @@ msgid ""
 "Electronics Co., Ltd. GNOME is a trademark of the GNOME Foundation."
 msgstr ""
 "Google Cast y Chromecast son marcas comerciales de Google LLC. AirPlay y "
-"Apple TV son marcas comerciales de Apple Inc. Samsung es una marca comercial"
-" de Samsung Electronics Co., Ltd. GNOME es una marca comercial de la GNOME "
+"Apple TV son marcas comerciales de Apple Inc. Samsung es una marca comercial "
+"de Samsung Electronics Co., Ltd. GNOME es una marca comercial de la GNOME "
 "Foundation."
 
 #: src/prefs/about.js:88
@@ -202,12 +198,11 @@ msgid ""
 "This removes the extension, the casting engine, all settings, and the "
 "remembered TVs with their pairing. If you are casting now, casting will end."
 msgstr ""
-"Esto quita la extensión, el motor de transmisión, todos los ajustes y las TV"
-" recordadas con su emparejamiento. Si está transmitiendo ahora, la "
+"Esto quita la extensión, el motor de transmisión, todos los ajustes y las TV "
+"recordadas con su emparejamiento. Si está transmitiendo ahora, la "
 "transmisión terminará."
 
-#: src/prefs/about.js:153 src/ui/views/connect.js:23
-#: src/ui/views/connect.js:42
+#: src/prefs/about.js:153 src/ui/views/connect.js:23 src/ui/views/connect.js:42
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -296,8 +291,7 @@ msgstr ""
 msgid "Extra Desktop"
 msgstr "Escritorio adicional"
 
-#. Translators: How large texts and buttons are, like in the display settings
-#. of GNOME
+#. Translators: How large texts and buttons are, like in the display settings of GNOME
 #: src/prefs/desktop.js:22
 msgid "Scale"
 msgstr "Escala"
@@ -311,8 +305,7 @@ msgstr "El tamaño con que se ven las cosas en la TV"
 msgid "Same as the main screen"
 msgstr "Igual que la pantalla principal"
 
-#. Translators: The computer screen, in the middle of the four places for the
-#. TV
+#. Translators: The computer screen, in the middle of the four places for the TV
 #. Translators: Where the sound plays
 #: src/prefs/desktop.js:49 src/prefs/privacy.js:32
 msgid "Computer"
@@ -323,14 +316,12 @@ msgstr "Equipo"
 msgid "Above"
 msgstr "Encima"
 
-#. Translators: Where the TV is, seen from the computer screen: to the left of
-#. it
+#. Translators: Where the TV is, seen from the computer screen: to the left of it
 #: src/prefs/desktop.js:59
 msgid "Left"
 msgstr "Izquierda"
 
-#. Translators: Where the TV is, seen from the computer screen: to the right
-#. of it
+#. Translators: Where the TV is, seen from the computer screen: to the right of it
 #: src/prefs/desktop.js:61
 msgid "Right"
 msgstr "Derecha"
@@ -432,8 +423,7 @@ msgstr ""
 msgid "Forget This TV"
 msgstr "Olvidar esta TV"
 
-#. Translators: What the TV shows: a new, empty desktop next to the computer
-#. screen
+#. Translators: What the TV shows: a new, empty desktop next to the computer screen
 #: src/prefs/tvs.js:80 src/ui/texts.js:15
 msgid "Extra desktop"
 msgstr "Escritorio adicional"
@@ -459,7 +449,7 @@ msgstr "¿Qué quiere mostrar?"
 msgid "What are you casting?"
 msgstr "¿Qué está transmitiendo?"
 
-#: src/ui/menu.js:221 src/ui/tile.js:36 src/ui/tile.js:94
+#: src/ui/menu.js:221 src/ui/texts.js:37
 msgid "Enter the PIN"
 msgstr "Introduzca el PIN"
 
@@ -467,8 +457,7 @@ msgstr "Introduzca el PIN"
 msgid "Connection lost"
 msgstr "Conexión perdida"
 
-#. Translators: Title of a list of ways to send the picture; the name of the
-#. TV is below
+#. Translators: Title of a list of ways to send the picture; the name of the TV is below
 #: src/ui/menu.js:226
 msgid "Connection"
 msgstr "Conexión"
@@ -490,41 +479,49 @@ msgstr "No se ha podido iniciar la transmisión. Inténtelo de nuevo."
 msgid "%s cannot be found. Check that it is on."
 msgstr "No se encuentra %s. Compruebe que el dispositivo está encendido."
 
-#: src/ui/texts.js:35
+#: src/ui/texts.js:35 src/ui/views/connect.js:28
+msgid "Connecting…"
+msgstr "Conectando…"
+
+#: src/ui/texts.js:39
+msgid "Reconnecting…"
+msgstr "Conectando de nuevo…"
+
+#: src/ui/texts.js:49
 msgid "Looking for the TV…"
 msgstr "Buscando la TV…"
 
-#: src/ui/texts.js:37
+#: src/ui/texts.js:51
 msgid "Opening the picture on the TV…"
 msgstr "Abriendo la imagen en la TV…"
 
-#: src/ui/texts.js:39
+#: src/ui/texts.js:53
 msgid "Waiting for the picture…"
 msgstr "Esperando la imagen…"
 
-#: src/ui/texts.js:60
+#: src/ui/texts.js:74
 #, javascript-format
 msgid "Could not connect to %s. Your windows are on the computer screen."
 msgstr ""
 "No se ha podido conectar con %s. Sus ventanas están en la pantalla del "
 "equipo."
 
-#: src/ui/texts.js:61
+#: src/ui/texts.js:75
 #, javascript-format
 msgid "Could not connect to %s."
 msgstr "No se ha podido conectar con %s."
 
-#: src/ui/texts.js:63
+#: src/ui/texts.js:77
 #, javascript-format
 msgid "%s did not accept the PIN."
 msgstr "%s no ha aceptado el PIN."
 
-#: src/ui/texts.js:65
+#: src/ui/texts.js:79
 #, javascript-format
 msgid "%s refused the connection."
 msgstr "%s ha rechazado la conexión."
 
-#: src/ui/texts.js:69
+#: src/ui/texts.js:83
 #, javascript-format
 msgid ""
 "%s seems to ask for a protection that Screenlob does not support. Try "
@@ -533,49 +530,49 @@ msgstr ""
 "Parece que %s exige una protección que Screenlob no admite. Pruebe otra "
 "conexión."
 
-#: src/ui/texts.js:70
+#: src/ui/texts.js:84
 #, javascript-format
 msgid "%s seems to ask for a protection that Screenlob does not support."
 msgstr "Parece que %s exige una protección que Screenlob no admite."
 
-#: src/ui/texts.js:74
+#: src/ui/texts.js:88
 #, javascript-format
 msgid "This computer cannot prepare the picture for %s."
 msgstr "Este equipo no puede preparar la imagen para %s."
 
-#: src/ui/texts.js:76
+#: src/ui/texts.js:90
 msgid "GNOME did not allow the screen to be captured."
 msgstr "GNOME no ha permitido capturar la pantalla."
 
-#: src/ui/texts.js:78
+#: src/ui/texts.js:92
 #, javascript-format
 msgid "Casting was ended on %s."
 msgstr "La transmisión se ha terminado en %s."
 
-#: src/ui/texts.js:80
+#: src/ui/texts.js:94
 #, javascript-format
 msgid "The picture could not be sent to %s."
 msgstr "No se ha podido enviar la imagen a %s."
 
-#: src/ui/texts.js:82
+#: src/ui/texts.js:96
 msgid "The window you were showing has been closed."
 msgstr "La ventana que estaba mostrando se ha cerrado."
 
-#: src/ui/texts.js:84
+#: src/ui/texts.js:98
 #, javascript-format
 msgid "Something went wrong while casting to %s."
 msgstr "Algo ha fallado al transmitir a %s."
 
-#: src/ui/texts.js:90
+#: src/ui/texts.js:104
 #, javascript-format
 msgid ""
 "%s could not open DashCast. Try another connection, or switch DashCast off "
 "in the casting settings."
 msgstr ""
-"%s no ha podido abrir DashCast. Pruebe otra conexión o desactive DashCast en"
-" los ajustes de transmisión."
+"%s no ha podido abrir DashCast. Pruebe otra conexión o desactive DashCast en "
+"los ajustes de transmisión."
 
-#: src/ui/texts.js:92
+#: src/ui/texts.js:106
 #, javascript-format
 msgid ""
 "%s could not open the Screenlob app. Try another connection, or check the "
@@ -584,51 +581,50 @@ msgstr ""
 "%s no ha podido abrir la aplicación Screenlob. Pruebe otra conexión o "
 "compruebe el ID de la aplicación en los ajustes de transmisión."
 
-#: src/ui/texts.js:93
+#: src/ui/texts.js:107
 #, javascript-format
 msgid "%s could not open the Screenlob app. Try another connection."
 msgstr "%s no ha podido abrir la aplicación Screenlob. Pruebe otra conexión."
 
-#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or
-#. “Film” and “Work”
-#: src/ui/texts.js:111
+#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+#: src/ui/texts.js:125
 #, javascript-format
 msgid "%s did not work. Still using %s."
 msgstr "%s no ha funcionado. Se sigue usando %s."
 
-#: src/ui/texts.js:115
+#: src/ui/texts.js:129
 msgid "The PIN was wrong."
 msgstr "El PIN no era correcto."
 
-#: src/ui/texts.js:117
+#: src/ui/texts.js:131
 msgid "Switch DashCast off in the casting settings."
 msgstr "Desactive DashCast en los ajustes de transmisión."
 
-#: src/ui/texts.js:119
+#: src/ui/texts.js:133
 msgid "Check the app ID in the casting settings."
 msgstr "Compruebe el ID de la aplicación en los ajustes de transmisión."
 
-#: src/ui/texts.js:126
+#: src/ui/texts.js:140
 msgid "Measuring the picture…"
 msgstr "Midiendo la imagen…"
 
 #. Translators: Frames per second
-#: src/ui/texts.js:129
+#: src/ui/texts.js:143
 #, javascript-format
 msgid "%d fps"
 msgstr "%d fps"
 
 #. Translators: Milliseconds from the computer screen to the network
-#: src/ui/texts.js:131
+#: src/ui/texts.js:145
 #, javascript-format
 msgid "about %d ms delay"
 msgstr "unos %d ms de retardo"
 
-#: src/ui/texts.js:139
+#: src/ui/texts.js:153
 msgid "No casting engine"
 msgstr "Falta el motor de transmisión"
 
-#: src/ui/texts.js:140
+#: src/ui/texts.js:154
 msgid ""
 "It is a separate program that finds TVs and sends the picture. Install it "
 "and try again."
@@ -636,40 +632,31 @@ msgstr ""
 "Es un programa aparte que encuentra las TV y envía la imagen. Instálelo e "
 "inténtelo de nuevo."
 
-#: src/ui/texts.js:144
+#: src/ui/texts.js:158
 msgid "Versions do not match"
 msgstr "Las versiones no coinciden"
 
-#: src/ui/texts.js:145
+#: src/ui/texts.js:159
 msgid "Update both this extension and the casting engine, then try again."
 msgstr ""
 "Actualice esta extensión y el motor de transmisión, e inténtelo de nuevo."
 
-#: src/ui/texts.js:149
+#: src/ui/texts.js:163
 msgid "Casting engine stopped"
 msgstr "Motor de transmisión detenido"
 
-#: src/ui/texts.js:150
+#: src/ui/texts.js:164
 msgid "Your windows and settings are safe. Try again to start it."
 msgstr ""
 "Sus ventanas y ajustes están a salvo. Inténtelo de nuevo para iniciarlo."
 
-#. Translators: The name of the button in Quick Settings: show the screen on a
-#. TV. A verb
+#. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
 #: src/ui/tile.js:23
 msgid "Cast"
 msgstr "Enviar a la TV"
 
-#: src/ui/tile.js:35 src/ui/tile.js:93 src/ui/views/connect.js:28
-msgid "Connecting…"
-msgstr "Conectando…"
-
-#: src/ui/tile.js:37 src/ui/tile.js:95
-msgid "Reconnecting…"
-msgstr "Conectando de nuevo…"
-
 #. Translators: Nothing is being cast; under “Cast” in Quick Settings
-#: src/ui/tile.js:45
+#: src/ui/tile.js:40
 msgid "Off"
 msgstr "Desconectado"
 
@@ -678,8 +665,7 @@ msgstr "Desconectado"
 msgid "Desktop"
 msgstr "Escritorio"
 
-#. Translators: Short name on a narrow button: a copy of the computer screen
-#. on the TV. A noun
+#. Translators: Short name on a narrow button: a copy of the computer screen on the TV. A noun
 #: src/ui/views/casting.js:26
 msgid "Copy"
 msgstr "Copia"

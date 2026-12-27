@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
-"Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
-"POT-Creation-Date: 2026-12-28 00:53+0100\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 00:59+0100\n"
 "PO-Revision-Date: 2026-12-28 01:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Japanese\n"
@@ -27,8 +27,7 @@ msgstr "キャストが終了しました"
 msgid "Connect Again"
 msgstr "再接続"
 
-#. Translators: What the TV is used for: work at the computer. A noun, next to
-#. “Film”
+#. Translators: What the TV is used for: work at the computer. A noun, next to “Film”
 #: src/lib/connections.js:26
 msgid "Work"
 msgstr "作業"
@@ -37,8 +36,7 @@ msgstr "作業"
 msgid "Fastest response to mouse and keyboard"
 msgstr "マウスとキーボードに最も速く反応"
 
-#. Translators: What the TV is used for: watching films or videos. A noun,
-#. next to “Work”
+#. Translators: What the TV is used for: watching films or videos. A noun, next to “Work”
 #: src/lib/connections.js:28
 msgid "Film"
 msgstr "映画"
@@ -47,8 +45,7 @@ msgstr "映画"
 msgid "Smooth picture for watching"
 msgstr "視聴に適したなめらかな映像"
 
-#. Translators: One of the ways to send the picture: through the web browser
-#. that is built into the TV
+#. Translators: One of the ways to send the picture: through the web browser that is built into the TV
 #: src/lib/connections.js:39
 msgid "TV web browser"
 msgstr "テレビのウェブブラウザー"
@@ -65,8 +62,7 @@ msgstr "なめらかな映像"
 msgid "Works with most TVs"
 msgstr "ほとんどのテレビで動作"
 
-#. Translators: The user chose the connection. %s is its name, such as
-#. “AirPlay”
+#. Translators: The user chose the connection. %s is its name, such as “AirPlay”
 #: src/lib/connections.js:56
 #, javascript-format
 msgid "Manual: %s"
@@ -125,13 +121,17 @@ msgstr "Screenlob を構成するすべてのソフトウェア"
 msgid ""
 "Shows your screen, an extra desktop or a single window on a TV, straight "
 "from Quick Settings."
-msgstr "画面、追加のデスクトップ、または 1 つのウィンドウを、クイック設定から直接テレビに表示します。"
+msgstr ""
+"画面、追加のデスクトップ、または 1 つのウィンドウを、クイック設定から直接テレ"
+"ビに表示します。"
 
 #: src/prefs/about.js:68
 msgid ""
 "Screenlob is for showing your own screen on your own devices. It does not "
 "play or unlock protected films."
-msgstr "Screenlob は、自分の画面を自分の機器に表示するためのものです。保護された映画の再生や保護の解除は行いません。"
+msgstr ""
+"Screenlob は、自分の画面を自分の機器に表示するためのものです。保護された映画"
+"の再生や保護の解除は行いません。"
 
 #: src/prefs/about.js:69
 msgid ""
@@ -139,8 +139,9 @@ msgid ""
 "genuine, so another device on the same network could pretend to be your TV "
 "and receive your picture and sound."
 msgstr ""
-"信頼できるネットワークでのみキャストしてください。Screenlob "
-"はテレビが本物かどうかを確認しないため、同じネットワーク上の別の機器があなたのテレビになりすまし、映像と音声を受信する可能性があります。"
+"信頼できるネットワークでのみキャストしてください。Screenlob はテレビが本物か"
+"どうかを確認しないため、同じネットワーク上の別の機器があなたのテレビになりす"
+"まし、映像と音声を受信する可能性があります。"
 
 #. Translators: %s is the version of the program that sends the picture
 #: src/prefs/about.js:73
@@ -153,8 +154,8 @@ msgid ""
 "Screenlob is an independent project. It is not affiliated with, authorized "
 "or endorsed by Google, Apple or Samsung."
 msgstr ""
-"Screenlob は独立したプロジェクトです。Google、Apple、Samsung "
-"とは提携しておらず、これらの企業による許可や推奨も受けていません。"
+"Screenlob は独立したプロジェクトです。Google、Apple、Samsung とは提携しておら"
+"ず、これらの企業による許可や推奨も受けていません。"
 
 #: src/prefs/about.js:87
 msgid ""
@@ -162,9 +163,9 @@ msgid ""
 "TV are trademarks of Apple Inc. Samsung is a trademark of Samsung "
 "Electronics Co., Ltd. GNOME is a trademark of the GNOME Foundation."
 msgstr ""
-"Google Cast および Chromecast は Google LLC の商標です。AirPlay および Apple TV は Apple "
-"Inc. の商標です。Samsung は Samsung Electronics Co., Ltd. の商標です。GNOME は GNOME "
-"Foundation の商標です。"
+"Google Cast および Chromecast は Google LLC の商標です。AirPlay および Apple "
+"TV は Apple Inc. の商標です。Samsung は Samsung Electronics Co., Ltd. の商標"
+"です。GNOME は GNOME Foundation の商標です。"
 
 #: src/prefs/about.js:88
 msgid "This program comes with absolutely no warranty."
@@ -195,10 +196,11 @@ msgstr "Screenlob を削除しますか?"
 msgid ""
 "This removes the extension, the casting engine, all settings, and the "
 "remembered TVs with their pairing. If you are casting now, casting will end."
-msgstr "拡張機能、キャストプログラム、すべての設定、および記憶したテレビとそのペアリングを削除します。キャスト中の場合は終了します。"
+msgstr ""
+"拡張機能、キャストプログラム、すべての設定、および記憶したテレビとそのペアリ"
+"ングを削除します。キャスト中の場合は終了します。"
 
-#: src/prefs/about.js:153 src/ui/views/connect.js:23
-#: src/ui/views/connect.js:42
+#: src/prefs/about.js:153 src/ui/views/connect.js:23 src/ui/views/connect.js:42
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -267,7 +269,9 @@ msgstr "遅延とフレームレートを表示する"
 msgid ""
 "In the menu, while casting. A still screen needs only a few frames, and the "
 "delay is without the network."
-msgstr "キャスト中にメニューに表示します。静止した画面に必要なフレームはわずかで、遅延にネットワークの分は含まれません。"
+msgstr ""
+"キャスト中にメニューに表示します。静止した画面に必要なフレームはわずかで、遅"
+"延にネットワークの分は含まれません。"
 
 #: src/prefs/desktop.js:13
 msgid "Position of the TV"
@@ -276,14 +280,15 @@ msgstr "テレビの位置"
 #: src/prefs/desktop.js:14
 msgid ""
 "Drag windows over this edge of the computer screen to move them to the TV"
-msgstr "コンピューター画面のこの端を越えてウィンドウをドラッグすると、テレビに移動します"
+msgstr ""
+"コンピューター画面のこの端を越えてウィンドウをドラッグすると、テレビに移動し"
+"ます"
 
 #: src/prefs/desktop.js:18
 msgid "Extra Desktop"
 msgstr "追加のデスクトップ"
 
-#. Translators: How large texts and buttons are, like in the display settings
-#. of GNOME
+#. Translators: How large texts and buttons are, like in the display settings of GNOME
 #: src/prefs/desktop.js:22
 msgid "Scale"
 msgstr "倍率"
@@ -297,8 +302,7 @@ msgstr "テレビでの表示の大きさ"
 msgid "Same as the main screen"
 msgstr "メイン画面と同じ"
 
-#. Translators: The computer screen, in the middle of the four places for the
-#. TV
+#. Translators: The computer screen, in the middle of the four places for the TV
 #. Translators: Where the sound plays
 #: src/prefs/desktop.js:49 src/prefs/privacy.js:32
 msgid "Computer"
@@ -309,14 +313,12 @@ msgstr "コンピューター"
 msgid "Above"
 msgstr "上"
 
-#. Translators: Where the TV is, seen from the computer screen: to the left of
-#. it
+#. Translators: Where the TV is, seen from the computer screen: to the left of it
 #: src/prefs/desktop.js:59
 msgid "Left"
 msgstr "左"
 
-#. Translators: Where the TV is, seen from the computer screen: to the right
-#. of it
+#. Translators: Where the TV is, seen from the computer screen: to the right of it
 #: src/prefs/desktop.js:61
 msgid "Right"
 msgstr "右"
@@ -334,7 +336,9 @@ msgstr "テレビの詳細をコピー"
 msgid ""
 "For reporting a problem with the TV you used last. The name you gave it "
 "stays out."
-msgstr "最後に使ったテレビの問題を報告するためのものです。あなたが付けた名前は含まれません。"
+msgstr ""
+"最後に使ったテレビの問題を報告するためのものです。あなたが付けた名前は含まれ"
+"ません。"
 
 #: src/prefs/details.js:16
 msgid "For reporting a problem. Cast to a TV first."
@@ -378,7 +382,9 @@ msgstr "Cast アプリ ID (空欄で内蔵のものを使用)"
 msgid ""
 "That is not an app ID. It has eight characters: digits and the letters A to "
 "F."
-msgstr "これはアプリ ID ではありません。アプリ ID は数字と A から F までの文字からなる 8 文字です。"
+msgstr ""
+"これはアプリ ID ではありません。アプリ ID は数字と A から F までの文字からな"
+"る 8 文字です。"
 
 #: src/prefs/receiver.js:43
 msgid "Use DashCast"
@@ -388,7 +394,9 @@ msgstr "DashCast を使用する"
 msgid ""
 "Only if the Screenlob app stops working on your TV. DashCast is somebody "
 "else’s app."
-msgstr "Screenlob アプリがテレビで動作しなくなった場合のみ使用してください。DashCast は第三者のアプリです。"
+msgstr ""
+"Screenlob アプリがテレビで動作しなくなった場合のみ使用してください。DashCast "
+"は第三者のアプリです。"
 
 #: src/prefs/tvs.js:23
 msgid "Remembered TVs"
@@ -404,14 +412,14 @@ msgstr "まだありません"
 
 #: src/prefs/tvs.js:28
 msgid "A TV appears here when you cast to it with “Remember my choice” on"
-msgstr "「選択を記憶する」をオンにしてキャストすると、そのテレビがここに表示されます"
+msgstr ""
+"「選択を記憶する」をオンにしてキャストすると、そのテレビがここに表示されます"
 
 #: src/prefs/tvs.js:72
 msgid "Forget This TV"
 msgstr "このテレビの記憶を消去"
 
-#. Translators: What the TV shows: a new, empty desktop next to the computer
-#. screen
+#. Translators: What the TV shows: a new, empty desktop next to the computer screen
 #: src/prefs/tvs.js:80 src/ui/texts.js:15
 msgid "Extra desktop"
 msgstr "追加のデスクトップ"
@@ -437,7 +445,7 @@ msgstr "何を表示しますか?"
 msgid "What are you casting?"
 msgstr "何をキャストしますか?"
 
-#: src/ui/menu.js:221 src/ui/tile.js:36 src/ui/tile.js:94
+#: src/ui/menu.js:221 src/ui/texts.js:37
 msgid "Enter the PIN"
 msgstr "PIN を入力してください"
 
@@ -445,8 +453,7 @@ msgstr "PIN を入力してください"
 msgid "Connection lost"
 msgstr "接続が切れました"
 
-#. Translators: Title of a list of ways to send the picture; the name of the
-#. TV is below
+#. Translators: Title of a list of ways to send the picture; the name of the TV is below
 #: src/ui/menu.js:226
 msgid "Connection"
 msgstr "接続"
@@ -468,174 +475,183 @@ msgstr "キャストを開始できませんでした。もう一度お試しく
 msgid "%s cannot be found. Check that it is on."
 msgstr "%s が見つかりません。電源が入っているか確認してください。"
 
-#: src/ui/texts.js:35
+#: src/ui/texts.js:35 src/ui/views/connect.js:28
+msgid "Connecting…"
+msgstr "接続しています…"
+
+#: src/ui/texts.js:39
+msgid "Reconnecting…"
+msgstr "再接続しています…"
+
+#: src/ui/texts.js:49
 msgid "Looking for the TV…"
 msgstr "テレビを探しています…"
 
-#: src/ui/texts.js:37
+#: src/ui/texts.js:51
 msgid "Opening the picture on the TV…"
 msgstr "テレビで映像を開いています…"
 
-#: src/ui/texts.js:39
+#: src/ui/texts.js:53
 msgid "Waiting for the picture…"
 msgstr "映像を待っています…"
 
-#: src/ui/texts.js:60
+#: src/ui/texts.js:74
 #, javascript-format
 msgid "Could not connect to %s. Your windows are on the computer screen."
-msgstr "%s に接続できませんでした。ウィンドウはコンピューターの画面にあります。"
+msgstr ""
+"%s に接続できませんでした。ウィンドウはコンピューターの画面にあります。"
 
-#: src/ui/texts.js:61
+#: src/ui/texts.js:75
 #, javascript-format
 msgid "Could not connect to %s."
 msgstr "%s に接続できませんでした。"
 
-#: src/ui/texts.js:63
+#: src/ui/texts.js:77
 #, javascript-format
 msgid "%s did not accept the PIN."
 msgstr "%s が PIN を受け付けませんでした。"
 
-#: src/ui/texts.js:65
+#: src/ui/texts.js:79
 #, javascript-format
 msgid "%s refused the connection."
 msgstr "%s が接続を拒否しました。"
 
-#: src/ui/texts.js:69
+#: src/ui/texts.js:83
 #, javascript-format
 msgid ""
 "%s seems to ask for a protection that Screenlob does not support. Try "
 "another connection."
-msgstr "%s は、Screenlob が対応していない保護を要求しているようです。別の接続を試してください。"
+msgstr ""
+"%s は、Screenlob が対応していない保護を要求しているようです。別の接続を試して"
+"ください。"
 
-#: src/ui/texts.js:70
+#: src/ui/texts.js:84
 #, javascript-format
 msgid "%s seems to ask for a protection that Screenlob does not support."
 msgstr "%s は、Screenlob が対応していない保護を要求しているようです。"
 
-#: src/ui/texts.js:74
+#: src/ui/texts.js:88
 #, javascript-format
 msgid "This computer cannot prepare the picture for %s."
 msgstr "このコンピューターでは %s 用の映像を準備できません。"
 
-#: src/ui/texts.js:76
+#: src/ui/texts.js:90
 msgid "GNOME did not allow the screen to be captured."
 msgstr "GNOME が画面のキャプチャを許可しませんでした。"
 
-#: src/ui/texts.js:78
+#: src/ui/texts.js:92
 #, javascript-format
 msgid "Casting was ended on %s."
 msgstr "%s でキャストが終了されました。"
 
-#: src/ui/texts.js:80
+#: src/ui/texts.js:94
 #, javascript-format
 msgid "The picture could not be sent to %s."
 msgstr "%s に映像を送信できませんでした。"
 
-#: src/ui/texts.js:82
+#: src/ui/texts.js:96
 msgid "The window you were showing has been closed."
 msgstr "表示していたウィンドウが閉じられました。"
 
-#: src/ui/texts.js:84
+#: src/ui/texts.js:98
 #, javascript-format
 msgid "Something went wrong while casting to %s."
 msgstr "%s へのキャスト中に問題が発生しました。"
 
-#: src/ui/texts.js:90
+#: src/ui/texts.js:104
 #, javascript-format
 msgid ""
 "%s could not open DashCast. Try another connection, or switch DashCast off "
 "in the casting settings."
-msgstr "%s で DashCast を開けませんでした。別の接続を試すか、キャスト設定で DashCast をオフにしてください。"
+msgstr ""
+"%s で DashCast を開けませんでした。別の接続を試すか、キャスト設定で DashCast "
+"をオフにしてください。"
 
-#: src/ui/texts.js:92
+#: src/ui/texts.js:106
 #, javascript-format
 msgid ""
 "%s could not open the Screenlob app. Try another connection, or check the "
 "app ID in the casting settings."
-msgstr "%s で Screenlob アプリを開けませんでした。別の接続を試すか、キャスト設定でアプリ ID を確認してください。"
+msgstr ""
+"%s で Screenlob アプリを開けませんでした。別の接続を試すか、キャスト設定でア"
+"プリ ID を確認してください。"
 
-#: src/ui/texts.js:93
+#: src/ui/texts.js:107
 #, javascript-format
 msgid "%s could not open the Screenlob app. Try another connection."
 msgstr "%s で Screenlob アプリを開けませんでした。別の接続を試してください。"
 
-#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or
-#. “Film” and “Work”
-#: src/ui/texts.js:111
+#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+#: src/ui/texts.js:125
 #, javascript-format
 msgid "%s did not work. Still using %s."
 msgstr "%s は使えませんでした。引き続き %s を使用しています。"
 
-#: src/ui/texts.js:115
+#: src/ui/texts.js:129
 msgid "The PIN was wrong."
 msgstr "PIN が間違っていました。"
 
-#: src/ui/texts.js:117
+#: src/ui/texts.js:131
 msgid "Switch DashCast off in the casting settings."
 msgstr "キャスト設定で DashCast をオフにしてください。"
 
-#: src/ui/texts.js:119
+#: src/ui/texts.js:133
 msgid "Check the app ID in the casting settings."
 msgstr "キャスト設定でアプリ ID を確認してください。"
 
-#: src/ui/texts.js:126
+#: src/ui/texts.js:140
 msgid "Measuring the picture…"
 msgstr "映像を測定しています…"
 
 #. Translators: Frames per second
-#: src/ui/texts.js:129
+#: src/ui/texts.js:143
 #, javascript-format
 msgid "%d fps"
 msgstr "%d fps"
 
 #. Translators: Milliseconds from the computer screen to the network
-#: src/ui/texts.js:131
+#: src/ui/texts.js:145
 #, javascript-format
 msgid "about %d ms delay"
 msgstr "遅延 約 %d ミリ秒"
 
-#: src/ui/texts.js:139
+#: src/ui/texts.js:153
 msgid "No casting engine"
 msgstr "キャストプログラムがありません"
 
-#: src/ui/texts.js:140
+#: src/ui/texts.js:154
 msgid ""
 "It is a separate program that finds TVs and sends the picture. Install it "
 "and try again."
-msgstr "テレビを見つけて映像を送る別のプログラムです。インストールしてからもう一度お試しください。"
+msgstr ""
+"テレビを見つけて映像を送る別のプログラムです。インストールしてからもう一度お"
+"試しください。"
 
-#: src/ui/texts.js:144
+#: src/ui/texts.js:158
 msgid "Versions do not match"
 msgstr "バージョンが一致しません"
 
-#: src/ui/texts.js:145
+#: src/ui/texts.js:159
 msgid "Update both this extension and the casting engine, then try again."
-msgstr "この拡張機能とキャストプログラムの両方を更新してから、もう一度お試しください。"
+msgstr ""
+"この拡張機能とキャストプログラムの両方を更新してから、もう一度お試しくださ"
+"い。"
 
-#: src/ui/texts.js:149
+#: src/ui/texts.js:163
 msgid "Casting engine stopped"
 msgstr "キャストプログラムが停止しました"
 
-#: src/ui/texts.js:150
+#: src/ui/texts.js:164
 msgid "Your windows and settings are safe. Try again to start it."
 msgstr "ウィンドウと設定は無事です。もう一度起動してみてください。"
 
-#. Translators: The name of the button in Quick Settings: show the screen on a
-#. TV. A verb
+#. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
 #: src/ui/tile.js:23
 msgid "Cast"
 msgstr "キャスト"
 
-#: src/ui/tile.js:35 src/ui/tile.js:93 src/ui/views/connect.js:28
-msgid "Connecting…"
-msgstr "接続しています…"
-
-#: src/ui/tile.js:37 src/ui/tile.js:95
-msgid "Reconnecting…"
-msgstr "再接続しています…"
-
 #. Translators: Nothing is being cast; under “Cast” in Quick Settings
-#: src/ui/tile.js:45
+#: src/ui/tile.js:40
 msgid "Off"
 msgstr "オフ"
 
@@ -644,8 +660,7 @@ msgstr "オフ"
 msgid "Desktop"
 msgstr "デスクトップ"
 
-#. Translators: Short name on a narrow button: a copy of the computer screen
-#. on the TV. A noun
+#. Translators: Short name on a narrow button: a copy of the computer screen on the TV. A noun
 #: src/ui/views/casting.js:26
 msgid "Copy"
 msgstr "コピー"
@@ -739,7 +754,9 @@ msgstr "戻る"
 
 #: src/ui/views/choose.js:51
 msgid "No windows are open. Open one and come back here."
-msgstr "開いているウィンドウがありません。ウィンドウを開いてからここに戻ってください。"
+msgstr ""
+"開いているウィンドウがありません。ウィンドウを開いてからここに戻ってくださ"
+"い。"
 
 #. Translators: Next to “Work” and “Film”: the user decides how to connect
 #: src/ui/views/choose.js:88
@@ -807,7 +824,9 @@ msgstr "テレビを探しています…"
 
 #: src/ui/views/list.js:22
 msgid "Make sure the TV is on and on the same network as this computer."
-msgstr "テレビの電源が入っていて、このコンピューターと同じネットワークにあることを確認してください。"
+msgstr ""
+"テレビの電源が入っていて、このコンピューターと同じネットワークにあることを確"
+"認してください。"
 
 #: src/ui/views/list.js:27
 msgid "Casting Settings"

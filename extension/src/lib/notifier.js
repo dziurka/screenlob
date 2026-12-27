@@ -42,4 +42,3 @@ export class Notifier {
         this._source?.destroy();
     }
 }
-

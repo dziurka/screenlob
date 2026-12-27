@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
-"Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
-"POT-Creation-Date: 2026-12-28 00:53+0100\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 00:59+0100\n"
 "PO-Revision-Date: 2026-12-28 01:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Hungarian\n"
@@ -27,8 +27,7 @@ msgstr "A kivetítés befejeződött"
 msgid "Connect Again"
 msgstr "Kapcsolódás újra"
 
-#. Translators: What the TV is used for: work at the computer. A noun, next to
-#. “Film”
+#. Translators: What the TV is used for: work at the computer. A noun, next to “Film”
 #: src/lib/connections.js:26
 msgid "Work"
 msgstr "Munka"
@@ -37,8 +36,7 @@ msgstr "Munka"
 msgid "Fastest response to mouse and keyboard"
 msgstr "A leggyorsabb válasz az egérre és a billentyűzetre"
 
-#. Translators: What the TV is used for: watching films or videos. A noun,
-#. next to “Work”
+#. Translators: What the TV is used for: watching films or videos. A noun, next to “Work”
 #: src/lib/connections.js:28
 msgid "Film"
 msgstr "Film"
@@ -47,8 +45,7 @@ msgstr "Film"
 msgid "Smooth picture for watching"
 msgstr "Folyamatos kép filmnézéshez"
 
-#. Translators: One of the ways to send the picture: through the web browser
-#. that is built into the TV
+#. Translators: One of the ways to send the picture: through the web browser that is built into the TV
 #: src/lib/connections.js:39
 msgid "TV web browser"
 msgstr "A tévé webböngészője"
@@ -65,8 +62,7 @@ msgstr "Folyamatos kép"
 msgid "Works with most TVs"
 msgstr "A legtöbb tévével működik"
 
-#. Translators: The user chose the connection. %s is its name, such as
-#. “AirPlay”
+#. Translators: The user chose the connection. %s is its name, such as “AirPlay”
 #: src/lib/connections.js:56
 #, javascript-format
 msgid "Manual: %s"
@@ -201,12 +197,11 @@ msgid ""
 "This removes the extension, the casting engine, all settings, and the "
 "remembered TVs with their pairing. If you are casting now, casting will end."
 msgstr ""
-"Ez eltávolítja a kiterjesztést, a kivetítőprogramot, az összes beállítást és"
-" a megjegyzett tévéket a párosításukkal együtt. A folyamatban lévő kivetítés"
-" véget ér."
+"Ez eltávolítja a kiterjesztést, a kivetítőprogramot, az összes beállítást és "
+"a megjegyzett tévéket a párosításukkal együtt. A folyamatban lévő kivetítés "
+"véget ér."
 
-#: src/prefs/about.js:153 src/ui/views/connect.js:23
-#: src/ui/views/connect.js:42
+#: src/prefs/about.js:153 src/ui/views/connect.js:23 src/ui/views/connect.js:42
 msgid "Cancel"
 msgstr "Mégse"
 
@@ -277,8 +272,8 @@ msgid ""
 "In the menu, while casting. A still screen needs only a few frames, and the "
 "delay is without the network."
 msgstr ""
-"A menüben, kivetítés közben. Az álló képernyőhöz néhány képkocka is elég, és"
-" a késleltetés a hálózatot nem tartalmazza."
+"A menüben, kivetítés közben. Az álló képernyőhöz néhány képkocka is elég, és "
+"a késleltetés a hálózatot nem tartalmazza."
 
 #: src/prefs/desktop.js:13
 msgid "Position of the TV"
@@ -295,8 +290,7 @@ msgstr ""
 msgid "Extra Desktop"
 msgstr "További asztal"
 
-#. Translators: How large texts and buttons are, like in the display settings
-#. of GNOME
+#. Translators: How large texts and buttons are, like in the display settings of GNOME
 #: src/prefs/desktop.js:22
 msgid "Scale"
 msgstr "Méretezés"
@@ -310,8 +304,7 @@ msgstr "Mekkora minden a tévén"
 msgid "Same as the main screen"
 msgstr "Mint a fő képernyőn"
 
-#. Translators: The computer screen, in the middle of the four places for the
-#. TV
+#. Translators: The computer screen, in the middle of the four places for the TV
 #. Translators: Where the sound plays
 #: src/prefs/desktop.js:49 src/prefs/privacy.js:32
 msgid "Computer"
@@ -322,14 +315,12 @@ msgstr "Számítógép"
 msgid "Above"
 msgstr "Fent"
 
-#. Translators: Where the TV is, seen from the computer screen: to the left of
-#. it
+#. Translators: Where the TV is, seen from the computer screen: to the left of it
 #: src/prefs/desktop.js:59
 msgid "Left"
 msgstr "Balra"
 
-#. Translators: Where the TV is, seen from the computer screen: to the right
-#. of it
+#. Translators: Where the TV is, seen from the computer screen: to the right of it
 #: src/prefs/desktop.js:61
 msgid "Right"
 msgstr "Jobbra"
@@ -394,8 +385,8 @@ msgid ""
 "That is not an app ID. It has eight characters: digits and the letters A to "
 "F."
 msgstr ""
-"Ez nem alkalmazásazonosító. Az azonosító nyolc karakter: számjegyek és az "
-"A–F betűk."
+"Ez nem alkalmazásazonosító. Az azonosító nyolc karakter: számjegyek és az A–"
+"F betűk."
 
 #: src/prefs/receiver.js:43
 msgid "Use DashCast"
@@ -431,8 +422,7 @@ msgstr ""
 msgid "Forget This TV"
 msgstr "A tévé elfelejtése"
 
-#. Translators: What the TV shows: a new, empty desktop next to the computer
-#. screen
+#. Translators: What the TV shows: a new, empty desktop next to the computer screen
 #: src/prefs/tvs.js:80 src/ui/texts.js:15
 msgid "Extra desktop"
 msgstr "További asztal"
@@ -458,7 +448,7 @@ msgstr "Mit mutasson?"
 msgid "What are you casting?"
 msgstr "Mit vetít ki?"
 
-#: src/ui/menu.js:221 src/ui/tile.js:36 src/ui/tile.js:94
+#: src/ui/menu.js:221 src/ui/texts.js:37
 msgid "Enter the PIN"
 msgstr "Adja meg a PIN-kódot"
 
@@ -466,8 +456,7 @@ msgstr "Adja meg a PIN-kódot"
 msgid "Connection lost"
 msgstr "A kapcsolat megszakadt"
 
-#. Translators: Title of a list of ways to send the picture; the name of the
-#. TV is below
+#. Translators: Title of a list of ways to send the picture; the name of the TV is below
 #: src/ui/menu.js:226
 msgid "Connection"
 msgstr "Kapcsolat"
@@ -489,41 +478,49 @@ msgstr "A kivetítés nem indult el. Próbálja újra."
 msgid "%s cannot be found. Check that it is on."
 msgstr "%s nem található. Ellenőrizze, hogy be van-e kapcsolva."
 
-#: src/ui/texts.js:35
+#: src/ui/texts.js:35 src/ui/views/connect.js:28
+msgid "Connecting…"
+msgstr "Kapcsolódás…"
+
+#: src/ui/texts.js:39
+msgid "Reconnecting…"
+msgstr "Újrakapcsolódás…"
+
+#: src/ui/texts.js:49
 msgid "Looking for the TV…"
 msgstr "A tévé keresése…"
 
-#: src/ui/texts.js:37
+#: src/ui/texts.js:51
 msgid "Opening the picture on the TV…"
 msgstr "A kép megnyitása a tévén…"
 
-#: src/ui/texts.js:39
+#: src/ui/texts.js:53
 msgid "Waiting for the picture…"
 msgstr "Várakozás a képre…"
 
-#: src/ui/texts.js:60
+#: src/ui/texts.js:74
 #, javascript-format
 msgid "Could not connect to %s. Your windows are on the computer screen."
 msgstr ""
 "Nem sikerült kapcsolódni ehhez: %s. Az ablakai a számítógép képernyőjén "
 "vannak."
 
-#: src/ui/texts.js:61
+#: src/ui/texts.js:75
 #, javascript-format
 msgid "Could not connect to %s."
 msgstr "Nem sikerült kapcsolódni ehhez: %s."
 
-#: src/ui/texts.js:63
+#: src/ui/texts.js:77
 #, javascript-format
 msgid "%s did not accept the PIN."
 msgstr "%s nem fogadta el a PIN-kódot."
 
-#: src/ui/texts.js:65
+#: src/ui/texts.js:79
 #, javascript-format
 msgid "%s refused the connection."
 msgstr "%s elutasította a kapcsolatot."
 
-#: src/ui/texts.js:69
+#: src/ui/texts.js:83
 #, javascript-format
 msgid ""
 "%s seems to ask for a protection that Screenlob does not support. Try "
@@ -532,41 +529,41 @@ msgstr ""
 "Úgy tűnik, hogy %s olyan védelmet kér, amelyet a Screenlob nem támogat. "
 "Próbáljon másik kapcsolatot."
 
-#: src/ui/texts.js:70
+#: src/ui/texts.js:84
 #, javascript-format
 msgid "%s seems to ask for a protection that Screenlob does not support."
 msgstr ""
 "Úgy tűnik, hogy %s olyan védelmet kér, amelyet a Screenlob nem támogat."
 
-#: src/ui/texts.js:74
+#: src/ui/texts.js:88
 #, javascript-format
 msgid "This computer cannot prepare the picture for %s."
 msgstr "Ez a számítógép nem tudja előkészíteni a képet ehhez: %s."
 
-#: src/ui/texts.js:76
+#: src/ui/texts.js:90
 msgid "GNOME did not allow the screen to be captured."
 msgstr "A GNOME nem engedélyezte a képernyő rögzítését."
 
-#: src/ui/texts.js:78
+#: src/ui/texts.js:92
 #, javascript-format
 msgid "Casting was ended on %s."
 msgstr "A kivetítést leállították ezen: %s."
 
-#: src/ui/texts.js:80
+#: src/ui/texts.js:94
 #, javascript-format
 msgid "The picture could not be sent to %s."
 msgstr "A képet nem sikerült elküldeni ide: %s."
 
-#: src/ui/texts.js:82
+#: src/ui/texts.js:96
 msgid "The window you were showing has been closed."
 msgstr "A mutatott ablakot bezárták."
 
-#: src/ui/texts.js:84
+#: src/ui/texts.js:98
 #, javascript-format
 msgid "Something went wrong while casting to %s."
 msgstr "Hiba történt a kivetítés közben ide: %s."
 
-#: src/ui/texts.js:90
+#: src/ui/texts.js:104
 #, javascript-format
 msgid ""
 "%s could not open DashCast. Try another connection, or switch DashCast off "
@@ -575,61 +572,60 @@ msgstr ""
 "%s nem tudta megnyitni a DashCastot. Próbáljon másik kapcsolatot, vagy "
 "kapcsolja ki a DashCastot a kivetítés beállításaiban."
 
-#: src/ui/texts.js:92
+#: src/ui/texts.js:106
 #, javascript-format
 msgid ""
 "%s could not open the Screenlob app. Try another connection, or check the "
 "app ID in the casting settings."
 msgstr ""
-"%s nem tudta megnyitni a Screenlob alkalmazást. Próbáljon másik kapcsolatot,"
-" vagy ellenőrizze az alkalmazásazonosítót a kivetítés beállításaiban."
+"%s nem tudta megnyitni a Screenlob alkalmazást. Próbáljon másik kapcsolatot, "
+"vagy ellenőrizze az alkalmazásazonosítót a kivetítés beállításaiban."
 
-#: src/ui/texts.js:93
+#: src/ui/texts.js:107
 #, javascript-format
 msgid "%s could not open the Screenlob app. Try another connection."
 msgstr ""
 "%s nem tudta megnyitni a Screenlob alkalmazást. Próbáljon másik kapcsolatot."
 
-#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or
-#. “Film” and “Work”
-#: src/ui/texts.js:111
+#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+#: src/ui/texts.js:125
 #, javascript-format
 msgid "%s did not work. Still using %s."
 msgstr "%s: nem sikerült. Továbbra is használatban: %s."
 
-#: src/ui/texts.js:115
+#: src/ui/texts.js:129
 msgid "The PIN was wrong."
 msgstr "A PIN-kód hibás volt."
 
-#: src/ui/texts.js:117
+#: src/ui/texts.js:131
 msgid "Switch DashCast off in the casting settings."
 msgstr "Kapcsolja ki a DashCastot a kivetítés beállításaiban."
 
-#: src/ui/texts.js:119
+#: src/ui/texts.js:133
 msgid "Check the app ID in the casting settings."
 msgstr "Ellenőrizze az alkalmazásazonosítót a kivetítés beállításaiban."
 
-#: src/ui/texts.js:126
+#: src/ui/texts.js:140
 msgid "Measuring the picture…"
 msgstr "A kép mérése…"
 
 #. Translators: Frames per second
-#: src/ui/texts.js:129
+#: src/ui/texts.js:143
 #, javascript-format
 msgid "%d fps"
 msgstr "%d kép/s"
 
 #. Translators: Milliseconds from the computer screen to the network
-#: src/ui/texts.js:131
+#: src/ui/texts.js:145
 #, javascript-format
 msgid "about %d ms delay"
 msgstr "kb. %d ms késleltetés"
 
-#: src/ui/texts.js:139
+#: src/ui/texts.js:153
 msgid "No casting engine"
 msgstr "Nincs kivetítőprogram"
 
-#: src/ui/texts.js:140
+#: src/ui/texts.js:154
 msgid ""
 "It is a separate program that finds TVs and sends the picture. Install it "
 "and try again."
@@ -637,40 +633,31 @@ msgstr ""
 "Ez egy külön program, amely megkeresi a tévéket és elküldi a képet. "
 "Telepítse, majd próbálja újra."
 
-#: src/ui/texts.js:144
+#: src/ui/texts.js:158
 msgid "Versions do not match"
 msgstr "A verziók nem egyeznek"
 
-#: src/ui/texts.js:145
+#: src/ui/texts.js:159
 msgid "Update both this extension and the casting engine, then try again."
 msgstr ""
 "Frissítse ezt a kiterjesztést és a kivetítőprogramot is, majd próbálja újra."
 
-#: src/ui/texts.js:149
+#: src/ui/texts.js:163
 msgid "Casting engine stopped"
 msgstr "A kivetítőprogram leállt"
 
-#: src/ui/texts.js:150
+#: src/ui/texts.js:164
 msgid "Your windows and settings are safe. Try again to start it."
 msgstr ""
 "Az ablakai és a beállításai biztonságban vannak. Próbálja újraindítani."
 
-#. Translators: The name of the button in Quick Settings: show the screen on a
-#. TV. A verb
+#. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
 #: src/ui/tile.js:23
 msgid "Cast"
 msgstr "Kivetítés"
 
-#: src/ui/tile.js:35 src/ui/tile.js:93 src/ui/views/connect.js:28
-msgid "Connecting…"
-msgstr "Kapcsolódás…"
-
-#: src/ui/tile.js:37 src/ui/tile.js:95
-msgid "Reconnecting…"
-msgstr "Újrakapcsolódás…"
-
 #. Translators: Nothing is being cast; under “Cast” in Quick Settings
-#: src/ui/tile.js:45
+#: src/ui/tile.js:40
 msgid "Off"
 msgstr "Ki"
 
@@ -679,8 +666,7 @@ msgstr "Ki"
 msgid "Desktop"
 msgstr "Asztal"
 
-#. Translators: Short name on a narrow button: a copy of the computer screen
-#. on the TV. A noun
+#. Translators: Short name on a narrow button: a copy of the computer screen on the TV. A noun
 #: src/ui/views/casting.js:26
 msgid "Copy"
 msgstr "Másolat"
@@ -844,8 +830,8 @@ msgstr "Tévék keresése…"
 #: src/ui/views/list.js:22
 msgid "Make sure the TV is on and on the same network as this computer."
 msgstr ""
-"Ellenőrizze, hogy a tévé be van-e kapcsolva, és ugyanazon a hálózaton van-e,"
-" mint ez a számítógép."
+"Ellenőrizze, hogy a tévé be van-e kapcsolva, és ugyanazon a hálózaton van-e, "
+"mint ez a számítógép."
 
 #: src/ui/views/list.js:27
 msgid "Casting Settings"

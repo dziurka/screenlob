@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
-"Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
-"POT-Creation-Date: 2026-12-28 00:53+0100\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 00:59+0100\n"
 "PO-Revision-Date: 2026-12-28 01:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Turkish\n"
@@ -27,8 +27,7 @@ msgstr "Yansıtma sona erdi"
 msgid "Connect Again"
 msgstr "Yeniden Bağlan"
 
-#. Translators: What the TV is used for: work at the computer. A noun, next to
-#. “Film”
+#. Translators: What the TV is used for: work at the computer. A noun, next to “Film”
 #: src/lib/connections.js:26
 msgid "Work"
 msgstr "Çalışma"
@@ -37,8 +36,7 @@ msgstr "Çalışma"
 msgid "Fastest response to mouse and keyboard"
 msgstr "Fare ve klavyeye en hızlı yanıt"
 
-#. Translators: What the TV is used for: watching films or videos. A noun,
-#. next to “Work”
+#. Translators: What the TV is used for: watching films or videos. A noun, next to “Work”
 #: src/lib/connections.js:28
 msgid "Film"
 msgstr "Film"
@@ -47,8 +45,7 @@ msgstr "Film"
 msgid "Smooth picture for watching"
 msgstr "İzlemek için akıcı görüntü"
 
-#. Translators: One of the ways to send the picture: through the web browser
-#. that is built into the TV
+#. Translators: One of the ways to send the picture: through the web browser that is built into the TV
 #: src/lib/connections.js:39
 msgid "TV web browser"
 msgstr "TV’nin web tarayıcısı"
@@ -65,8 +62,7 @@ msgstr "Akıcı görüntü"
 msgid "Works with most TVs"
 msgstr "Çoğu TV ile çalışır"
 
-#. Translators: The user chose the connection. %s is its name, such as
-#. “AirPlay”
+#. Translators: The user chose the connection. %s is its name, such as “AirPlay”
 #: src/lib/connections.js:56
 #, javascript-format
 msgid "Manual: %s"
@@ -134,8 +130,8 @@ msgid ""
 "Screenlob is for showing your own screen on your own devices. It does not "
 "play or unlock protected films."
 msgstr ""
-"Screenlob, kendi ekranınızı kendi aygıtlarınızda göstermek içindir. Korumalı"
-" filmleri oynatmaz ve kilidini açmaz."
+"Screenlob, kendi ekranınızı kendi aygıtlarınızda göstermek içindir. Korumalı "
+"filmleri oynatmaz ve kilidini açmaz."
 
 #: src/prefs/about.js:69
 msgid ""
@@ -203,11 +199,9 @@ msgid ""
 "remembered TVs with their pairing. If you are casting now, casting will end."
 msgstr ""
 "Bu işlem uzantıyı, yansıtma programını, tüm ayarları ve anımsanan TV’leri "
-"eşleştirmeleriyle birlikte kaldırır. Şu anda yansıtma yapıyorsanız sona "
-"erer."
+"eşleştirmeleriyle birlikte kaldırır. Şu anda yansıtma yapıyorsanız sona erer."
 
-#: src/prefs/about.js:153 src/ui/views/connect.js:23
-#: src/ui/views/connect.js:42
+#: src/prefs/about.js:153 src/ui/views/connect.js:23 src/ui/views/connect.js:42
 msgid "Cancel"
 msgstr "İptal"
 
@@ -279,8 +273,8 @@ msgid ""
 "In the menu, while casting. A still screen needs only a few frames, and the "
 "delay is without the network."
 msgstr ""
-"Yansıtma sırasında menüde. Duran bir ekran yalnızca birkaç kareye gereksinim"
-" duyar; gecikmeye ağ dahil değildir."
+"Yansıtma sırasında menüde. Duran bir ekran yalnızca birkaç kareye gereksinim "
+"duyar; gecikmeye ağ dahil değildir."
 
 #: src/prefs/desktop.js:13
 msgid "Position of the TV"
@@ -296,8 +290,7 @@ msgstr ""
 msgid "Extra Desktop"
 msgstr "Ek Masaüstü"
 
-#. Translators: How large texts and buttons are, like in the display settings
-#. of GNOME
+#. Translators: How large texts and buttons are, like in the display settings of GNOME
 #: src/prefs/desktop.js:22
 msgid "Scale"
 msgstr "Ölçek"
@@ -311,8 +304,7 @@ msgstr "Her şeyin TV’de ne kadar büyük göründüğü"
 msgid "Same as the main screen"
 msgstr "Ana ekranla aynı"
 
-#. Translators: The computer screen, in the middle of the four places for the
-#. TV
+#. Translators: The computer screen, in the middle of the four places for the TV
 #. Translators: Where the sound plays
 #: src/prefs/desktop.js:49 src/prefs/privacy.js:32
 msgid "Computer"
@@ -323,14 +315,12 @@ msgstr "Bilgisayar"
 msgid "Above"
 msgstr "Üstte"
 
-#. Translators: Where the TV is, seen from the computer screen: to the left of
-#. it
+#. Translators: Where the TV is, seen from the computer screen: to the left of it
 #: src/prefs/desktop.js:59
 msgid "Left"
 msgstr "Solda"
 
-#. Translators: Where the TV is, seen from the computer screen: to the right
-#. of it
+#. Translators: Where the TV is, seen from the computer screen: to the right of it
 #: src/prefs/desktop.js:61
 msgid "Right"
 msgstr "Sağda"
@@ -349,8 +339,8 @@ msgid ""
 "For reporting a problem with the TV you used last. The name you gave it "
 "stays out."
 msgstr ""
-"Son kullandığınız TV ile ilgili bir sorunu bildirmek için. Ona verdiğiniz ad"
-" eklenmez."
+"Son kullandığınız TV ile ilgili bir sorunu bildirmek için. Ona verdiğiniz ad "
+"eklenmez."
 
 #: src/prefs/details.js:16
 msgid "For reporting a problem. Cast to a TV first."
@@ -430,8 +420,7 @@ msgstr "“Seçimimi anımsa” açıkken yansıttığınız TV burada görünü
 msgid "Forget This TV"
 msgstr "Bu TV’yi Unut"
 
-#. Translators: What the TV shows: a new, empty desktop next to the computer
-#. screen
+#. Translators: What the TV shows: a new, empty desktop next to the computer screen
 #: src/prefs/tvs.js:80 src/ui/texts.js:15
 msgid "Extra desktop"
 msgstr "Ek masaüstü"
@@ -457,7 +446,7 @@ msgstr "Ne gösterilsin?"
 msgid "What are you casting?"
 msgstr "Ne yansıtıyorsunuz?"
 
-#: src/ui/menu.js:221 src/ui/tile.js:36 src/ui/tile.js:94
+#: src/ui/menu.js:221 src/ui/texts.js:37
 msgid "Enter the PIN"
 msgstr "PIN’i Girin"
 
@@ -465,8 +454,7 @@ msgstr "PIN’i Girin"
 msgid "Connection lost"
 msgstr "Bağlantı kesildi"
 
-#. Translators: Title of a list of ways to send the picture; the name of the
-#. TV is below
+#. Translators: Title of a list of ways to send the picture; the name of the TV is below
 #: src/ui/menu.js:226
 msgid "Connection"
 msgstr "Bağlantı"
@@ -488,81 +476,89 @@ msgstr "Yansıtma başlatılamadı. Yeniden deneyin."
 msgid "%s cannot be found. Check that it is on."
 msgstr "%s bulunamıyor. Açık olduğunu denetleyin."
 
-#: src/ui/texts.js:35
+#: src/ui/texts.js:35 src/ui/views/connect.js:28
+msgid "Connecting…"
+msgstr "Bağlanıyor…"
+
+#: src/ui/texts.js:39
+msgid "Reconnecting…"
+msgstr "Yeniden bağlanıyor…"
+
+#: src/ui/texts.js:49
 msgid "Looking for the TV…"
 msgstr "TV aranıyor…"
 
-#: src/ui/texts.js:37
+#: src/ui/texts.js:51
 msgid "Opening the picture on the TV…"
 msgstr "Görüntü TV’de açılıyor…"
 
-#: src/ui/texts.js:39
+#: src/ui/texts.js:53
 msgid "Waiting for the picture…"
 msgstr "Görüntü bekleniyor…"
 
-#: src/ui/texts.js:60
+#: src/ui/texts.js:74
 #, javascript-format
 msgid "Could not connect to %s. Your windows are on the computer screen."
 msgstr "Şuna bağlanılamadı: %s. Pencereleriniz bilgisayar ekranında."
 
-#: src/ui/texts.js:61
+#: src/ui/texts.js:75
 #, javascript-format
 msgid "Could not connect to %s."
 msgstr "Şuna bağlanılamadı: %s."
 
-#: src/ui/texts.js:63
+#: src/ui/texts.js:77
 #, javascript-format
 msgid "%s did not accept the PIN."
 msgstr "%s PIN’i kabul etmedi."
 
-#: src/ui/texts.js:65
+#: src/ui/texts.js:79
 #, javascript-format
 msgid "%s refused the connection."
 msgstr "%s bağlantıyı reddetti."
 
-#: src/ui/texts.js:69
+#: src/ui/texts.js:83
 #, javascript-format
 msgid ""
 "%s seems to ask for a protection that Screenlob does not support. Try "
 "another connection."
 msgstr ""
-"%s, Screenlob’un desteklemediği bir koruma istiyor gibi görünüyor. Başka bir"
-" bağlantı deneyin."
+"%s, Screenlob’un desteklemediği bir koruma istiyor gibi görünüyor. Başka bir "
+"bağlantı deneyin."
 
-#: src/ui/texts.js:70
+#: src/ui/texts.js:84
 #, javascript-format
 msgid "%s seems to ask for a protection that Screenlob does not support."
 msgstr "%s, Screenlob’un desteklemediği bir koruma istiyor gibi görünüyor."
 
-#: src/ui/texts.js:74
+#: src/ui/texts.js:88
 #, javascript-format
 msgid "This computer cannot prepare the picture for %s."
 msgstr "Bu bilgisayar şunun için görüntü hazırlayamıyor: %s."
 
-#: src/ui/texts.js:76
+#: src/ui/texts.js:90
 msgid "GNOME did not allow the screen to be captured."
 msgstr "GNOME ekranın yakalanmasına izin vermedi."
 
-#: src/ui/texts.js:78
+#: src/ui/texts.js:92
 #, javascript-format
 msgid "Casting was ended on %s."
 msgstr "Yansıtma şurada sonlandırıldı: %s."
 
-#: src/ui/texts.js:80
+#: src/ui/texts.js:94
 #, javascript-format
 msgid "The picture could not be sent to %s."
 msgstr "Görüntü şuraya gönderilemedi: %s."
 
-#: src/ui/texts.js:82
+#: src/ui/texts.js:96
 msgid "The window you were showing has been closed."
 msgstr "Gösterdiğiniz pencere kapatıldı."
 
-#: src/ui/texts.js:84
+#: src/ui/texts.js:98
 #, javascript-format
 msgid "Something went wrong while casting to %s."
 msgstr "Şuraya yansıtırken bir şeyler ters gitti: %s."
 
-#: src/ui/texts.js:90
+#: src/ui/texts.js:104
 #, javascript-format
 msgid ""
 "%s could not open DashCast. Try another connection, or switch DashCast off "
@@ -571,7 +567,7 @@ msgstr ""
 "%s, DashCast’i açamadı. Başka bir bağlantı deneyin ya da yansıtma "
 "ayarlarından DashCast’i kapatın."
 
-#: src/ui/texts.js:92
+#: src/ui/texts.js:106
 #, javascript-format
 msgid ""
 "%s could not open the Screenlob app. Try another connection, or check the "
@@ -580,51 +576,50 @@ msgstr ""
 "%s, Screenlob uygulamasını açamadı. Başka bir bağlantı deneyin ya da "
 "yansıtma ayarlarından uygulama kimliğini denetleyin."
 
-#: src/ui/texts.js:93
+#: src/ui/texts.js:107
 #, javascript-format
 msgid "%s could not open the Screenlob app. Try another connection."
 msgstr "%s, Screenlob uygulamasını açamadı. Başka bir bağlantı deneyin."
 
-#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or
-#. “Film” and “Work”
-#: src/ui/texts.js:111
+#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+#: src/ui/texts.js:125
 #, javascript-format
 msgid "%s did not work. Still using %s."
 msgstr "%s çalışmadı. Hâlâ kullanılan: %s."
 
-#: src/ui/texts.js:115
+#: src/ui/texts.js:129
 msgid "The PIN was wrong."
 msgstr "PIN yanlıştı."
 
-#: src/ui/texts.js:117
+#: src/ui/texts.js:131
 msgid "Switch DashCast off in the casting settings."
 msgstr "Yansıtma ayarlarından DashCast’i kapatın."
 
-#: src/ui/texts.js:119
+#: src/ui/texts.js:133
 msgid "Check the app ID in the casting settings."
 msgstr "Yansıtma ayarlarından uygulama kimliğini denetleyin."
 
-#: src/ui/texts.js:126
+#: src/ui/texts.js:140
 msgid "Measuring the picture…"
 msgstr "Görüntü ölçülüyor…"
 
 #. Translators: Frames per second
-#: src/ui/texts.js:129
+#: src/ui/texts.js:143
 #, javascript-format
 msgid "%d fps"
 msgstr "%d kare/sn"
 
 #. Translators: Milliseconds from the computer screen to the network
-#: src/ui/texts.js:131
+#: src/ui/texts.js:145
 #, javascript-format
 msgid "about %d ms delay"
 msgstr "yaklaşık %d ms gecikme"
 
-#: src/ui/texts.js:139
+#: src/ui/texts.js:153
 msgid "No casting engine"
 msgstr "Yansıtma programı yok"
 
-#: src/ui/texts.js:140
+#: src/ui/texts.js:154
 msgid ""
 "It is a separate program that finds TVs and sends the picture. Install it "
 "and try again."
@@ -632,39 +627,29 @@ msgstr ""
 "TV’leri bulan ve görüntüyü gönderen ayrı bir programdır. Kurup yeniden "
 "deneyin."
 
-#: src/ui/texts.js:144
+#: src/ui/texts.js:158
 msgid "Versions do not match"
 msgstr "Sürümler eşleşmiyor"
 
-#: src/ui/texts.js:145
+#: src/ui/texts.js:159
 msgid "Update both this extension and the casting engine, then try again."
 msgstr "Hem bu uzantıyı hem yansıtma programını güncelleyip yeniden deneyin."
 
-#: src/ui/texts.js:149
+#: src/ui/texts.js:163
 msgid "Casting engine stopped"
 msgstr "Yansıtma programı durdu"
 
-#: src/ui/texts.js:150
+#: src/ui/texts.js:164
 msgid "Your windows and settings are safe. Try again to start it."
-msgstr ""
-"Pencereleriniz ve ayarlarınız güvende. Başlatmak için yeniden deneyin."
+msgstr "Pencereleriniz ve ayarlarınız güvende. Başlatmak için yeniden deneyin."
 
-#. Translators: The name of the button in Quick Settings: show the screen on a
-#. TV. A verb
+#. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
 #: src/ui/tile.js:23
 msgid "Cast"
 msgstr "Yansıt"
 
-#: src/ui/tile.js:35 src/ui/tile.js:93 src/ui/views/connect.js:28
-msgid "Connecting…"
-msgstr "Bağlanıyor…"
-
-#: src/ui/tile.js:37 src/ui/tile.js:95
-msgid "Reconnecting…"
-msgstr "Yeniden bağlanıyor…"
-
 #. Translators: Nothing is being cast; under “Cast” in Quick Settings
-#: src/ui/tile.js:45
+#: src/ui/tile.js:40
 msgid "Off"
 msgstr "Kapalı"
 
@@ -673,8 +658,7 @@ msgstr "Kapalı"
 msgid "Desktop"
 msgstr "Masaüstü"
 
-#. Translators: Short name on a narrow button: a copy of the computer screen
-#. on the TV. A noun
+#. Translators: Short name on a narrow button: a copy of the computer screen on the TV. A noun
 #: src/ui/views/casting.js:26
 msgid "Copy"
 msgstr "Kopya"

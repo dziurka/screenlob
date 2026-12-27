@@ -5,11 +5,13 @@ import GLib from 'gi://GLib';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
+import {ConnectionChange} from './change.js';
 import {
-    choiceInForce, connectionOf, isPurpose, moveOldChoice, noteConnection,
+    choiceInForce, connectionOf, isPurpose, moveOldChoice, noteWays, preferredWay, waysTo,
 } from './connections.js';
 import {ASK, Mode, StartOption} from './constants.js';
 import {Engine, Health} from './engine.js';
+import {lastCast, noteLastCast} from './lastCast.js';
 import {rememberedMode, rememberedTvs, rememberTv} from './memory.js';
 import {chosenReceiver} from './receiver.js';
 import {isActive, parseState} from './state.js';
@@ -36,15 +38,11 @@ export class Caster extends EventEmitter {
         // A running cast is being moved to another protocol.
         this.switching = false;
         this._wasCasting = false;
-        // Asked for during this cast and not in force yet: {id, choice, tried}.
-        this._pending = null;
-        // The suggestion that was taken / turned down during this cast.
-        this._tried = null;
-        this._kept = '';
-        // The change ended because the user left the question for a PIN.
-        this._cancelled = false;
+        this._change = new ConnectionChange(settings);
+        // The engine's state when a start was asked for, to notice news.
+        this._before = '';
         moveOldChoice(settings,
-            [...rememberedTvs(settings).map(tv => tv.id), this._lastCast().id]);
+            [...rememberedTvs(settings).map(tv => tv.id), lastCast(settings).id]);
 
         this.engine.connectObject(
             'changed', () => this._onEngineChanged(),
@@ -73,7 +71,7 @@ export class Caster extends EventEmitter {
 
     /** The TV that is casting now, or the last one that was. */
     get currentTv() {
-        const last = this._lastCast();
+        const last = lastCast(this._settings);
         const id = this.state.device || last.id;
         if (!id)
             return null;
@@ -115,7 +113,7 @@ export class Caster extends EventEmitter {
 
     /** The last cast once more, with the same options, if the TV is there. */
     startAgain() {
-        const {id, options} = this._lastCast();
+        const {id, options} = lastCast(this._settings);
         const tv = this.findTv(id);
         if (!tv)
             return false;
@@ -124,11 +122,11 @@ export class Caster extends EventEmitter {
 
     /** The app and the connection may have been changed since these options. */
     _start(tv, options) {
-        this._noteWays(tv);
+        noteWays(this._settings, tv);
         const {receiver: _old, protocol: _older, ...kept} = options;
         const noted = {...kept, ...this._receiverOption()};
         const {choice, options: connection} = this._connectionOptions(tv);
-        this._noteLastCast(tv, noted, {
+        noteLastCast(this._settings, tv, noted, {
             choice, used: '', model: tv.model, software: tv.software,
         });
         if (!isActive(this.engine.state)) {
@@ -143,12 +141,12 @@ export class Caster extends EventEmitter {
 
     /** Whether the TV of the last cast is there to be started once more. */
     get canTryNow() {
-        return !!this.findTv(this._lastCast().id);
+        return !!this.findTv(lastCast(this._settings).id);
     }
 
     /** False when the window of the last cast is gone. */
     get canStartAgain() {
-        const {id, options} = this._lastCast();
+        const {id, options} = lastCast(this._settings);
         const window = options.window?.unpack();
         return !!id && (window === undefined || windowExists(window));
     }
@@ -158,10 +156,10 @@ export class Caster extends EventEmitter {
         const tv = this.currentTv;
         const accepted = await this._ask(this.engine.setMode(options));
         if (accepted) {
-            const {sound, receiver, resolution, bitrate} = this._lastCast().options;
+            const {sound, receiver, resolution, bitrate} = lastCast(this._settings).options;
             const kept = Object.entries({sound, receiver, resolution, bitrate})
                 .filter(([, value]) => value);
-            this._noteLastCast(tv, {...Object.fromEntries(kept), ...options});
+            noteLastCast(this._settings, tv, {...Object.fromEntries(kept), ...options});
         }
         return accepted;
     }
@@ -170,7 +168,8 @@ export class Caster extends EventEmitter {
         const tv = this.currentTv;
         const accepted = await this._ask(this.engine.setSound(sound));
         if (accepted)
-            this._noteLastCast(tv, {...this._lastCast().options, sound: s(sound)});
+            noteLastCast(this._settings, tv,
+                {...lastCast(this._settings).options, sound: s(sound)});
         return accepted;
     }
 
@@ -182,22 +181,20 @@ export class Caster extends EventEmitter {
      * @param {string} tried - for a purpose: the way to try first
      */
     async choose(choice, tried = '') {
-        const {id} = this.currentTv;
-        const pending = {id, choice, tried};
+        const tv = this.currentTv;
         // Noted first: the news can come before the answer.
-        this._pending = pending;
-        this._cancelled = false;
+        const refuse = this._change.begin(tv.id, choice, tried);
         const accepted = await this._ask(isPurpose(choice)
-            ? this.engine.setPurpose(choice, tried || this._preferred(this.currentTv, choice))
+            ? this.engine.setPurpose(choice, tried || preferredWay(this._settings, tv, choice))
             : this.engine.setProtocol(choice));
-        if (!accepted && this._pending === pending)
-            this._pending = null;
+        if (!accepted)
+            refuse();
         return accepted;
     }
 
     /** Whether to tell that the last change did not work. */
     get changeFailed() {
-        return !!this.state.protocolFailed && !this._cancelled;
+        return !!this.state.protocolFailed && !this._change.cancelled;
     }
 
     /** What is in force now: a purpose, or the way the user has chosen. */
@@ -207,7 +204,7 @@ export class Caster extends EventEmitter {
 
     /** The ways to reach the TV that is casting. */
     get ways() {
-        return this._waysTo(this.currentTv);
+        return waysTo(this._settings, this.currentTv);
     }
 
     /** With one way there is nothing to choose. */
@@ -220,7 +217,7 @@ export class Caster extends EventEmitter {
         const {state, purpose, protocol, suggested} = this.state;
         const useful = state === 'casting' && this.hasChoice &&
             suggested !== protocol && this.ways.includes(suggested);
-        return useful && this._kept !== `${purpose} ${suggested}` ? suggested : '';
+        return useful && !this._change.hasDeclined(purpose, suggested) ? suggested : '';
     }
 
     trySuggestion() {
@@ -230,7 +227,7 @@ export class Caster extends EventEmitter {
 
     /** Says no more about it until the next cast. */
     keepConnection() {
-        this._kept = `${this.state.purpose} ${this.state.suggested}`;
+        this._change.decline(this.state.purpose, this.state.suggested);
         this.emit('changed');
     }
 
@@ -244,7 +241,7 @@ export class Caster extends EventEmitter {
     cancelPin() {
         if (!this.switching)
             return this.stop();
-        this._cancelled = true;
+        this._change.cancelled = true;
         return this.engine.submitPin('');
     }
 
@@ -258,12 +255,12 @@ export class Caster extends EventEmitter {
     get soundRefused() {
         return this.hasSound && this.state.state === 'casting' &&
             this.state.sound === 'computer' &&
-            this._lastCast().options.sound?.unpack() === 'tv';
+            lastCast(this._settings).options.sound?.unpack() === 'tv';
     }
 
     /** The app that the TV was asked to open, empty for the built-in one. */
     get receiver() {
-        return this._lastCast().options.receiver?.unpack() ?? '';
+        return lastCast(this._settings).options.receiver?.unpack() ?? '';
     }
 
     /** For the curious, who have switched it on. */
@@ -288,81 +285,27 @@ export class Caster extends EventEmitter {
             this.switching = false;
         this._wasCasting = state === 'casting';
 
-        this._settle(switched);
+        if (!this.active)
+            this._change.end();
+        else if (state === 'casting')
+            this._change.settle(this.choice, this.state.protocol, switched);
         this._noteWhatWorked();
         for (const {id} of rememberedTvs(this._settings)) {
             const tv = this.findTv(id);
             if (tv)
-                this._noteWays(tv);
+                noteWays(this._settings, tv);
         }
         this.emit('changed');
     }
 
-    /**
-     * Remembers a choice that has worked, and drops one that has not.
-     *
-     * @param {boolean} switched - the engine has just finished a change
-     */
-    _settle(switched) {
-        if (!this.active) {
-            this._pending = this._tried = null;
-            this._kept = '';
-            this._cancelled = false;
-        }
-        if (!this._pending || this.state.state !== 'casting')
-            return;
-
-        const {id, choice, tried} = this._pending;
-        const works = this.choice === choice && (!tried || this.state.protocol === tried);
-        if (works) {
-            this._pending = null;
-            this._rememberChoice(id, choice, tried);
-        } else if (switched) {
-            this._pending = null;
-            // Not again in the same cast.
-            if (tried)
-                this._kept = `${choice} ${tried}`;
-        }
-    }
-
-    _rememberChoice(id, choice, tried) {
-        const {prefer} = connectionOf(this._settings, id);
-        if (tried) {
-            this._tried = {purpose: choice, way: tried};
-            prefer[choice] = tried;
-        } else if (this._tried && !isPurpose(choice) && choice !== this._tried.way) {
-            // Tried, and left again.
-            delete prefer[this._tried.purpose];
-            this._tried = null;
-        }
-        noteConnection(this._settings, id, {choice, prefer});
-    }
-
-    /** The ways to a TV, also when it is not there at the moment. */
-    _waysTo(tv) {
-        const ways = Object.keys(tv?.protocols ?? {});
-        return ways.length || !tv ? ways : connectionOf(this._settings, tv.id).ways;
-    }
-
-    _noteWays(tv) {
-        const ways = Object.keys(tv.protocols).sort();
-        if (ways.length && ways.join() !== connectionOf(this._settings, tv.id).ways.join())
-            noteConnection(this._settings, tv.id, {ways});
-    }
-
-    _preferred(tv, purpose) {
-        const way = connectionOf(this._settings, tv.id).prefer[purpose];
-        return this._waysTo(tv).includes(way) ? way : '';
-    }
-
     _connectionOptions(tv) {
         const choice = choiceInForce(
-            {...connectionOf(this._settings, tv.id), ways: this._waysTo(tv)});
+            {...connectionOf(this._settings, tv.id), ways: waysTo(this._settings, tv)});
         if (!isPurpose(choice))
             return {choice, options: {protocol: s(choice)}};
         if (!this.engine.knowsPurposes)
             return {choice, options: {}};
-        const prefer = this._preferred(tv, choice);
+        const prefer = preferredWay(this._settings, tv, choice);
         return {choice, options: {
             [StartOption.PURPOSE]: s(choice),
             ...prefer ? {[StartOption.PREFER]: s(prefer)} : {},
@@ -413,30 +356,11 @@ export class Caster extends EventEmitter {
     /** For the details that can be copied, see details.js. */
     _noteWhatWorked() {
         const {state, device, protocol} = this.state;
-        const {id, name, options, about} = this._lastCast();
+        const {id, name, options, about} = lastCast(this._settings);
         if (state !== 'casting' || device !== id)
             return;
         if (about.used !== protocol || about.choice !== this.choice)
-            this._noteLastCast({id, name}, options, {used: protocol, choice: this.choice});
-    }
-
-    /** @param {object} [about] - what details.js wants to know, if it is new */
-    _noteLastCast(tv, options, about = {}) {
-        const strings = {...this._lastCast().about, ...about, id: tv.id, name: tv.name};
-        this._settings.set_value('last-cast', new GLib.Variant('a{sv}', {
-            ...Object.fromEntries(Object.entries(strings).map(([key, text]) => [key, s(text)])),
-            options: new GLib.Variant('a{sv}', options),
-        }));
-    }
-
-    _lastCast() {
-        const {id, name, options, ...about} = this._settings.get_value('last-cast').deepUnpack();
-        return {
-            id: id?.unpack() ?? '',
-            name: name?.unpack() ?? '',
-            options: options?.deepUnpack() ?? {},
-            about: Object.fromEntries(
-                Object.entries(about).map(([key, value]) => [key, value.unpack()])),
-        };
+            noteLastCast(this._settings, {id, name}, options,
+                {used: protocol, choice: this.choice});
     }
 }

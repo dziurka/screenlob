@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
-"Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
-"POT-Creation-Date: 2026-12-28 00:53+0100\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 00:59+0100\n"
 "PO-Revision-Date: 2026-12-28 01:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Simplified Chinese\n"
@@ -27,8 +27,7 @@ msgstr "投屏已结束"
 msgid "Connect Again"
 msgstr "重新连接"
 
-#. Translators: What the TV is used for: work at the computer. A noun, next to
-#. “Film”
+#. Translators: What the TV is used for: work at the computer. A noun, next to “Film”
 #: src/lib/connections.js:26
 msgid "Work"
 msgstr "工作"
@@ -37,8 +36,7 @@ msgstr "工作"
 msgid "Fastest response to mouse and keyboard"
 msgstr "对鼠标和键盘的响应最快"
 
-#. Translators: What the TV is used for: watching films or videos. A noun,
-#. next to “Work”
+#. Translators: What the TV is used for: watching films or videos. A noun, next to “Work”
 #: src/lib/connections.js:28
 msgid "Film"
 msgstr "影片"
@@ -47,8 +45,7 @@ msgstr "影片"
 msgid "Smooth picture for watching"
 msgstr "画面流畅，适合观看"
 
-#. Translators: One of the ways to send the picture: through the web browser
-#. that is built into the TV
+#. Translators: One of the ways to send the picture: through the web browser that is built into the TV
 #: src/lib/connections.js:39
 msgid "TV web browser"
 msgstr "电视的网页浏览器"
@@ -65,8 +62,7 @@ msgstr "画面流畅"
 msgid "Works with most TVs"
 msgstr "适用于大多数电视"
 
-#. Translators: The user chose the connection. %s is its name, such as
-#. “AirPlay”
+#. Translators: The user chose the connection. %s is its name, such as “AirPlay”
 #: src/lib/connections.js:56
 #, javascript-format
 msgid "Manual: %s"
@@ -131,14 +127,18 @@ msgstr "直接从快速设置在电视上显示您的屏幕、扩展桌面或单
 msgid ""
 "Screenlob is for showing your own screen on your own devices. It does not "
 "play or unlock protected films."
-msgstr "Screenlob 用于在您自己的设备上显示您自己的屏幕。它不会播放或解锁受保护的影片。"
+msgstr ""
+"Screenlob 用于在您自己的设备上显示您自己的屏幕。它不会播放或解锁受保护的影"
+"片。"
 
 #: src/prefs/about.js:69
 msgid ""
 "Cast only on a network you trust. Screenlob does not check that a TV is "
 "genuine, so another device on the same network could pretend to be your TV "
 "and receive your picture and sound."
-msgstr "请仅在您信任的网络中投屏。Screenlob 不会验证电视的真伪，因此同一网络中的其他设备可能冒充您的电视并接收您的画面和声音。"
+msgstr ""
+"请仅在您信任的网络中投屏。Screenlob 不会验证电视的真伪，因此同一网络中的其他"
+"设备可能冒充您的电视并接收您的画面和声音。"
 
 #. Translators: %s is the version of the program that sends the picture
 #: src/prefs/about.js:73
@@ -150,7 +150,9 @@ msgstr "投屏程序：%s"
 msgid ""
 "Screenlob is an independent project. It is not affiliated with, authorized "
 "or endorsed by Google, Apple or Samsung."
-msgstr "Screenlob 是一个独立项目，与 Google、Apple 或 Samsung 没有关联，也未获得其授权或认可。"
+msgstr ""
+"Screenlob 是一个独立项目，与 Google、Apple 或 Samsung 没有关联，也未获得其授"
+"权或认可。"
 
 #: src/prefs/about.js:87
 msgid ""
@@ -158,9 +160,9 @@ msgid ""
 "TV are trademarks of Apple Inc. Samsung is a trademark of Samsung "
 "Electronics Co., Ltd. GNOME is a trademark of the GNOME Foundation."
 msgstr ""
-"Google Cast 和 Chromecast 是 Google LLC 的商标。AirPlay 和 Apple TV 是 Apple Inc. "
-"的商标。Samsung 是 Samsung Electronics Co., Ltd. 的商标。GNOME 是 GNOME Foundation "
-"的商标。"
+"Google Cast 和 Chromecast 是 Google LLC 的商标。AirPlay 和 Apple TV 是 Apple "
+"Inc. 的商标。Samsung 是 Samsung Electronics Co., Ltd. 的商标。GNOME 是 GNOME "
+"Foundation 的商标。"
 
 #: src/prefs/about.js:88
 msgid "This program comes with absolutely no warranty."
@@ -191,10 +193,11 @@ msgstr "移除 Screenlob？"
 msgid ""
 "This removes the extension, the casting engine, all settings, and the "
 "remembered TVs with their pairing. If you are casting now, casting will end."
-msgstr "这将移除扩展、投屏程序、所有设置，以及已记住的电视及其配对信息。如果正在投屏，投屏将结束。"
+msgstr ""
+"这将移除扩展、投屏程序、所有设置，以及已记住的电视及其配对信息。如果正在投"
+"屏，投屏将结束。"
 
-#: src/prefs/about.js:153 src/ui/views/connect.js:23
-#: src/ui/views/connect.js:42
+#: src/prefs/about.js:153 src/ui/views/connect.js:23 src/ui/views/connect.js:42
 msgid "Cancel"
 msgstr "取消"
 
@@ -278,8 +281,7 @@ msgstr "将窗口拖过电脑屏幕的这一边，即可移到电视上"
 msgid "Extra Desktop"
 msgstr "扩展桌面"
 
-#. Translators: How large texts and buttons are, like in the display settings
-#. of GNOME
+#. Translators: How large texts and buttons are, like in the display settings of GNOME
 #: src/prefs/desktop.js:22
 msgid "Scale"
 msgstr "缩放"
@@ -293,8 +295,7 @@ msgstr "电视上内容的显示大小"
 msgid "Same as the main screen"
 msgstr "与主屏幕相同"
 
-#. Translators: The computer screen, in the middle of the four places for the
-#. TV
+#. Translators: The computer screen, in the middle of the four places for the TV
 #. Translators: Where the sound plays
 #: src/prefs/desktop.js:49 src/prefs/privacy.js:32
 msgid "Computer"
@@ -305,14 +306,12 @@ msgstr "电脑"
 msgid "Above"
 msgstr "上方"
 
-#. Translators: Where the TV is, seen from the computer screen: to the left of
-#. it
+#. Translators: Where the TV is, seen from the computer screen: to the left of it
 #: src/prefs/desktop.js:59
 msgid "Left"
 msgstr "左侧"
 
-#. Translators: Where the TV is, seen from the computer screen: to the right
-#. of it
+#. Translators: Where the TV is, seen from the computer screen: to the right of it
 #: src/prefs/desktop.js:61
 msgid "Right"
 msgstr "右侧"
@@ -384,7 +383,8 @@ msgstr "使用 DashCast"
 msgid ""
 "Only if the Screenlob app stops working on your TV. DashCast is somebody "
 "else’s app."
-msgstr "仅当 Screenlob 应用在您的电视上无法使用时才开启。DashCast 是他人开发的应用。"
+msgstr ""
+"仅当 Screenlob 应用在您的电视上无法使用时才开启。DashCast 是他人开发的应用。"
 
 #: src/prefs/tvs.js:23
 msgid "Remembered TVs"
@@ -406,8 +406,7 @@ msgstr "开启“记住我的选择”并向电视投屏后，该电视会显示
 msgid "Forget This TV"
 msgstr "忘记此电视"
 
-#. Translators: What the TV shows: a new, empty desktop next to the computer
-#. screen
+#. Translators: What the TV shows: a new, empty desktop next to the computer screen
 #: src/prefs/tvs.js:80 src/ui/texts.js:15
 msgid "Extra desktop"
 msgstr "扩展桌面"
@@ -433,7 +432,7 @@ msgstr "要显示什么？"
 msgid "What are you casting?"
 msgstr "您要投屏什么？"
 
-#: src/ui/menu.js:221 src/ui/tile.js:36 src/ui/tile.js:94
+#: src/ui/menu.js:221 src/ui/texts.js:37
 msgid "Enter the PIN"
 msgstr "输入 PIN 码"
 
@@ -441,8 +440,7 @@ msgstr "输入 PIN 码"
 msgid "Connection lost"
 msgstr "连接已断开"
 
-#. Translators: Title of a list of ways to send the picture; the name of the
-#. TV is below
+#. Translators: Title of a list of ways to send the picture; the name of the TV is below
 #: src/ui/menu.js:226
 msgid "Connection"
 msgstr "连接"
@@ -464,174 +462,173 @@ msgstr "无法开始投屏。请重试。"
 msgid "%s cannot be found. Check that it is on."
 msgstr "找不到 %s。请检查它是否已开机。"
 
-#: src/ui/texts.js:35
+#: src/ui/texts.js:35 src/ui/views/connect.js:28
+msgid "Connecting…"
+msgstr "正在连接…"
+
+#: src/ui/texts.js:39
+msgid "Reconnecting…"
+msgstr "正在重新连接…"
+
+#: src/ui/texts.js:49
 msgid "Looking for the TV…"
 msgstr "正在查找电视…"
 
-#: src/ui/texts.js:37
+#: src/ui/texts.js:51
 msgid "Opening the picture on the TV…"
 msgstr "正在电视上打开画面…"
 
-#: src/ui/texts.js:39
+#: src/ui/texts.js:53
 msgid "Waiting for the picture…"
 msgstr "正在等待画面…"
 
-#: src/ui/texts.js:60
+#: src/ui/texts.js:74
 #, javascript-format
 msgid "Could not connect to %s. Your windows are on the computer screen."
 msgstr "无法连接到 %s。您的窗口在电脑屏幕上。"
 
-#: src/ui/texts.js:61
+#: src/ui/texts.js:75
 #, javascript-format
 msgid "Could not connect to %s."
 msgstr "无法连接到 %s。"
 
-#: src/ui/texts.js:63
+#: src/ui/texts.js:77
 #, javascript-format
 msgid "%s did not accept the PIN."
 msgstr "%s 不接受该 PIN 码。"
 
-#: src/ui/texts.js:65
+#: src/ui/texts.js:79
 #, javascript-format
 msgid "%s refused the connection."
 msgstr "%s 拒绝了连接。"
 
-#: src/ui/texts.js:69
+#: src/ui/texts.js:83
 #, javascript-format
 msgid ""
 "%s seems to ask for a protection that Screenlob does not support. Try "
 "another connection."
 msgstr "%s 似乎要求使用 Screenlob 不支持的保护。请尝试其他连接。"
 
-#: src/ui/texts.js:70
+#: src/ui/texts.js:84
 #, javascript-format
 msgid "%s seems to ask for a protection that Screenlob does not support."
 msgstr "%s 似乎要求使用 Screenlob 不支持的保护。"
 
-#: src/ui/texts.js:74
+#: src/ui/texts.js:88
 #, javascript-format
 msgid "This computer cannot prepare the picture for %s."
 msgstr "这台电脑无法为 %s 准备画面。"
 
-#: src/ui/texts.js:76
+#: src/ui/texts.js:90
 msgid "GNOME did not allow the screen to be captured."
 msgstr "GNOME 不允许捕获屏幕。"
 
-#: src/ui/texts.js:78
+#: src/ui/texts.js:92
 #, javascript-format
 msgid "Casting was ended on %s."
 msgstr "投屏已在 %s 上结束。"
 
-#: src/ui/texts.js:80
+#: src/ui/texts.js:94
 #, javascript-format
 msgid "The picture could not be sent to %s."
 msgstr "无法将画面发送到 %s。"
 
-#: src/ui/texts.js:82
+#: src/ui/texts.js:96
 msgid "The window you were showing has been closed."
 msgstr "您显示的窗口已关闭。"
 
-#: src/ui/texts.js:84
+#: src/ui/texts.js:98
 #, javascript-format
 msgid "Something went wrong while casting to %s."
 msgstr "向 %s 投屏时出现问题。"
 
-#: src/ui/texts.js:90
+#: src/ui/texts.js:104
 #, javascript-format
 msgid ""
 "%s could not open DashCast. Try another connection, or switch DashCast off "
 "in the casting settings."
 msgstr "%s 无法打开 DashCast。请尝试其他连接，或在投屏设置中关闭 DashCast。"
 
-#: src/ui/texts.js:92
+#: src/ui/texts.js:106
 #, javascript-format
 msgid ""
 "%s could not open the Screenlob app. Try another connection, or check the "
 "app ID in the casting settings."
-msgstr "%s 无法打开 Screenlob 应用。请尝试其他连接，或在投屏设置中检查应用 ID。"
+msgstr ""
+"%s 无法打开 Screenlob 应用。请尝试其他连接，或在投屏设置中检查应用 ID。"
 
-#: src/ui/texts.js:93
+#: src/ui/texts.js:107
 #, javascript-format
 msgid "%s could not open the Screenlob app. Try another connection."
 msgstr "%s 无法打开 Screenlob 应用。请尝试其他连接。"
 
-#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or
-#. “Film” and “Work”
-#: src/ui/texts.js:111
+#. Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+#: src/ui/texts.js:125
 #, javascript-format
 msgid "%s did not work. Still using %s."
 msgstr "%s 未能成功。仍在使用 %s。"
 
-#: src/ui/texts.js:115
+#: src/ui/texts.js:129
 msgid "The PIN was wrong."
 msgstr "PIN 码错误。"
 
-#: src/ui/texts.js:117
+#: src/ui/texts.js:131
 msgid "Switch DashCast off in the casting settings."
 msgstr "请在投屏设置中关闭 DashCast。"
 
-#: src/ui/texts.js:119
+#: src/ui/texts.js:133
 msgid "Check the app ID in the casting settings."
 msgstr "请在投屏设置中检查应用 ID。"
 
-#: src/ui/texts.js:126
+#: src/ui/texts.js:140
 msgid "Measuring the picture…"
 msgstr "正在测量画面…"
 
 #. Translators: Frames per second
-#: src/ui/texts.js:129
+#: src/ui/texts.js:143
 #, javascript-format
 msgid "%d fps"
 msgstr "%d fps"
 
 #. Translators: Milliseconds from the computer screen to the network
-#: src/ui/texts.js:131
+#: src/ui/texts.js:145
 #, javascript-format
 msgid "about %d ms delay"
 msgstr "延迟约 %d 毫秒"
 
-#: src/ui/texts.js:139
+#: src/ui/texts.js:153
 msgid "No casting engine"
 msgstr "没有投屏程序"
 
-#: src/ui/texts.js:140
+#: src/ui/texts.js:154
 msgid ""
 "It is a separate program that finds TVs and sends the picture. Install it "
 "and try again."
 msgstr "这是一个单独的程序，用于查找电视并发送画面。请安装后重试。"
 
-#: src/ui/texts.js:144
+#: src/ui/texts.js:158
 msgid "Versions do not match"
 msgstr "版本不匹配"
 
-#: src/ui/texts.js:145
+#: src/ui/texts.js:159
 msgid "Update both this extension and the casting engine, then try again."
 msgstr "请更新此扩展和投屏程序，然后重试。"
 
-#: src/ui/texts.js:149
+#: src/ui/texts.js:163
 msgid "Casting engine stopped"
 msgstr "投屏程序已停止"
 
-#: src/ui/texts.js:150
+#: src/ui/texts.js:164
 msgid "Your windows and settings are safe. Try again to start it."
 msgstr "您的窗口和设置都安全无恙。请重试以启动它。"
 
-#. Translators: The name of the button in Quick Settings: show the screen on a
-#. TV. A verb
+#. Translators: The name of the button in Quick Settings: show the screen on a TV. A verb
 #: src/ui/tile.js:23
 msgid "Cast"
 msgstr "投屏"
 
-#: src/ui/tile.js:35 src/ui/tile.js:93 src/ui/views/connect.js:28
-msgid "Connecting…"
-msgstr "正在连接…"
-
-#: src/ui/tile.js:37 src/ui/tile.js:95
-msgid "Reconnecting…"
-msgstr "正在重新连接…"
-
 #. Translators: Nothing is being cast; under “Cast” in Quick Settings
-#: src/ui/tile.js:45
+#: src/ui/tile.js:40
 msgid "Off"
 msgstr "关"
 
@@ -640,8 +637,7 @@ msgstr "关"
 msgid "Desktop"
 msgstr "桌面"
 
-#. Translators: Short name on a narrow button: a copy of the computer screen
-#. on the TV. A noun
+#. Translators: Short name on a narrow button: a copy of the computer screen on the TV. A noun
 #: src/ui/views/casting.js:26
 msgid "Copy"
 msgstr "复制"

@@ -86,6 +86,25 @@ export function forgetConnection(settings, id) {
     write(settings, all);
 }
 
+/** The ways to a TV, also when it is not there at the moment. */
+export function waysTo(settings, tv) {
+    const ways = Object.keys(tv?.protocols ?? {});
+    return ways.length || !tv ? ways : connectionOf(settings, tv.id).ways;
+}
+
+/** Remembers the ways that the TV has now. */
+export function noteWays(settings, tv) {
+    const ways = Object.keys(tv.protocols).sort();
+    if (ways.length && ways.join() !== connectionOf(settings, tv.id).ways.join())
+        noteConnection(settings, tv.id, {ways});
+}
+
+/** The way that turned out better for this purpose, or empty. */
+export function preferredWay(settings, tv, purpose) {
+    const way = connectionOf(settings, tv.id).prefer[purpose];
+    return waysTo(settings, tv).includes(way) ? way : '';
+}
+
 /** The choice in force: a TV with one way leaves nothing to choose. */
 export function choiceInForce({choice, ways}) {
     if (ways.length < 2)

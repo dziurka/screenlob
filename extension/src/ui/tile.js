@@ -11,7 +11,7 @@ import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/q
 
 import {CastMenu} from './menu.js';
 import {stateIcon} from './icons.js';
-import {modeName} from './texts.js';
+import {modeName, waitingText} from './texts.js';
 import {typeName} from './types.js';
 
 export const CastTile = GObject.registerClass({
@@ -31,18 +31,13 @@ export const CastTile = GObject.registerClass({
 
     sync() {
         const {state, active, currentTv} = this._caster;
-        const subtitles = {
-            connecting: _('Connecting…'),
-            needs_pin: _('Enter the PIN'),
-            reconnecting: _('Reconnecting…'),
-            casting: currentTv?.name,
-        };
+        const castingTo = state.state === 'casting' ? currentTv : this._oneClickTv;
         this.set({
             checked: active,
             gicon: stateIcon(state),
             // When off, the TV that one click would start, if it is there.
             // Translators: Nothing is being cast; under “Cast” in Quick Settings
-            subtitle: subtitles[state.state] ?? this._oneClickTv?.name ?? _('Off'),
+            subtitle: waitingText(state.state) ?? castingTo?.name ?? _('Off'),
         });
         this.castMenu.sync();
     }
@@ -89,14 +84,9 @@ export const CastIndicator = GObject.registerClass({
 
     sync() {
         const {state, active, currentTv} = this._caster;
-        const texts = {
-            connecting: _('Connecting…'),
-            needs_pin: _('Enter the PIN'),
-            reconnecting: _('Reconnecting…'),
-        };
         this._icon.gicon = stateIcon(state);
         this._icon.accessible_name = modeName(state.mode);
-        this._label.text = texts[state.state] ?? currentTv?.name ?? '';
+        this._label.text = waitingText(state.state) ?? currentTv?.name ?? '';
         this._label.visible = active;
         this._icon.visible = active;
     }

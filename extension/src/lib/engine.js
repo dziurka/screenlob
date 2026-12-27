@@ -310,7 +310,8 @@ export class Engine extends EventEmitter {
         const previous = this.state;
         // An idle engine may leave when it likes, but not in the middle of work.
         // Checked here, as the properties vanish before the owner does.
-        if (this._wasRunning && !this._running && !this._quitting && (isActive(previous) || this._discovering))
+        if (this._wasRunning && !this._running && !this._quitting &&
+            (isActive(previous) || this._discovering))
             this.health = Health.CRASHED;
         this._wasRunning = this._running;
         this.devices = parseDevices(this._get('Devices'));

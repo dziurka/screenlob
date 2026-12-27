@@ -28,6 +28,20 @@ export function protocolName(protocol) {
     return wayName(_, protocol);
 }
 
+/** What goes on before there is a picture, or null when there is nothing to wait for. */
+export function waitingText(state) {
+    switch (state) {
+    case 'connecting':
+        return _('Connecting…');
+    case 'needs_pin':
+        return _('Enter the PIN');
+    case 'reconnecting':
+        return _('Reconnecting…');
+    default:
+        return null;
+    }
+}
+
 /** How far connecting has come, or null when the engine does not say. */
 export function stepText(step) {
     switch (step) {
