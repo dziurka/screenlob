@@ -22,8 +22,9 @@ const OTHERS = [
 /** The list of every library, with the licences in full; made for the engine. */
 const CREDITS = 'credits.txt';
 
-export function aboutGroup(metadata, window) {
+export function aboutGroup(metadata, window, detailsRow) {
     const group = new Adw.PreferencesGroup();
+    group.add(detailsRow);
     group.add(linkRow({
         title: _('About Screenlob'),
         subtitle: _('Version %s').format(metadata['version-name']),

@@ -21,18 +21,22 @@ export class CastMenu {
      * @param {QuickToggleMenu} menu - the empty menu of the tile
      * @param {Caster} caster
      * @param {Muter} muter
-     * @param {Function} openSettings
+     * @param {object} actions
+     * @param {Function} actions.openSettings
+     * @param {Function} actions.copyDetails - of the last cast, resolves when done
      */
-    constructor(menu, caster, muter, openSettings) {
+    constructor(menu, caster, muter, {openSettings, copyDetails}) {
         this._menu = menu;
         this._caster = caster;
         this._muter = muter;
         this._openSettings = openSettings;
+        this._copyDetails = copyDetails;
 
         // Where the user is: null, or {name: 'mode' | 'window', tv, remember},
         // or while casting {name: 'purpose' | 'connection'}.
         this._page = null;
         this._problem = '';
+        this._castFailed = false;
         this._view = null;
         this._viewName = '';
         this._tickId = 0;
@@ -53,16 +57,17 @@ export class CastMenu {
         this._destroyOldViews();
     }
 
-    /** Text shown above the list until the menu is closed. */
+    /** Why a cast has ended, shown above the list until the menu is closed. */
     showProblem(text) {
         this._problem = text;
+        this._castFailed = true;
         this._page = null;
         this.sync();
     }
 
     /** Casts what is remembered for this TV, or asks. */
     pick(tv) {
-        this._problem = '';
+        this._forgetProblem();
         const mode = this._caster.modeFor(tv.id);
         if (mode && mode !== Mode.WINDOW)
             this._start(tv, mode);
@@ -79,7 +84,7 @@ export class CastMenu {
         if (name !== this._viewName)
             this._replaceView(name);
         else
-            this._view.update({problem: this._listProblem()});
+            this._view.update(this._listProblem());
         this._updateHeader(name);
 
         if (this._menu.isOpen && name === 'reconnecting')
@@ -172,7 +177,7 @@ export class CastMenu {
         this._viewName = name;
         this._view = this._createView(name);
         this._menu.addMenuItem(this._view);
-        this._view.update({problem: this._listProblem()});
+        this._view.update(this._listProblem());
 
         // Move the focus before its old place is gone, or the keyboard is lost.
         const target = this._view.initialFocus;
@@ -222,9 +227,19 @@ export class CastMenu {
     }
 
     _listProblem() {
-        if (this._problem)
-            return this._problem;
-        return this._caster.refused ? _('Casting could not start. Try again.') : '';
+        const {refused} = this._caster;
+        return {
+            problem: this._problem ||
+                (refused ? _('Casting could not start. Try again.') : ''),
+            // Those are about the last cast, and not about every problem.
+            onCopyDetails: this._castFailed || refused && !this._problem
+                ? () => this._copyDetails() : null,
+        };
+    }
+
+    _forgetProblem() {
+        this._problem = '';
+        this._castFailed = false;
     }
 
     _go(page) {
@@ -284,7 +299,7 @@ export class CastMenu {
     _onOpenChanged(open) {
         if (!open) {
             this._caster.clearRefusal();
-            this._problem = '';
+            this._forgetProblem();
             this._page = null;
         }
         this.sync();

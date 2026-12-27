@@ -6,7 +6,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {tvIcon} from '../icons.js';
 import {modeName} from '../texts.js';
-import {Loader, paragraph, Row, ScrollingList, View} from '../widgets.js';
+import {button, Loader, paragraph, Row, ScrollingList, View} from '../widgets.js';
 
 export class ListView extends View {
     constructor(caster, {onPick, onSettings}) {
@@ -16,6 +16,7 @@ export class ListView extends View {
         this._rows = new Map();
 
         this._problem = this.add(paragraph('', 'screenlob-text screenlob-problem'));
+        this._copy = this.add(button(_('Copy TV Details'), () => this._copyDetails()));
         this._loader = this.add(new Loader(_('Looking for TVs…')));
         this._hint = this.add(paragraph(
             _('Make sure the TV is on and in the same network as this computer.')));
@@ -28,9 +29,13 @@ export class ListView extends View {
         this.update();
     }
 
-    update({problem = ''} = {}) {
+    update({problem = '', onCopyDetails = null} = {}) {
         this._problem.text = problem;
         this._problem.visible = problem !== '';
+        if (!this._onCopyDetails !== !onCopyDetails)
+            this._copy.label = _('Copy TV Details');
+        this._onCopyDetails = onCopyDetails;
+        this._copy.visible = !!onCopyDetails;
 
         const {devices} = this._caster.engine;
         this._loader.visible = devices.length === 0;
@@ -54,6 +59,19 @@ export class ListView extends View {
             }
             row.setTexts(tv.name, this._describe(tv));
         });
+    }
+
+    async _copyDetails() {
+        await this._onCopyDetails();
+        // The menu may have moved on in the meantime.
+        if (this._copy)
+            // Translators: The details of the TV are in the clipboard now
+            this._copy.label = _('Copied');
+    }
+
+    destroy() {
+        this._copy = null;
+        super.destroy();
     }
 
     _describe(tv) {

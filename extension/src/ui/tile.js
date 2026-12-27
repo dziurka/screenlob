@@ -15,13 +15,13 @@ import {modeName} from './texts.js';
 
 export const CastTile = GObject.registerClass(
 class ScreenlobTile extends QuickMenuToggle {
-    _init(caster, muter, openSettings) {
+    _init(caster, muter, actions) {
         super._init({
             title: _('Cast'),
             menuButtonAccessibleName: _('Choose a TV'),
         });
         this._caster = caster;
-        this.castMenu = new CastMenu(this.menu, caster, muter, openSettings);
+        this.castMenu = new CastMenu(this.menu, caster, muter, actions);
         this.connect('clicked', () => this._onClicked());
         this.sync();
     }

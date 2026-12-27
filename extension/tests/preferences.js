@@ -190,6 +190,7 @@ const SCREENS = {
     },
     mode: () => openList(0),
     connection: () => openList(1),
+    copy: () => row('Copy TV Details').grab_focus(),
     about: () => at(0).activate(),
     details: () => aboutPage(0),
     legal: () => aboutPage(-1),

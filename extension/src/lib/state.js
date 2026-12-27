@@ -62,6 +62,8 @@ export function parseDevices(raw) {
         byId.set(id, {
             id,
             name: text(device.name) || id,
+            model: text(device.model),
+            software: text(device.software),
             protocols: device.protocols ?? {},
         });
     }

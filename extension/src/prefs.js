@@ -5,6 +5,7 @@ import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Gtk from 'gi://Gtk';
 
+import {PACKAGE_VERSION} from 'resource:///org/gnome/Shell/Extensions/js/misc/config.js';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {moveOldChoice} from './lib/connections.js';
@@ -12,6 +13,7 @@ import {rememberedTvs} from './lib/memory.js';
 import {aboutGroup} from './prefs/about.js';
 import {advancedGroup} from './prefs/advanced.js';
 import {desktopGroup} from './prefs/desktop.js';
+import {detailsRow} from './prefs/details.js';
 import {privacyGroup} from './prefs/privacy.js';
 import {RememberedTvs} from './prefs/tvs.js';
 
@@ -29,7 +31,8 @@ export default class ScreenlobPreferences extends ExtensionPreferences {
         page.add(desktopGroup(settings));
         page.add(privacyGroup(settings));
         page.add(advancedGroup(settings));
-        page.add(aboutGroup(this.metadata, window));
+        const details = detailsRow(settings, this.metadata['version-name'], PACKAGE_VERSION);
+        page.add(aboutGroup(this.metadata, window, details));
         window.add(page);
 
         window.connect('close-request', () => {

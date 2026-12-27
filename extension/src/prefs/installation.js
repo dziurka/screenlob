@@ -5,9 +5,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {INSTALL_DIR} from '../lib/constants.js';
-
-const pathOf = name => GLib.build_filenamev([GLib.get_home_dir(), ...INSTALL_DIR, name]);
+import {pathOf} from '../lib/installed.js';
 
 /** The text of an installed file, or an empty one. */
 export function installedText(name) {

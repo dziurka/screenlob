@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """PIN, lost connections, and every way a cast can end."""
+import json
 import time
 
 import driver
@@ -96,6 +97,43 @@ def test_switched_off_tv(shell):
     shell.click('Copy of the screen')
     shell.see('Could not connect to Garage TV (switched off).')
     assert len(shell.js('T.notifications()')) == 1
+
+
+def details(shell):
+    shell.click('Copy TV Details')
+    shell.see('Copied')
+    return dict(line.split(': ', 1) for line in shell.clipboard().splitlines())
+
+
+def test_details_of_a_failed_cast(shell):
+    version = json.loads((driver.ROOT / 'src/metadata.json').read_text())['version-name']
+    found = details(shell)
+    assert list(found) == ['Screenlob', 'TV', 'TV software', 'Connection', 'System',
+                           'GNOME', 'Graphics'], found
+    assert found['Screenlob'] == f'{version} (engine unknown)'
+    assert found['TV'] == found['TV software'] == 'unknown', 'this one does not tell'
+    assert found['Connection'] == 'none'
+    assert found['GNOME'][0].isdigit() and found['System'] != 'unknown', found
+    assert 'Garage' not in shell.clipboard()
+    shell.close_menu()
+    shell.open_menu()
+    assert 'Copy TV Details' not in shell.menu()
+
+
+def test_details_of_a_good_cast(shell):
+    folder = driver.DIR / '.local/lib/screenlob'
+    folder.mkdir(parents=True)
+    (folder / 'ENGINE-VERSION').write_text('0.1.0 (abc1234)\n')
+    shell.click('Living Room TV')
+    shell.click('Extra desktop')
+    shell.casting()
+    shell.set_state('stopped', reason='failed', **LIVING)
+    found = details(shell)
+    assert found['Screenlob'].endswith(' (engine abc1234)')
+    assert (found['TV'], found['TV software']) == ('Example QE55', '1.2.3')
+    assert found['Connection'] == 'Automatic (Work), used TV web browser'
+    assert 'Living' not in shell.clipboard()
+    shell.setting('remembered-tvs', '{}')
 
 
 def test_refused_start(shell):

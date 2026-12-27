@@ -24,6 +24,8 @@ def test_open_from_the_menu(shell):
 def test_widgets(shell):
     shell.setting('remembered-tvs', TVS)
     shell.setting('tv-connections', CONNECTIONS)
+    shell.setting('last-cast', "{'id': <'living'>, 'name': <'Living Room TV'>, 'used': <'airplay'>,"
+                  " 'choice': <'airplay'>, 'model': <'Example QE55'>, 'software': <'1.2.3'>}")
     result = subprocess.run(driver.preferences(),
                             text=True, capture_output=True, timeout=20)
     assert 'fine' in result.stdout, result.stderr
@@ -31,6 +33,19 @@ def test_widgets(shell):
     errors = [line for line in result.stderr.splitlines()
               if line.strip() and not any(text in line for text in noise)]
     assert not errors, '\n'.join(errors)
+
+
+def test_copy_details(shell):
+    # Only a key or a click from a user may change the clipboard.
+    window = subprocess.Popen(driver.preferences('show', 'copy'),
+                              text=True, stdout=subprocess.PIPE)
+    window.stdout.readline()
+    shell.js('T.press_key("Return")')
+    shell.wait(lambda: 'TV: ' in shell.clipboard(), 'the details')
+    window.kill()
+    window.wait()
+    assert shell.clipboard().splitlines()[1:4] == [
+        'TV: Example QE55', 'TV software: 1.2.3', 'Connection: Manual, used AirPlay']
 
 
 def test_log(shell):

@@ -189,6 +189,11 @@ class Shell:
         return self.js("JSON.stringify(T.ext._caster._settings.get_value('tv-connections')"
                        f".recursiveUnpack()['{tv}'])")
 
+    def clipboard(self):
+        return self.js('''new Promise(resolve => global.stage.context.get_backend() &&
+            imports.gi.St.Clipboard.get_default().get_text(
+                imports.gi.St.ClipboardType.CLIPBOARD, (_c, text) => resolve(text ?? '')))''')
+
     def pick(self, now, way):
         """Chooses a connection by hand."""
         self.click(now)

@@ -2,10 +2,14 @@
 // Puts the parts together when the extension is switched on, and takes every
 // one of them away again when it is switched off.
 
+import St from 'gi://St';
+
+import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Caster} from './lib/caster.js';
+import {tvDetails} from './lib/details.js';
 import {Health} from './lib/engine.js';
 import {Muter} from './lib/muter.js';
 import {Notifier} from './lib/notifier.js';
@@ -20,7 +24,10 @@ export default class ScreenlobExtension extends Extension {
         this._muter = new Muter(this._settings, this._caster);
         this._notifier = new Notifier(this.metadata.name, appIcon());
 
-        this._tile = new CastTile(this._caster, this._muter, () => this.openPreferences());
+        this._tile = new CastTile(this._caster, this._muter, {
+            openSettings: () => this.openPreferences(),
+            copyDetails: () => this._copyDetails(),
+        });
         this._indicator = new CastIndicator(this._caster);
         this._indicator.quickSettingsItems.push(this._tile);
         const {quickSettings} = Main.panel.statusArea;
@@ -93,6 +100,12 @@ export default class ScreenlobExtension extends Extension {
         this._tile.castMenu.showProblem(text);
         this._notifier.castEnded(text,
             this._caster.canStartAgain ? () => this._startAgain() : null);
+    }
+
+    async _copyDetails() {
+        const text = await tvDetails(
+            this._settings, this.metadata['version-name'], PACKAGE_VERSION);
+        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
     }
 
     _startAgain() {

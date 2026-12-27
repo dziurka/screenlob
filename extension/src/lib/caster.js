@@ -69,7 +69,7 @@ export class Caster extends EventEmitter {
         if (!id)
             return null;
         return this.findTv(id) ??
-            {id, name: id === last.id ? last.name : id, protocols: {}};
+            {id, name: id === last.id ? last.name : id, protocols: {}, model: '', software: ''};
     }
 
     /** The TV if it can be seen in the network now, or null. */
@@ -118,8 +118,11 @@ export class Caster extends EventEmitter {
         this._noteWays(tv);
         const {receiver: _old, protocol: _older, ...kept} = options;
         const noted = {...kept, ...this._receiverOption()};
-        this._noteLastCast(tv, noted);
-        return this._ask(this.engine.start(tv.id, {...noted, ...this._connectionOptions(tv)}));
+        const {choice, options: connection} = this._connectionOptions(tv);
+        this._noteLastCast(tv, noted, {
+            choice, used: '', model: tv.model, software: tv.software,
+        });
+        return this._ask(this.engine.start(tv.id, {...noted, ...connection}));
     }
 
     /** Whether the TV of the last cast is there to be started once more. */
@@ -251,6 +254,7 @@ export class Caster extends EventEmitter {
         this._wasCasting = state === 'casting';
 
         this._settle(switched);
+        this._noteWhatWorked();
         for (const {id} of rememberedTvs(this._settings)) {
             const tv = this.findTv(id);
             if (tv)
@@ -319,14 +323,14 @@ export class Caster extends EventEmitter {
         const choice = choiceInForce(
             {...connectionOf(this._settings, tv.id), ways: this._waysTo(tv)});
         if (!isPurpose(choice))
-            return {protocol: s(choice)};
+            return {choice, options: {protocol: s(choice)}};
         if (!this.engine.knowsPurposes)
-            return {};
+            return {choice, options: {}};
         const prefer = this._preferred(tv, choice);
-        return {
+        return {choice, options: {
             [StartOption.PURPOSE]: s(choice),
             ...prefer ? {[StartOption.PREFER]: s(prefer)} : {},
-        };
+        }};
     }
 
     async _ask(call) {
@@ -365,20 +369,33 @@ export class Caster extends EventEmitter {
         return options;
     }
 
-    _noteLastCast(tv, options) {
+    /** For the details that can be copied, see details.js. */
+    _noteWhatWorked() {
+        const {state, device, protocol} = this.state;
+        const {id, name, options, about} = this._lastCast();
+        if (state !== 'casting' || device !== id)
+            return;
+        if (about.used !== protocol || about.choice !== this.choice)
+            this._noteLastCast({id, name}, options, {used: protocol, choice: this.choice});
+    }
+
+    /** @param {object} [about] - what details.js wants to know, if it is new */
+    _noteLastCast(tv, options, about = {}) {
+        const strings = {...this._lastCast().about, ...about, id: tv.id, name: tv.name};
         this._settings.set_value('last-cast', new GLib.Variant('a{sv}', {
-            id: s(tv.id),
-            name: s(tv.name),
+            ...Object.fromEntries(Object.entries(strings).map(([key, text]) => [key, s(text)])),
             options: new GLib.Variant('a{sv}', options),
         }));
     }
 
     _lastCast() {
-        const {id, name, options} = this._settings.get_value('last-cast').deepUnpack();
+        const {id, name, options, ...about} = this._settings.get_value('last-cast').deepUnpack();
         return {
             id: id?.unpack() ?? '',
             name: name?.unpack() ?? '',
             options: options?.deepUnpack() ?? {},
+            about: Object.fromEntries(
+                Object.entries(about).map(([key, value]) => [key, value.unpack()])),
         };
     }
 }
