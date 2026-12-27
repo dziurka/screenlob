@@ -14,13 +14,16 @@ use crate::cast::{self, Connection, EndedOnTv, Offer};
 use crate::media::{
     self, Codec, EncodedFrame, EncoderChoice, FrameSink, Kind, Pipeline, SoundFormat, VideoSettings,
 };
+use crate::network::Network;
 use crate::page::Page;
 use crate::rate::RateControl;
-use crate::tv::Tv;
+use crate::tv::{self, Tv};
 use crate::{airplay, fit, web};
 
 /// How long to look for a TV that went away. Meanwhile the extra monitor stays.
 const PATIENCE: Duration = Duration::from_secs(30);
+/// How long to search for a TV that is not known to be there.
+const SEARCH: Duration = Duration::from_secs(4);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Protocol {
@@ -62,8 +65,21 @@ pub struct Options {
 pub enum Command {
     Show(Source),
     Sound(bool),
+    /// An empty one gives up on it.
     Pin(String),
+    /// Switch to this one, or to the best one that works.
+    Protocol(Option<Protocol>),
     Stop,
+}
+
+/// What connecting is busy with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    /// Searching for the TV on the network.
+    Finding,
+    Opening,
+    /// The page on the TV is loading.
+    Waiting,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -81,9 +97,31 @@ pub struct Status {
     pub stage: Stage,
     pub source: Source,
     pub sound_on_tv: bool,
+    /// The one in use, or being tried.
     pub protocol: Option<Protocol>,
+    /// What was asked for. None is for the best one that works.
+    pub wanted: Option<Protocol>,
+    /// Did not work when it was switched to, so the one before came back.
+    pub failed: Option<Protocol>,
+    /// Matters only while connecting.
+    pub step: Step,
     /// Only while casting.
     pub quality: Option<Quality>,
+}
+
+impl Status {
+    pub fn new(options: &Options) -> Self {
+        Self {
+            stage: Stage::Connecting,
+            source: options.source.clone(),
+            sound_on_tv: options.sound_on_tv,
+            protocol: options.protocol,
+            wanted: options.protocol,
+            failed: None,
+            step: Step::Opening,
+            quality: None,
+        }
+    }
 }
 
 /// How well it goes, measured over a second.
@@ -116,6 +154,15 @@ fn reason(error: &anyhow::Error) -> &'static str {
     } else {
         "tv_unreachable"
     }
+}
+
+/// Whether not even a refusal came back.
+fn nobody_there(error: &anyhow::Error) -> bool {
+    use std::io::ErrorKind::{HostUnreachable, NetworkUnreachable, TimedOut};
+    let mut causes = error
+        .chain()
+        .filter_map(|c| c.downcast_ref::<std::io::Error>());
+    causes.any(|e| matches!(e.kind(), HostUnreachable | NetworkUnreachable | TimedOut))
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -306,6 +353,9 @@ impl Link for CastLink {
 enum News {
     NeedsPin,
     Trying(Protocol),
+    Step(Step),
+    /// Where the TV is now, on which network.
+    Found(Tv, Network),
     Done(Result<Box<dyn Link>>),
 }
 
@@ -313,6 +363,8 @@ enum News {
 #[derive(Clone)]
 struct Connector {
     tv: Tv,
+    /// Where the address of the TV is known to be right.
+    network: Option<Network>,
     options: Options,
     /// The page keeps its address, so that it can come back after a break.
     server: Arc<Mutex<Option<Arc<web::Server>>>>,
@@ -327,9 +379,13 @@ impl Connector {
     fn start(&self, protocols: Vec<Protocol>) -> (Receiver<News>, Sender<String>) {
         let (news, listen) = channel();
         let (pin, pins) = channel();
-        let this = self.clone();
+        let mut this = self.clone();
         std::thread::spawn(move || {
             let _turn = lock(&TURN);
+            if let Err(e) = this.locate(&news) {
+                let _ = news.send(News::Done(Err(e)));
+                return;
+            }
             let mut failed = None;
             for protocol in protocols {
                 // Nobody waits for us any more.
@@ -345,7 +401,8 @@ impl Connector {
                     }
                     Err(e) => {
                         warn!("{}: {e:#}", protocol.name());
-                        let stop = matches!(reason(&e), "wrong_pin");
+                        // Other ways to the same address would only take longer to fail.
+                        let stop = reason(&e) == "wrong_pin" || nobody_there(&e);
                         failed = Some(e);
                         if stop {
                             break;
@@ -359,6 +416,19 @@ impl Connector {
         (listen, pin)
     }
 
+    /// Makes sure that the address is that of our TV and not of somebody else's.
+    fn locate(&mut self, news: &Sender<News>) -> Result<()> {
+        let network = Network::current();
+        if self.network.as_ref() == Some(&network) || self.tv.is_local() {
+            return Ok(());
+        }
+        let _ = news.send(News::Step(Step::Finding));
+        info!("looking for {}", self.tv.name);
+        self.tv = tv::find(&self.tv, SEARCH).context("the TV is not on this network")?;
+        let _ = news.send(News::Found(self.tv.clone(), network));
+        Ok(())
+    }
+
     fn connect(
         &self,
         protocol: Protocol,
@@ -367,7 +437,7 @@ impl Connector {
     ) -> Result<Box<dyn Link>> {
         let cast = || Ok::<_, anyhow::Error>(self.tv.cast.as_ref().context("no Cast")?.addr);
         Ok(match protocol {
-            Protocol::Web => Box::new(self.web(cast()?)?),
+            Protocol::Web => Box::new(self.web(cast()?, news)?),
             Protocol::Cast => Box::new(self.cast(cast()?)?),
             Protocol::Airplay => {
                 let addr = self.tv.airplay.as_ref().context("no AirPlay")?.addr;
@@ -392,7 +462,7 @@ impl Connector {
         Ok(found)
     }
 
-    fn web(&self, addr: SocketAddr) -> Result<WebLink> {
+    fn web(&self, addr: SocketAddr, news: &Sender<News>) -> Result<WebLink> {
         let encoders = web::encoders(None)?;
         let server = {
             let mut server = lock(&self.server);
@@ -417,7 +487,9 @@ impl Connector {
         };
         let mut connection = Connection::open(addr)?;
         ensure!(connection.abilities()?.1, "the TV does not open our page");
+        server.forget_page();
         let mut app = Page::open(connection, server.clone())?;
+        let _ = news.send(News::Step(Step::Waiting));
         let until = Instant::now() + Duration::from_secs(20);
         while !server.showing() {
             app.check()?;
@@ -457,6 +529,7 @@ impl Connector {
                 news.send(News::NeedsPin).ok().context("stopped")?;
                 match pins.recv_timeout(Duration::from_secs(180)) {
                     Err(RecvTimeoutError::Timeout) => bail!(Reason("refused")),
+                    Ok(pin) if pin.is_empty() => bail!(Reason("refused")),
                     pin => pin.context("stopped"),
                 }
             });
@@ -547,6 +620,20 @@ impl Cast<'_> {
         self.status.quality = None;
         self.status.stage = stage;
         (self.report)(&self.status);
+    }
+
+    fn disconnect(&mut self) {
+        self.relay.set(None);
+        self.link = None;
+    }
+
+    /// Returns when to give up, and when to try next.
+    fn wait_for_tv(&mut self) -> Result<(Instant, Instant)> {
+        let now = Instant::now();
+        let until = SystemTime::now() + PATIENCE;
+        let until = until.duration_since(SystemTime::UNIX_EPOCH)?.as_secs();
+        self.stage(Stage::Reconnecting(until as i64));
+        Ok((now + PATIENCE, now))
     }
 
     /// Shows the source through this connection. What is there already stays.
@@ -641,22 +728,23 @@ impl Cast<'_> {
 }
 
 /// Runs until stopped, and reports every change. The last report is `Stage::Stopped`.
-pub fn run(tv: Tv, options: Options, commands: &Receiver<Command>, report: &dyn Fn(&Status)) {
+/// `network` is where the TV was seen lately, if it was.
+pub fn run(
+    tv: Tv,
+    network: Option<Network>,
+    options: Options,
+    commands: &Receiver<Command>,
+    report: &dyn Fn(&Status),
+) {
     let mut cast = Cast {
-        status: Status {
-            stage: Stage::Connecting,
-            source: options.source.clone(),
-            sound_on_tv: options.sound_on_tv,
-            protocol: options.protocol,
-            quality: None,
-        },
+        status: Status::new(&options),
         wants_sound: options.sound_on_tv,
         report,
         relay: Arc::default(),
         picture: None,
         link: None,
     };
-    let (why, detail) = match cast_until_stopped(&mut cast, tv, options, commands) {
+    let (why, detail) = match cast_until_stopped(&mut cast, tv, network, options, commands) {
         Ok(()) => ("user", String::new()),
         Err(e) => (reason(&e), format!("{e:#}")),
     };
@@ -668,36 +756,71 @@ pub fn run(tv: Tv, options: Options, commands: &Receiver<Command>, report: &dyn 
     cast.link = None;
 }
 
+/// What to try, best first.
+fn candidates(tv: &Tv, wanted: Option<Protocol>) -> Vec<Protocol> {
+    let all = Protocol::ALL.into_iter();
+    all.filter(|p| wanted.is_none_or(|w| w == *p) && p.works_with(tv))
+        .collect()
+}
+
 fn cast_until_stopped(
     cast: &mut Cast,
     tv: Tv,
+    network: Option<Network>,
     options: Options,
     commands: &Receiver<Command>,
 ) -> Result<()> {
     gstreamer::init()?;
-    let protocols: Vec<_> = match options.protocol {
-        Some(protocol) => vec![protocol],
-        None => Protocol::ALL.to_vec(),
-    };
-    let protocols: Vec<_> = protocols
-        .into_iter()
-        .filter(|p| p.works_with(&tv))
-        .collect();
-    let connector = Connector {
+    let protocols = candidates(&tv, options.protocol);
+    let mut connector = Connector {
         tv,
+        network,
         options,
         server: Arc::default(),
     };
     cast.stage(Stage::Connecting);
     let mut attempt = Some(connector.start(protocols));
+    // The one to go back to if the one we are switching to does not work.
+    let mut before: Option<Protocol> = None;
+    // Set while going back to it.
+    let mut returning = false;
     // Set while the TV is away: when to give up, and when to try next.
     let mut patience: Option<(Instant, Instant)> = None;
     let mut measured = Instant::now();
     loop {
         match commands.recv_timeout(Duration::from_millis(50)) {
             Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
-            Ok(Command::Show(source)) => cast.change_source(source)?,
-            Ok(Command::Sound(on_tv)) => cast.change_sound(on_tv),
+            Ok(Command::Show(source)) => {
+                cast.status.failed = None;
+                cast.change_source(source)?;
+            }
+            Ok(Command::Sound(on_tv)) => {
+                cast.status.failed = None;
+                cast.change_sound(on_tv);
+            }
+            Ok(Command::Protocol(wanted)) if cast.status.stage == Stage::Casting => {
+                cast.status.wanted = wanted;
+                cast.status.failed = None;
+                let current = cast.status.protocol;
+                let mut protocols = candidates(&connector.tv, wanted);
+                // What comes after the one we have is no improvement.
+                if let Some(at) = protocols.iter().position(|p| Some(*p) == current) {
+                    protocols.truncate(at);
+                }
+                if let Some(&first) = protocols.first() {
+                    info!("switching to {}", first.name());
+                    // A TV shows one thing at a time, so the old one has to end first.
+                    cast.disconnect();
+                    before = current;
+                    cast.status.protocol = Some(first);
+                    cast.status.step = Step::Opening;
+                    cast.stage(Stage::Connecting);
+                    attempt = Some(connector.start(protocols));
+                } else {
+                    (cast.report)(&cast.status);
+                }
+            }
+            Ok(Command::Protocol(_)) => {}
             Ok(Command::Pin(pin)) => {
                 if cast.status.stage == Stage::NeedsPin
                     && let Some((_, pins)) = &attempt
@@ -714,8 +837,21 @@ fn cast_until_stopped(
         match news {
             Some(Ok(News::Trying(protocol))) => {
                 cast.status.protocol = Some(protocol);
+                cast.status.step = Step::Opening;
                 cast.update_sound();
+                // The one before may have asked for a PIN.
+                if cast.status.stage == Stage::NeedsPin {
+                    cast.status.stage = Stage::Connecting;
+                }
                 (cast.report)(&cast.status);
+            }
+            Some(Ok(News::Step(step))) => {
+                cast.status.step = step;
+                (cast.report)(&cast.status);
+            }
+            Some(Ok(News::Found(tv, network))) => {
+                connector.tv = tv;
+                connector.network = Some(network);
             }
             Some(Ok(News::NeedsPin)) => {
                 patience = None;
@@ -724,14 +860,29 @@ fn cast_until_stopped(
             Some(Ok(News::Done(Ok(link)))) => {
                 attempt = None;
                 patience = None;
+                before = None;
+                returning = false;
                 cast.show(link)?;
                 cast.stage(Stage::Casting);
             }
             Some(Ok(News::Done(Err(e)))) => {
                 attempt = None;
-                match &mut patience {
-                    Some((_, next)) => *next = Instant::now() + Duration::from_secs(1),
-                    None => return Err(e),
+                if let Some((_, next)) = &mut patience {
+                    *next = Instant::now() + Duration::from_secs(1);
+                } else if let Some(old) = before.take() {
+                    info!("going back to {}", old.name());
+                    cast.status.failed = cast.status.protocol;
+                    cast.status.protocol = Some(old);
+                    cast.status.step = Step::Opening;
+                    cast.stage(Stage::Connecting);
+                    attempt = Some(connector.start(vec![old]));
+                    returning = true;
+                } else if returning {
+                    // It worked a moment ago, so it may just take longer.
+                    returning = false;
+                    patience = Some(cast.wait_for_tv()?);
+                } else {
+                    return Err(e);
                 }
             }
             Some(Err(TryRecvError::Disconnected)) => bail!("connecting failed"),
@@ -754,13 +905,8 @@ fn cast_until_stopped(
                 return Err(e);
             }
             warn!("lost the TV: {e:#}");
-            cast.relay.set(None);
-            cast.link = None;
-            let now = Instant::now();
-            patience = Some((now + PATIENCE, now));
-            let until = SystemTime::now() + PATIENCE;
-            let until = until.duration_since(SystemTime::UNIX_EPOCH)?.as_secs();
-            cast.stage(Stage::Reconnecting(until as i64));
+            cast.disconnect();
+            patience = Some(cast.wait_for_tv()?);
         }
         if let Some((end, next)) = patience {
             let now = Instant::now();

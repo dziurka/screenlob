@@ -184,6 +184,14 @@ impl Server {
         self.opened.load(Ordering::Relaxed)
     }
 
+    /// Lets go of the page that had the picture. It can take long to notice that one is gone,
+    /// and a new one is about to be opened.
+    pub fn forget_page(&self) {
+        if let Some(viewer) = lock(&self.viewer).take() {
+            viewer.over.store(true, Ordering::Relaxed);
+        }
+    }
+
     /// Whether a page is showing the picture now.
     pub fn showing(&self) -> bool {
         lock(&self.viewer)
@@ -520,9 +528,7 @@ impl Server {
 
 impl Drop for Server {
     fn drop(&mut self) {
-        if let Some(viewer) = lock(&self.viewer).take() {
-            viewer.over.store(true, Ordering::Relaxed);
-        }
+        self.forget_page();
     }
 }
 

@@ -5,6 +5,7 @@ mod delay;
 mod engine;
 mod media;
 mod moonlight;
+mod network;
 mod page;
 mod rate;
 mod service;

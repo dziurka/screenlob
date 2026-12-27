@@ -17,7 +17,8 @@ use tracing::{debug, trace, warn};
 pub const NS_CONNECTION: &str = "urn:x-cast:com.google.cast.tp.connection";
 const NS_HEARTBEAT: &str = "urn:x-cast:com.google.cast.tp.heartbeat";
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+const IO_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long an outgoing message can wait for the reader to come around.
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 const MAX_MESSAGE_SIZE: usize = 64 * 1024;
@@ -61,8 +62,8 @@ impl Channel {
         let tcp = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT)
             .with_context(|| format!("cannot connect to {addr}"))?;
         tcp.set_nodelay(true)?;
-        tcp.set_read_timeout(Some(CONNECT_TIMEOUT))?;
-        tcp.set_write_timeout(Some(CONNECT_TIMEOUT))?;
+        tcp.set_read_timeout(Some(IO_TIMEOUT))?;
+        tcp.set_write_timeout(Some(IO_TIMEOUT))?;
         let local_addr = tcp.local_addr()?;
 
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());

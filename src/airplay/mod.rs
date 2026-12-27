@@ -114,7 +114,7 @@ pub fn find(device: &str) -> Result<SocketAddr> {
 }
 
 fn dial(addr: SocketAddr) -> Result<Control> {
-    let stream = TcpStream::connect_timeout(&addr, Duration::from_secs(5))
+    let stream = TcpStream::connect_timeout(&addr, Duration::from_secs(3))
         .context("cannot connect to the TV")?;
     Control::new(stream)
 }

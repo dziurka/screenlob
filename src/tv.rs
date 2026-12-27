@@ -10,8 +10,36 @@ use tracing::warn;
 
 use crate::{airplay, cast};
 
+/// Looks for a TV whose address may be out of date. Returns it with the address it has now.
+/// Another device may have the old address, above all on another network.
+pub fn find(tv: &Tv, wait: Duration) -> Option<Tv> {
+    let until = Instant::now() + wait;
+    while Instant::now() < until {
+        let round = Duration::from_secs(1);
+        let airplay = std::thread::spawn(move || airplay::discover(round));
+        let cast = cast::discover(round).unwrap_or_default();
+        let airplay = airplay.join().ok().and_then(Result::ok).unwrap_or_default();
+        let same = |service: &Option<Service>, found: Vec<(String, SocketAddr)>| {
+            let id = &service.as_ref()?.id;
+            found.into_iter().find(|(i, _)| i == id).map(|(_, a)| a)
+        };
+        let cast = same(&tv.cast, cast.into_iter().map(|d| (d.id, d.addr)).collect());
+        let airplay = same(
+            &tv.airplay,
+            airplay.into_iter().map(|d| (d.id, d.addr)).collect(),
+        );
+        if let Some(moved) = tv.moved(cast, airplay) {
+            return Some(moved);
+        }
+    }
+    None
+}
+
 /// Announcements get lost, so a TV may stay silent for a few rounds of searching.
 const GONE: Duration = Duration::from_secs(15);
+/// How long to believe that a TV is still there when nobody searches. Cast devices ask others
+/// to forget their address after this long.
+const EXPIRES: Duration = Duration::from_secs(120);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Service {
@@ -26,6 +54,27 @@ pub struct Tv {
     pub name: String,
     pub cast: Option<Service>,
     pub airplay: Option<Service>,
+}
+
+impl Tv {
+    /// With the addresses its services were found at. If only one was, the other is at the
+    /// same address, since that is what made them one TV.
+    fn moved(&self, cast: Option<SocketAddr>, airplay: Option<SocketAddr>) -> Option<Self> {
+        let ip = cast.or(airplay)?.ip();
+        let mut tv = self.clone();
+        for (service, found) in [(&mut tv.cast, cast), (&mut tv.airplay, airplay)] {
+            if let Some(service) = service {
+                service.addr = found.unwrap_or(SocketAddr::new(ip, service.addr.port()));
+            }
+        }
+        Some(tv)
+    }
+
+    /// A pretend TV on this computer, which no search finds.
+    pub fn is_local(&self) -> bool {
+        let mut services = self.cast.iter().chain(&self.airplay);
+        services.any(|s| s.addr.ip().is_loopback())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,13 +119,24 @@ impl Tvs {
         self.all.iter().map(|(tv, _)| tv).find(|tv| tv.id == id)
     }
 
-    /// Those that were on the network lately.
-    pub fn present(&self, now: Instant) -> Vec<Tv> {
+    /// Those that were on the network lately. `searching` is when the current search began,
+    /// if there is one: only a search can tell that a TV is gone.
+    pub fn present(&self, now: Instant, searching: Option<Instant>) -> Vec<Tv> {
+        let there = |seen: Instant| {
+            now < seen + EXPIRES && searching.is_none_or(|began| now < seen.max(began) + GONE)
+        };
         self.all
             .iter()
-            .filter(|(_, seen)| seen.is_some_and(|s| now < s + GONE))
+            .filter(|(_, seen)| seen.is_some_and(there))
             .map(|(tv, _)| tv.clone())
             .collect()
+    }
+
+    /// The network has changed, so nobody is known to be there.
+    pub fn lose_all(&mut self) {
+        for (_, seen) in &mut self.all {
+            *seen = None;
+        }
     }
 
     pub fn saw_cast(&mut self, device: cast::Device, now: Instant) -> bool {
@@ -145,7 +205,7 @@ mod tests {
         let mut tvs = Tvs::default();
         let mut saw = |by, id: &str, addr: &str, now| {
             tvs.saw(by, id.into(), "TV".into(), addr.parse().unwrap(), now);
-            tvs.present(now)
+            tvs.present(now, Some(now - GONE))
         };
         saw(Found::Airplay, "a", "10.0.0.5:7000", now);
         let all = saw(Found::Cast, "c", "10.0.0.5:8009", now);
@@ -159,5 +219,44 @@ mod tests {
         let all = saw(Found::Cast, "d", "10.0.0.5:8009", later);
         assert_eq!(all.len(), 2);
         assert!(saw(Found::Cast, "d", "10.0.0.5:8009", later + GONE).len() == 1);
+    }
+
+    #[test]
+    fn tvs_do_not_stay_for_ever() {
+        let now = Instant::now();
+        let mut tvs = Tvs::default();
+        let addr = "10.0.0.5:7000".parse().unwrap();
+        tvs.saw(Found::Airplay, "a".into(), "TV".into(), addr, now);
+        let later = now + GONE;
+        assert_eq!(tvs.present(later, None).len(), 1);
+        // A new search gets time to find it.
+        assert_eq!(tvs.present(later, Some(later)).len(), 1);
+        assert_eq!(tvs.present(later, Some(now)).len(), 0);
+        assert_eq!(tvs.present(now + EXPIRES, None).len(), 0);
+        tvs.lose_all();
+        assert_eq!(tvs.present(now, None).len(), 0);
+        assert!(tvs.get("a").is_some());
+    }
+
+    #[test]
+    fn a_tv_moves_with_both_services() {
+        let service = |id: &str, addr: &str| {
+            let addr = addr.parse().unwrap();
+            Some(Service {
+                id: id.into(),
+                addr,
+            })
+        };
+        let tv = Tv {
+            id: "a".into(),
+            name: "TV".into(),
+            cast: service("c", "10.0.0.5:8009"),
+            airplay: service("a", "10.0.0.5:7000"),
+        };
+        let moved = tv.moved(Some("10.0.0.9:8009".parse().unwrap()), None);
+        let moved = moved.unwrap();
+        assert_eq!(moved.cast, service("c", "10.0.0.9:8009"));
+        assert_eq!(moved.airplay, service("a", "10.0.0.9:7000"));
+        assert_eq!(tv.moved(None, None), None);
     }
 }

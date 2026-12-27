@@ -1,0 +1,69 @@
+//! Tells one network from another. Two homes often use the same addresses, so what we know
+//! about a TV holds only for the network where we saw it.
+
+use std::sync::OnceLock;
+
+use zbus::blocking::{Connection, Proxy};
+use zbus::zvariant::OwnedObjectPath;
+
+/// Equal for as long as the computer stays connected to the same network.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Network(String);
+
+impl Network {
+    pub fn current() -> Self {
+        Self(network_manager().unwrap_or_else(|| {
+            let routes = std::fs::read_to_string("/proc/net/route").unwrap_or_default();
+            default_routes(&routes)
+        }))
+    }
+}
+
+/// NetworkManager gives every connection a new number each time it is made.
+fn network_manager() -> Option<String> {
+    static PROXY: OnceLock<Option<Proxy<'static>>> = OnceLock::new();
+    let proxy = PROXY.get_or_init(|| {
+        const NAME: &str = "org.freedesktop.NetworkManager";
+        let proxy = zbus::blocking::proxy::Builder::new(&Connection::system().ok()?)
+            .destination(NAME)
+            .ok()?
+            .path("/org/freedesktop/NetworkManager")
+            .ok()?
+            .interface(NAME)
+            .ok()?
+            .cache_properties(zbus::proxy::CacheProperties::No)
+            .build();
+        proxy.ok()
+    });
+    let path: OwnedObjectPath = proxy.as_ref()?.get_property("PrimaryConnection").ok()?;
+    Some(path.to_string())
+}
+
+/// The interface and gateway of each route to everywhere.
+fn default_routes(table: &str) -> String {
+    let mut routes: Vec<_> = table
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let mut fields = line.split_whitespace();
+            let (interface, to, gateway) = (fields.next()?, fields.next()?, fields.next()?);
+            (to == "00000000").then(|| format!("{interface} {gateway}"))
+        })
+        .collect();
+    routes.sort();
+    routes.join(",")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_ways_to_everywhere_count() {
+        let table = "Iface\tDestination\tGateway\tFlags\n\
+                     wlo1\t00000000\tFA03A8C0\t0003\n\
+                     docker0\t000011AC\t00000000\t0001\n";
+        assert_eq!(default_routes(table), "wlo1 FA03A8C0");
+        assert_eq!(default_routes(""), "");
+    }
+}

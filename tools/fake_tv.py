@@ -398,6 +398,7 @@ def main():
     p.add_argument("--browser", help="command that opens the web page we are told to")
     p.add_argument("--receiver", help="folder with our receiver page; --browser has to take its certificate")
     p.add_argument("--receiver-id", default="SCRNLOB1", help="the ID of our receiver app")
+    p.add_argument("--again", action="store_true", help="take another sender after the first")
     p.add_argument("--loss", type=float, default=0, help="percent of packets to lose, each way")
     p.add_argument("--lag", type=float, default=0, help="ms every packet takes")
     p.add_argument("--spike", type=float, default=0, help="extra ms, for 50 ms every 2 s")
@@ -410,8 +411,11 @@ def main():
     ctx = tls()
     server = socket.create_server((args.address, args.port))
     print("ready", flush=True)
-    conn, _ = server.accept()
-    control(ctx.wrap_socket(conn, server_side=True), args)
+    while True:
+        conn, _ = server.accept()
+        control(ctx.wrap_socket(conn, server_side=True), args)
+        if not args.again:
+            break
 
 
 main()

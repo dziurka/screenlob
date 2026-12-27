@@ -16,7 +16,8 @@ use zbus::message::Header;
 use zbus::zvariant::{OwnedValue, Value};
 
 use crate::capture::{Place, Source};
-use crate::engine::{self, Command, Options, Protocol, Quality, Stage, Status};
+use crate::engine::{self, Command, Options, Protocol, Quality, Stage, Status, Step};
+use crate::network::Network;
 use crate::tv::{Tv, Tvs};
 use crate::{airplay, cast};
 
@@ -96,7 +97,20 @@ fn describe_status(device: &str, status: &Status) -> Dict {
     if let Some(protocol) = status.protocol {
         all.insert("protocol".into(), value(protocol.name()));
     }
+    let wanted = status.wanted.map_or("", Protocol::name);
+    all.insert("protocol_wanted".into(), value(wanted));
+    if let Some(failed) = status.failed {
+        all.insert("protocol_failed".into(), value(failed.name()));
+    }
     match &status.stage {
+        Stage::Connecting => {
+            let step = match status.step {
+                Step::Finding => "finding",
+                Step::Opening => "opening",
+                Step::Waiting => "waiting_for_picture",
+            };
+            all.insert("step".into(), value(step));
+        }
         Stage::Reconnecting(until) => {
             all.insert("deadline".into(), value(*until));
         }
@@ -167,13 +181,19 @@ fn sound_on_tv(name: &str) -> Result<bool> {
     }
 }
 
+/// An empty name is for the best one that works.
+fn protocol(name: &str) -> Result<Option<Protocol>> {
+    if name.is_empty() {
+        return Ok(None);
+    }
+    let found = Protocol::ALL.into_iter().find(|p| p.name() == name);
+    Ok(Some(
+        found.with_context(|| format!("no such protocol: {name}"))?,
+    ))
+}
+
 fn parse(options: &Dict) -> Result<Options> {
-    let protocol = text(options, "protocol")?
-        .map(|name| {
-            let found = Protocol::ALL.into_iter().find(|p| p.name() == name);
-            found.with_context(|| format!("no such protocol: {name}"))
-        })
-        .transpose()?;
+    let protocol = protocol(text(options, "protocol")?.unwrap_or_default())?;
     Ok(Options {
         source: source(options)?,
         sound_on_tv: sound_on_tv(text(options, "sound")?.unwrap_or("tv"))?,
@@ -189,14 +209,17 @@ fn parse(options: &Dict) -> Result<Options> {
 }
 
 struct Casting {
+    tv: Tv,
     commands: Sender<Command>,
     thread: JoinHandle<()>,
 }
 
 struct Inner {
     tvs: Tvs,
-    /// What programs see. Kept so that TVs do not disappear when the search ends.
-    devices: Vec<Tv>,
+    /// Where the TVs were seen.
+    network: Network,
+    /// When the current search began.
+    searching: Option<Instant>,
     state: Dict,
     quality: Dict,
     /// Who searches.
@@ -205,6 +228,24 @@ struct Inner {
     /// Tells reports of an earlier cast from those of the current one.
     turn: u64,
     last_used: Instant,
+}
+
+impl Inner {
+    /// The TVs that programs see.
+    fn present(&self) -> Vec<Tv> {
+        self.tvs.present(Instant::now(), self.searching)
+    }
+
+    /// Forgets who is there if the computer is on another network now. Returns whether it is.
+    fn check_network(&mut self, now: Network) -> bool {
+        let moved = now != self.network;
+        if moved {
+            info!("the network has changed");
+            self.network = now;
+            self.tvs.lose_all();
+        }
+        moved
+    }
 }
 
 struct Shared {
@@ -259,7 +300,7 @@ impl Service {
 
     #[zbus(property)]
     fn devices(&self) -> Vec<Dict> {
-        let devices = self.0.lock().devices.clone();
+        let devices = self.0.lock().present();
         describe(&devices)
     }
 
@@ -283,7 +324,9 @@ impl Service {
         if !inner.searchers.contains(&who) {
             inner.searchers.push(who);
         }
-        if !running {
+        // One that is about to end sees that somebody came back.
+        if !running && inner.searching.is_none() {
+            inner.searching = Some(Instant::now());
             let shared = self.0.clone();
             std::thread::spawn(move || search(&shared));
         }
@@ -297,7 +340,9 @@ impl Service {
 
     fn start(&self, device: &str, options: Dict) -> fdo::Result<()> {
         let options = parse(&options).map_err(invalid)?;
+        let network = Network::current();
         let mut inner = self.0.lock();
+        inner.check_network(network);
         let tv = inner
             .tvs
             .get(device)
@@ -309,24 +354,21 @@ impl Service {
         if let Some(before) = &before {
             let _ = before.commands.send(Command::Stop);
         }
-        let connecting = Status {
-            stage: Stage::Connecting,
-            source: options.source.clone(),
-            sound_on_tv: options.sound_on_tv,
-            protocol: options.protocol,
-            quality: None,
-        };
-        inner.state = describe_status(device, &connecting);
+        inner.state = describe_status(device, &Status::new(&options));
+        // Otherwise the engine looks for it first.
+        let there = inner.present().contains(&tv);
+        let network = there.then(|| inner.network.clone());
         inner.quality.clear();
         let (commands, listen) = channel();
         let shared = self.0.clone();
         let device = device.to_owned();
+        let casting_to = tv.clone();
         let thread = std::thread::spawn(move || {
             // One at a time: there is one virtual monitor and one sound output.
             if let Some(before) = before {
                 let _ = before.thread.join();
             }
-            engine::run(tv, options, &listen, &|status| {
+            engine::run(tv, network, options, &listen, &|status| {
                 let mut inner = shared.lock();
                 if inner.turn != turn {
                     return;
@@ -338,7 +380,11 @@ impl Service {
                 shared.change();
             });
         });
-        inner.casting = Some(Casting { commands, thread });
+        inner.casting = Some(Casting {
+            tv: casting_to,
+            commands,
+            thread,
+        });
         drop(inner);
         self.0.change();
         Ok(())
@@ -354,6 +400,24 @@ impl Service {
             .command(Command::Sound(sound_on_tv(sound).map_err(invalid)?))
     }
 
+    /// Changes only the way to the TV. If the new one does not work, the old one comes back.
+    fn set_protocol(&self, protocol: &str) -> fdo::Result<()> {
+        let wanted = self::protocol(protocol).map_err(invalid)?;
+        let inner = self.0.lock();
+        let is_casting = inner
+            .state
+            .get("state")
+            .is_some_and(|s| s.downcast_ref::<&str>().is_ok_and(|s| s == "casting"));
+        let casting = inner.casting.as_ref().filter(|_| is_casting);
+        let casting = casting.ok_or_else(|| fdo::Error::Failed("not casting".into()))?;
+        if wanted.is_some_and(|w| !w.works_with(&casting.tv)) {
+            return Err(invalid(anyhow::anyhow!("this TV has no {protocol}")));
+        }
+        let sent = casting.commands.send(Command::Protocol(wanted));
+        sent.map_err(|_| fdo::Error::Failed("not casting".into()))
+    }
+
+    /// An empty PIN gives up on the protocol that asked for it.
     fn submit_pin(&self, pin: &str) -> fdo::Result<()> {
         self.0.command(Command::Pin(pin.trim().to_owned()))
     }
@@ -370,6 +434,7 @@ fn search(shared: &Shared) {
     let mut rounds = [1, 2].into_iter();
     loop {
         let wait = Duration::from_secs(rounds.next().unwrap_or(3));
+        let searched = Network::current();
         let airplay = std::thread::spawn(move || airplay::discover(wait));
         let cast = cast::discover(wait);
         let airplay = airplay
@@ -382,21 +447,28 @@ fn search(shared: &Shared) {
         {
             warn!("cannot search: {e:#}");
         }
+        let network = Network::current();
         let mut inner = shared.lock();
+        inner.check_network(network);
         let now = Instant::now();
         let mut news = false;
-        for device in cast.unwrap_or_default() {
-            news |= inner.tvs.saw_cast(device, now);
-        }
-        for device in airplay.unwrap_or_default() {
-            news |= inner.tvs.saw_airplay(device, now);
+        // The answers may be from the network before.
+        if inner.network == searched {
+            for device in cast.unwrap_or_default() {
+                news |= inner.tvs.saw_cast(device, now);
+            }
+            for device in airplay.unwrap_or_default() {
+                news |= inner.tvs.saw_airplay(device, now);
+            }
         }
         if news {
             inner.tvs.save();
         }
-        inner.devices = inner.tvs.present(now);
         inner.last_used = now;
         let done = inner.searchers.is_empty();
+        if done {
+            inner.searching = None;
+        }
         drop(inner);
         shared.change();
         if done {
@@ -452,7 +524,8 @@ pub fn run() -> Result<()> {
     let shared = Arc::new(Shared {
         inner: Mutex::new(Inner {
             tvs: Tvs::load(),
-            devices: Vec::new(),
+            network: Network::current(),
+            searching: None,
             state: state.clone(),
             quality: Dict::new(),
             searchers: Vec::new(),
@@ -485,12 +558,14 @@ pub fn run() -> Result<()> {
         if lost.load(Ordering::Relaxed) {
             break;
         }
+        let network = Network::current();
         let (new_state, new_quality, tvs, searchers, busy, last_used) = {
-            let inner = shared.lock();
+            let mut inner = shared.lock();
+            inner.check_network(network);
             (
                 inner.state.clone(),
                 inner.quality.clone(),
-                inner.devices.clone(),
+                inner.present(),
                 inner.searchers.clone(),
                 inner
                     .casting
