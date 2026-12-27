@@ -10,9 +10,14 @@
   h1 { position: fixed; left: 50vw; top: 50vh; margin: 0; transform: translate(-50%, -50%);
     color: #ddd; font: 500 9vh sans-serif }
   .dim h1 { color: #555 }
+  span { margin: 5vh 0 0; font-size: 4vh; display: flex; align-items: center; justify-content: center }
+  i { box-sizing: border-box; width: 5vh; height: 5vh; margin-right: 2vh; border-radius: 50%;
+    border: .6vh solid #444; border-top-color: #ddd; animation: turn 1s linear infinite }
+  @keyframes turn { to { transform: rotate(360deg) } }
   .on h1, body:not(.on) video { visibility: hidden }
+  .on i { animation: none }
 </style>
-<h1>Screenlob</h1>
+<h1>Screenlob<span><i></i>Connecting…</span></h1>
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 <script src="player.js"></script>
 <script src="receiver.js"></script>

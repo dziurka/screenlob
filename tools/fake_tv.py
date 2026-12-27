@@ -318,6 +318,8 @@ class Receiver:
             self.ws = None
         os.killpg(self.browser.pid, signal.SIGTERM)
         self.browser.wait()
+        # Closing alone leaves it open for as long as the other thread waits on it.
+        self.bus.shutdown(socket.SHUT_RDWR)
         self.bus.close()
         self.pages.shutdown()
 

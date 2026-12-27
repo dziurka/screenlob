@@ -11,6 +11,7 @@
 var video = document.createElement('video'), sound = document.createElement('audio')
 video.autoplay = video.muted = video.playsInline = sound.autoplay = true
 var current
+var SOUND_BUFFER = 80 // milliseconds
 
 // What this browser can do. TVs differ a lot, and nobody can look inside them.
 function abilities() {
@@ -34,7 +35,11 @@ async function webrtc(link) {
   var receiver = pc.addTransceiver('video', { direction: 'recvonly' }).receiver
   if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = 0
   if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 0
-  pc.addTransceiver('audio', { direction: 'recvonly' })
+  // Sound may come a little after the picture without anybody noticing, and a gap in it is
+  // worse than one in the picture. So it alone gets time for hiccups of the network.
+  var heard = pc.addTransceiver('audio', { direction: 'recvonly' }).receiver
+  if ('playoutDelayHint' in heard) heard.playoutDelayHint = SOUND_BUFFER / 1000
+  if ('jitterBufferTarget' in heard) heard.jitterBufferTarget = SOUND_BUFFER
   var candidates = 0, connected
   pc.onicecandidate = function (e) { if (e.candidate && e.candidate.candidate) candidates++ }
   pc.onicecandidateerror = function (e) { link.say({ candidate_error: e.errorText || e.errorCode }) }

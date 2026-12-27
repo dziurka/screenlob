@@ -48,12 +48,21 @@ var link = {
 }
 window.onerror = function (message) { link.say({ error: String(message) }) }
 
+// Waits until there is something to see.
+function picture() {
+  return new Promise(function (resolve) {
+    if (video.readyState >= 2) return resolve()
+    video.addEventListener('loadeddata', resolve, { once: true })
+  })
+}
+
 async function connect(of) {
   document.body.classList.remove('on')
   leaveIn('dark', DARK)
   while (of === session) {
     try {
       await webrtc(link)
+      await picture()
       if (of !== session) return
       document.body.classList.add('on')
       stay('dark')
