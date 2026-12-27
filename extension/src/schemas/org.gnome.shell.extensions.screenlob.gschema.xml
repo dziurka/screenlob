@@ -9,6 +9,11 @@
       <summary>Remembered TVs</summary>
       <description>TV id, then its name and what to show: desktop, mirror, window or ask.</description>
     </key>
+    <key name="tv-connections" type="a{sa{sv}}">
+      <default>{}</default>
+      <summary>How to reach each TV</summary>
+      <description>TV id, then: choice (work, film, or the protocol chosen by hand), prefer (for a purpose, the protocol that turned out better) and ways (the protocols the TV had when last seen).</description>
+    </key>
     <key name="position" type="s">
       <choices>
         <choice value="above"/>
@@ -39,7 +44,8 @@
         <choice value="airplay"/>
       </choices>
       <default>''</default>
-      <summary>Preferred protocol, empty for automatic</summary>
+      <summary>Until 0.3: the protocol for all TVs</summary>
+      <description>Moved to tv-connections when it is found, and not used otherwise.</description>
     </key>
     <key name="resolution" type="s">
       <choices>

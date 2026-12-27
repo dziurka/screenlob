@@ -57,22 +57,50 @@ function same(actual, wanted, what) {
 
 async function test() {
     // Remembered TVs: change, live update from the menu, forget.
-    row('Bedroom TV').selected = 0;
-    same(settings.get_value('remembered-tvs').recursiveUnpack().silent,
-        ['Bedroom TV', 'desktop'], 'changed mode');
-    row('Bedroom TV').selected = 3;
-    same(settings.get_value('remembered-tvs').recursiveUnpack().silent[1], 'ask', 'ask');
+    const inside = (tv, title) => [...walk(row(tv))].find(w =>
+        w instanceof Adw.ComboRow && w.title === title && w.visible);
+    const saved = () => settings.get_value('remembered-tvs').recursiveUnpack();
+    inside('Bedroom TV', 'What to show?').selected = 0;
+    same(saved().silent, ['Bedroom TV', 'desktop'], 'changed mode');
+    inside('Bedroom TV', 'What to show?').selected = 3;
+    same(saved().silent[1], 'ask', 'ask');
+    same(row('Bedroom TV').subtitle, 'Ask every time', 'subtitle with one way');
+
+    // What it is used for: only where there is a choice.
+    const question = 'What are you casting?';
+    same(inside('Bedroom TV', question), undefined, 'the choice of a TV with one way');
+    const connection = inside('Living Room TV', question);
+    const names = [...Array(connection.model.get_n_items()).keys()]
+        .map(n => connection.model.get_string(n));
+    same(names, ['Work', 'Film', 'Manual: TV web browser', 'Manual: AirPlay',
+        'Manual: Google Cast'], 'choices');
+    same(connection.selected, 4, 'what the menu has remembered');
+    same(row('Living Room TV').subtitle, 'Extra desktop · Manual: Google Cast', 'subtitle');
+    const choice = () => settings.get_value('tv-connections').recursiveUnpack().living?.choice;
+    for (const [index, value] of [[1, 'film'], [2, 'web'], [3, 'airplay'], [0, 'work']]) {
+        connection.selected = index;
+        same(choice(), value, 'choice');
+    }
+    const connections = settings.get_value('tv-connections').recursiveUnpack();
+    settings.set_value('tv-connections', new GLib.Variant('a{sa{sv}}', {living: {
+        choice: new GLib.Variant('s', 'film'),
+        ways: new GLib.Variant('as', connections.living.ways),
+    }}));
+    await pause(100);
+    same(connection.selected, 1, 'a choice made in the menu while the window is open');
+
     const all = settings.get_value('remembered-tvs').recursiveUnpack();
     settings.set_value('remembered-tvs',
         new GLib.Variant('a{s(ss)}', {...all, new: ['Attic TV', 'mirror']}));
     await pause(100);
-    same(row('Attic TV')?.selected, 1, 'a TV remembered while the window is open');
+    same(inside('Attic TV', 'What to show?')?.selected, 1, 'a TV remembered while the window is open');
     for (const name of ['Attic TV', 'Bedroom TV', 'Living Room TV']) {
         [...walk(row(name))].find(w => w.tooltip_text === 'Forget This TV').emit('clicked');
         await pause(50);
         same(row(name).visible, false, `${name} forgotten`);
     }
     same(row('None yet').visible, true, 'the empty list');
+    same(settings.get_value('tv-connections').recursiveUnpack(), {}, 'forgotten choices');
 
     // Position.
     for (const [label, value] of
@@ -93,18 +121,6 @@ async function test() {
     same(iconOf(mute), 'preferences-system-notifications-symbolic', 'icon');
 
     // Advanced.
-    const texts = [];
-    for (const [index, value] of ['', 'web', 'airplay', 'cast'].entries()) {
-        row('Connection').selected = index;
-        same(settings.get_string('protocol'), value, 'protocol');
-        texts.push(row('Connection').subtitle);
-    }
-    same(texts, [
-        'Automatic aims for the smallest delay',
-        'From the next cast on, if the TV supports it',
-        'Picture only, no sound: Bedroom TV (no sound)',
-        'From the next cast on, if the TV supports it',
-    ], 'connection');
     // The app on the TV: only a real ID is kept.
     const id = row('Cast app ID, empty for the built-in one');
     const wrong = row('That is not an app ID. It has eight characters: digits and the letters A to F.');
@@ -156,13 +172,24 @@ const cut = () => [...walk()]
     .filter(w => w instanceof Gtk.Label && w.get_mapped() && w.get_layout().is_ellipsized())
     .map(w => w.label);
 
+const tvRow = () => [...walk()].filter(w => w instanceof Adw.ExpanderRow)
+    .find(w => [...walk(w)].filter(child => child instanceof Adw.ComboRow).length === 2);
+async function openList(index) {
+    await SCREENS.tv();
+    [...walk(tvRow())].filter(w => w instanceof Adw.ComboRow)[index].activate();
+}
+
 // By position, so that they work in every language.
 const SCREENS = {
     top: () => {},
     bottom: scrollDown,
-    connection: () => [...walk(find(w => w instanceof Adw.ExpanderRow))]
-        .find(w => w instanceof Adw.ComboRow).activate(),
-    tv: () => find(w => w instanceof Adw.ComboRow).activate(),
+    tv: async () => {
+        const tv = tvRow();
+        tv.expanded = true;
+        await pause(400);
+    },
+    mode: () => openList(0),
+    connection: () => openList(1),
     about: () => at(0).activate(),
     details: () => aboutPage(0),
     legal: () => aboutPage(-1),
@@ -172,7 +199,7 @@ const SCREENS = {
 
 async function show(screen) {
     scrollDown();
-    if (screen === 'top')
+    if (['top', 'tv', 'mode', 'connection'].includes(screen))
         find(w => w instanceof Gtk.ScrolledWindow).vadjustment.value = 0;
     await pause(300);
     await SCREENS[screen]();
@@ -195,7 +222,7 @@ async function remove() {
 async function main() {
     // Give the engine a moment to tell about its TVs.
     await pause(500);
-    find(w => w instanceof Adw.ExpanderRow).expanded = true;
+    [...walk()].filter(w => w instanceof Adw.ExpanderRow).at(-1).expanded = true;
     if (ARGV[0] === 'show') {
         await show(ARGV[1]).catch(e => {
             printerr(e.message, e.stack);

@@ -7,7 +7,6 @@ import Gio from 'gi://Gio';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {choiceRow} from './choiceRow.js';
-import {connectionRow} from './connection.js';
 import {receiverRows} from './receiver.js';
 
 export function advancedGroup(settings) {
@@ -16,7 +15,6 @@ export function advancedGroup(settings) {
         subtitle: _('Everything here is automatic. Changes apply to the next cast.'),
     });
 
-    expander.add_row(connectionRow(settings));
     receiverRows(settings).forEach(row => expander.add_row(row));
     expander.add_row(choiceRow({
         title: _('Resolution'),

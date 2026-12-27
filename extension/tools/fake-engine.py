@@ -4,7 +4,8 @@
 
 Every TV in the list plays a different story, see TVS below. For tests there is
 a second interface, FAKE, that puts the engine into any state at once.
-With --old it cannot change the protocol of a running cast, nor tell the steps.
+With --old it knows no purposes, cannot change the protocol of a running cast,
+nor tell the steps.
 Calls are printed, one JSON line each. Ctrl+C ends it.
 """
 import json
@@ -38,6 +39,10 @@ XML = f'''
     <method name="SetMode"><arg name="options" type="a{{sv}}" direction="in"/></method>
     <method name="SetSound"><arg name="sound" type="s" direction="in"/></method>
     <method name="SetProtocol"><arg name="protocol" type="s" direction="in"/></method>
+    <method name="SetPurpose">
+      <arg name="purpose" type="s" direction="in"/>
+      <arg name="prefer" type="s" direction="in"/>
+    </method>
     <method name="SubmitPin"><arg name="pin" type="s" direction="in"/></method>
     <method name="Stop"/>
   </interface>
@@ -61,8 +66,14 @@ TVS = {
     'dead': ('Garage TV (switched off)', {'web': (True, False)}, 'dead'),
 }
 
+# Not every TV tells.
+MODELS = {'living': {'model': 'Example QE55', 'software': '1.2.3'}}
+
 # This one fails when it is chosen during a cast.
 BROKEN = ('living', 'airplay')
+
+# What is tried first; a TV that lacks it gets the next one.
+ORDER = {'work': ('web', 'airplay', 'cast'), 'film': ('airplay', 'web', 'cast')}
 
 
 def variant(value):
@@ -78,14 +89,18 @@ class Engine:
         self.bus = bus
         self.old = old
         self.hidden = set()
-        self.before = None      # the protocol to go back to, while switching
+        self.before = None      # what to go back to, while switching
         self.visible = []
         self.state = {'state': 'idle'}
         self.quality = {}
         self.options = {}
         self.timers = []
+        self.last = ('work', '')
         self.fail_next = False
-        xml = re.sub(r'.*"SetProtocol".*\n', '', XML) if old else XML
+        xml = XML
+        if old:
+            xml = re.sub(r' *<method name="SetPurpose">.*?</method>\n', '', xml, flags=re.S)
+            xml = re.sub(r'.*"SetProtocol".*\n', '', xml)
         for interface in Gio.DBusNodeInfo.new_for_xml(xml).interfaces:
             bus.register_object(PATH, interface, self.on_call, self.on_get, None)
 
@@ -118,6 +133,7 @@ class Engine:
         return GLib.Variant('aa{sv}', [{
             'id': GLib.Variant('s', key),
             'name': GLib.Variant('s', TVS[key][0]),
+            **{k: GLib.Variant('s', v) for k, v in MODELS.get(key, {}).items()},
             'protocols': GLib.Variant('a{sa{sv}}', {
                 protocol: {'sound': variant(sound), 'needs_pairing': variant(pairing)}
                 for protocol, (sound, pairing) in TVS[key][1].items()}),
@@ -139,7 +155,7 @@ class Engine:
             GLib.source_remove(timer)
         self.timers = []
         kept = {k: v for k, v in self.state.items()
-                if k in ('device', 'mode', 'sound', 'protocol', 'protocol_wanted')}
+                if k in ('device', 'mode', 'sound', 'protocol', 'protocol_wanted', 'purpose')}
         self.state = {'state': state} if state == 'idle' else {**kept, 'state': state, **extra}
         self.announce('State', self.state_variant())
 
@@ -181,7 +197,12 @@ class Engine:
             'protocol': options.get('protocol') or next(iter(TVS[device][1])),
         }
         if not self.old:
+            purpose = '' if options.get('protocol') else options.get('purpose', 'work')
             self.state['protocol_wanted'] = options.get('protocol', '')
+            self.state['purpose'] = purpose
+            if purpose:
+                self.last = (purpose, options.get('prefer', ''))
+                self.state['protocol'] = self.best(device, purpose, options.get('prefer', ''))
         self.connect()
         story = TVS[device][2]
         if story == 'pin':
@@ -215,13 +236,36 @@ class Engine:
             raise RuntimeError('not casting')
         if protocol and protocol not in TVS[device][1]:
             raise ValueError(f'this TV has no {protocol}')
-        self.state['protocol_wanted'] = protocol
+        self.switch(protocol or self.best(device, *self.last), protocol, '' if protocol else self.last[0])
+
+    def SetPurpose(self, purpose, prefer):
+        device = self.state.get('device')
+        if self.state['state'] != 'casting':
+            raise RuntimeError('not casting')
+        self.last = (purpose, prefer)
+        self.switch(self.best(device, purpose, prefer), '', purpose)
+
+    def best(self, device, purpose, prefer):
+        if purpose not in ORDER:
+            raise ValueError(f'no such purpose: {purpose}')
+        if prefer in TVS[device][1]:
+            return prefer
+        # The broken one can be asked for, but is never picked.
+        return next(p for p in ORDER[purpose]
+                              if p in TVS[device][1] and (device, p) != BROKEN)
+
+    def switch(self, new, wanted, purpose):
+        device = self.state['device']
+        before = (self.state['protocol'], self.state.get('purpose', ''),
+                  self.state.get('protocol_wanted', ''))
+        same = (new, purpose) == before[:2]
+        self.state.update(protocol_wanted=wanted, purpose=purpose)
+        self.state.pop('suggested', None)
         self.forget_failure()
-        new = protocol or next(iter(TVS[device][1]))
-        if new == self.state['protocol']:
+        if same or not purpose and new == before[0]:
             self.announce('State', self.state_variant())
             return
-        self.before = self.state['protocol']
+        self.before = before
         self.state['protocol'] = new
         self.connect()
         if (device, new) == BROKEN:
@@ -234,15 +278,21 @@ class Engine:
     def forget_failure(self):
         self.state.pop('protocol_failed', None)
         self.state.pop('protocol_failed_reason', None)
+        self.state.pop('purpose_failed', None)
 
     def arrive(self):
         self.before = None
         self.set_state('casting')
 
     def go_back(self, reason):
-        failed, self.state['protocol'] = self.state['protocol'], self.before
+        failed, purpose = self.state['protocol'], self.state['purpose']
+        self.state['protocol'], self.state['purpose'], wanted = self.before
         self.before = None
-        self.set_state('casting', protocol_failed=failed, protocol_failed_reason=reason)
+        more = {'protocol_failed': failed, 'protocol_failed_reason': reason}
+        if purpose:
+            self.state['protocol_wanted'] = wanted
+            more['purpose_failed'] = purpose
+        self.set_state('casting', **more)
 
     def lose_signal(self):
         self.set_state('reconnecting', deadline=int(time.time()) + RECONNECT_SECONDS)
@@ -264,6 +314,10 @@ class Engine:
 
     def SubmitPin(self, pin):
         if pin == PIN:
+            self.arrive()
+        elif not pin and self.state.get('purpose'):
+            # On to the next one, which here is always the browser.
+            self.state['protocol'] = 'web'
             self.arrive()
         elif self.before:
             self.go_back('wrong_pin')

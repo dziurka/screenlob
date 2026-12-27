@@ -25,7 +25,7 @@ def test_first_click_asks(shell):
     shell.click('Living Room TV')
     shell.see('What to show?')
     shell.click('Back')
-    shell.see('Cast to a TV')
+    shell.see('Choose a TV')
     shell.click('Living Room TV')
     shell.click('Extra desktop')
     shell.see('the TV…')
@@ -34,7 +34,8 @@ def test_first_click_asks(shell):
     device, _ = shell.calls('Start')[-1]
     assert device == 'living'
     assert shell.start_options() == {
-        'mode': 'desktop', 'position': 'above', 'sound': 'tv'}, shell.start_options()
+        'mode': 'desktop', 'position': 'above', 'sound': 'tv',
+        'purpose': 'work'}, shell.start_options()
     assert shell.js('T.indicator()') == ['screenlob-desktop-symbolic.svg', 'Living Room TV']
     assert shell.js('T.tile()') == ['screenlob-desktop-symbolic.svg', 'Living Room TV', True]
     assert 'Notifications: muted' not in shell.menu()
@@ -114,7 +115,7 @@ def test_refused_change(shell):
 
 def test_stop(shell):
     shell.click('Stop Casting')
-    shell.see('Cast to a TV')
+    shell.see('Choose a TV')
     assert shell.js('T.indicator()') is None
     assert shell.js('T.notifications()') == []
 
@@ -154,7 +155,7 @@ def test_window_remembered_still_asks_which(shell):
     shell.see('Which window?')
     shell.see('No windows are open')
     shell.click('Back')
-    shell.see('Cast to a TV')
+    shell.see('Choose a TV')
 
 
 def test_keyboard(shell):

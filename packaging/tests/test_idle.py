@@ -31,7 +31,7 @@ def test_leaves_when_idle(shell):
     assert shell.js('T.tile()')[1] == 'Off'
     shell.open_menu()
     shell.wait(lambda: package.engine_runs(shell), 'the engine again')
-    assert shell.menu()[0] == 'Cast to a TV'
+    assert shell.menu()[0] == 'Choose a TV'
 
 
 def test_log(shell):

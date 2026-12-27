@@ -84,7 +84,7 @@ def test_window(shell):
     wait_state(shell, 'stopped', reason='window_closed')
     told = shell.js('T.notifications()')
     assert told == ['The window you were showing has been closed.'], told
-    shell.see('Cast to a TV')
+    shell.see('Choose a TV')
 
 
 def test_reconnect(shell):
@@ -104,7 +104,7 @@ def test_reconnect(shell):
 def test_stop(shell):
     shell.click('Stop Casting')
     wait_state(shell, 'stopped', reason='user')
-    shell.see('Cast to a TV')
+    shell.see('Choose a TV')
     shell.wait(lambda: monitors(shell) == 1, 'the extra monitor to go')
     shell.wait(lambda: chosen_output() != 'screenlob-output', 'the sound to come back')
     assert shell.banners() is True

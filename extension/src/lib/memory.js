@@ -4,6 +4,8 @@
 
 import GLib from 'gi://GLib';
 
+import {forgetConnection} from './connections.js';
+
 const KEY = 'remembered-tvs';
 
 /**
@@ -31,4 +33,5 @@ export function forgetTv(settings, id) {
     const all = settings.get_value(KEY).deepUnpack();
     delete all[id];
     settings.set_value(KEY, new GLib.Variant('a{s(ss)}', all));
+    forgetConnection(settings, id);
 }

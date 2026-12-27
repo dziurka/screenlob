@@ -3,9 +3,9 @@
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {wayName} from '../lib/connections.js';
 import {Mode} from '../lib/constants.js';
 import {Health} from '../lib/engine.js';
-import {protocolChoices} from '../lib/protocols.js';
 import {DASHCAST} from '../lib/receiver.js';
 
 export function modeName(mode) {
@@ -23,10 +23,7 @@ export function modeName(mode) {
 
 /** @param {string} protocol - the engine's name for it, or empty */
 export function protocolName(protocol) {
-    if (!protocol)
-        return '';
-    const [, name] = protocolChoices(_).find(([key]) => key === protocol) ?? [];
-    return name ?? protocol;
+    return wayName(_, protocol);
 }
 
 /** How far connecting has come, or null when the engine does not say. */

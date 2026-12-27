@@ -6,7 +6,7 @@ import GLib from 'gi://GLib';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
-import {ENGINE_NAME, ENGINE_PATH, ENGINE_VERSION, SET_PROTOCOL} from './constants.js';
+import {ENGINE_NAME, ENGINE_PATH, ENGINE_VERSION, SET_PROTOCOL, SET_PURPOSE} from './constants.js';
 import {isActive, parseDevices, parseQuality, parseState} from './state.js';
 
 const EngineProxy = Gio.DBusProxy.makeProxyWrapper(`
@@ -30,6 +30,10 @@ const EngineProxy = Gio.DBusProxy.makeProxyWrapper(`
     </method>
     <method name="${SET_PROTOCOL}">
       <arg name="protocol" type="s" direction="in"/>
+    </method>
+    <method name="${SET_PURPOSE}">
+      <arg name="purpose" type="s" direction="in"/>
+      <arg name="prefer" type="s" direction="in"/>
     </method>
     <method name="SubmitPin">
       <arg name="pin" type="s" direction="in"/>
@@ -70,8 +74,8 @@ export class Engine extends EventEmitter {
         this.devices = [];
         this.state = parseState(null);
         this.quality = null;
-        // Whether this engine can change the protocol during a cast.
-        this.canSetProtocol = false;
+        // Whether this engine knows purposes, also during a cast.
+        this.knowsPurposes = false;
     }
 
     /** Connects without starting the engine. */
@@ -152,9 +156,16 @@ export class Engine extends EventEmitter {
         return this._call('SetSound', sound);
     }
 
-    /** @param {string} protocol - empty for automatic */
     setProtocol(protocol) {
         return this._call(SET_PROTOCOL, protocol);
+    }
+
+    /**
+     * @param {string} purpose
+     * @param {string} prefer - the protocol to try first, empty for the usual order
+     */
+    setPurpose(purpose, prefer) {
+        return this._call(SET_PURPOSE, purpose, prefer);
     }
 
     /** @param {string} pin - empty to give up on the protocol that wants it */
@@ -234,16 +245,16 @@ export class Engine extends EventEmitter {
                     this._cancellable);
                 const [xml] = reply.deepUnpack();
                 able = !!Gio.DBusNodeInfo.new_for_xml(xml)
-                    .lookup_interface(ENGINE_NAME)?.lookup_method(SET_PROTOCOL);
+                    .lookup_interface(ENGINE_NAME)?.lookup_method(SET_PURPOSE);
             } catch (e) {
                 if (!this._cancellable.is_cancelled() && this._proxy.g_name_owner === owner)
                     this._logger.warn(`Cannot tell what the engine can do: ${e.message}`);
             }
         }
         // By now it may be another engine, which has been asked separately.
-        if (this._proxy?.g_name_owner !== owner || this.canSetProtocol === able)
+        if (this._proxy?.g_name_owner !== owner || this.knowsPurposes === able)
             return;
-        this.canSetProtocol = able;
+        this.knowsPurposes = able;
         this.emit('changed');
     }
 

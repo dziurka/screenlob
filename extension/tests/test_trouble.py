@@ -39,7 +39,7 @@ def test_pin_cancelled(shell):
     shell.click('Office TV (PIN 1234)')
     shell.see('Enter the PIN')
     shell.click('Cancel')
-    shell.see('Cast to a TV')
+    shell.see('Choose a TV')
     assert shell.js('T.notifications()') == []
 
 
@@ -67,7 +67,7 @@ def test_try_now_repeats_the_same(shell):
 def test_stop_while_reconnecting(shell):
     shell.set_state('reconnecting', deadline=int(time.time()) + 20, **LIVING)
     shell.click('Stop')
-    shell.see('Cast to a TV')
+    shell.see('Choose a TV')
     assert shell.js('T.notifications()') == []
 
 
@@ -127,7 +127,7 @@ def test_window_gone_cannot_repeat(shell):
 def test_unreadable_engine(shell):
     # Anything the contract does not have must not break the menu.
     shell.set_state('dancing', device='nobody')
-    shell.see('Cast to a TV')
+    shell.see('Choose a TV')
     shell.set_state('casting', device='gone', mode='hologram')
     shell.see('Stop Casting')
     shell.click('Stop Casting')

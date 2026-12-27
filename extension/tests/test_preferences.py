@@ -6,6 +6,9 @@ import driver
 
 TVS = "{'living': ('Living Room TV', 'desktop'), 'silent': ('Bedroom TV', 'mirror')}"
 
+CONNECTIONS = ("{'living': {'choice': <'cast'>, 'ways': <['airplay', 'cast', 'web']>},"
+               " 'silent': {'ways': <['airplay']>}}")
+
 
 def test_open_from_the_menu(shell):
     shell.start_engine()
@@ -20,6 +23,7 @@ def test_open_from_the_menu(shell):
 
 def test_widgets(shell):
     shell.setting('remembered-tvs', TVS)
+    shell.setting('tv-connections', CONNECTIONS)
     result = subprocess.run(driver.preferences(),
                             text=True, capture_output=True, timeout=20)
     assert 'fine' in result.stdout, result.stderr

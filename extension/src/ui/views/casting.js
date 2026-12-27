@@ -6,6 +6,7 @@ import St from 'gi://St';
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {choiceName} from '../../lib/connections.js';
 import {Mode} from '../../lib/constants.js';
 import {connectionIcon, modeIcon, notificationsIcon, soundIcon} from '../icons.js';
 import {endingText, modeName, protocolName, qualityText} from '../texts.js';
@@ -41,6 +42,12 @@ export class CastingView extends View {
             onClick: onConnection,
         });
         this.addMenuItem(this._connection);
+        this._suggestion = this.add(paragraph());
+        this._answers = this.add(buttonRow(
+            // Translators: Button: try the other connection that was just suggested
+            button(_('Try'), () => this._caster.trySuggestion(), 'default'),
+            // Translators: Button: stay with the connection in use
+            button(_('Keep'), () => this._caster.keepConnection())));
 
         this._quality = this.add(paragraph());
 
@@ -120,23 +127,27 @@ export class CastingView extends View {
     }
 
     _updateConnection() {
-        const {engine, state, chosenProtocol, currentTv, receiver} = this._caster;
-        const used = protocolName(state.protocol);
-        const automatic = used
-            ? _('Automatic (%s)').format(used) : _('Automatic');
-
-        const failure = [_('%s did not work, back to %s').format(
-            protocolName(state.protocolFailed), used)];
+        const {choice, currentTv, hasChoice, receiver, state, suggestion} = this._caster;
+        const {purposeFailed} = state;
+        // Within one purpose, or between two connections, the connection is the news.
+        const names = purposeFailed && purposeFailed !== choice
+            ? [purposeFailed, choice].map(name => choiceName(_, name))
+            : [state.protocolFailed, state.protocol].map(protocolName);
+        // Translators: Two connections, such as “AirPlay” and “Google Cast”, or “Film” and “Work”
+        const failure = [_('%s did not work, back to %s').format(...names)];
         if (state.protocolFailedReason) {
             failure.push(endingText(state.protocolFailedReason,
                 {tvName: currentTv?.name ?? '', receiver}));
         }
 
-        this._connection.visible = engine.canSetProtocol;
-        this._connection.setTexts(
-            _('Connection: %s').format(
-                chosenProtocol ? protocolName(chosenProtocol) : automatic),
+        this._connection.visible = hasChoice;
+        this._connection.setTexts(choiceName(_, choice),
             state.protocolFailed ? failure.join('\n') : _('Click to change'));
+
+        this._suggestion.visible = this._answers.visible = !!suggestion;
+        // Translators: %s is another way to send the picture, such as “AirPlay”
+        this._suggestion.text = _('Is the picture falling behind? Try connecting through %s.')
+            .format(protocolName(suggestion));
     }
 
     _updateNotifications(mode) {

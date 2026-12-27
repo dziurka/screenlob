@@ -12,7 +12,7 @@ import {Health} from '../lib/engine.js';
 import {stateIcon} from './icons.js';
 import {healthText, modeName, protocolName} from './texts.js';
 import {CastingView} from './views/casting.js';
-import {ConnectionView, ModeView, WindowView} from './views/choose.js';
+import {ConnectionView, ModeView, PurposeView, WindowView} from './views/choose.js';
 import {ConnectingView, EngineProblemView, PinView, ReconnectingView} from './views/connect.js';
 import {ListView} from './views/list.js';
 
@@ -30,7 +30,7 @@ export class CastMenu {
         this._openSettings = openSettings;
 
         // Where the user is: null, or {name: 'mode' | 'window', tv, remember},
-        // or while casting {name: 'connection'}.
+        // or while casting {name: 'purpose' | 'connection'}.
         this._page = null;
         this._problem = '';
         this._view = null;
@@ -72,7 +72,8 @@ export class CastMenu {
 
     sync() {
         // It is about a running cast, so it ends together with it.
-        if (this._page?.name === 'connection' && this._caster.state.state !== 'casting')
+        if (['purpose', 'connection'].includes(this._page?.name) &&
+            this._caster.state.state !== 'casting')
             this._page = null;
         const name = this._wantedView();
         if (name !== this._viewName)
@@ -101,7 +102,7 @@ export class CastMenu {
         case 'reconnecting':
             return state.state;
         case 'casting':
-            return ['window', 'connection'].includes(this._page?.name)
+            return ['window', 'purpose', 'connection'].includes(this._page?.name)
                 ? this._page.name : 'casting';
         }
         if (this._caster.engine.health !== Health.OK)
@@ -125,12 +126,18 @@ export class CastMenu {
             return new CastingView(caster, this._muter, {
                 onStop,
                 onMode: mode => this._switchMode(mode),
-                onConnection: () => this._go({name: 'connection'}),
+                onConnection: () => this._go({name: 'purpose'}),
+            });
+        case 'purpose':
+            return new PurposeView(caster, {
+                onPick: purpose => this._choose(purpose),
+                onManual: () => this._go({name: 'connection'}),
+                onBack: () => this._go(null),
             });
         case 'connection':
             return new ConnectionView(caster, {
-                onPick: protocol => this._switchProtocol(protocol),
-                onBack: () => this._go(null),
+                onPick: way => this._choose(way),
+                onBack: () => this._go({name: 'purpose'}),
             });
         case 'problem':
             return new EngineProblemView(caster, {
@@ -203,11 +210,13 @@ export class CastMenu {
             needs_pin: [_('Enter the PIN'), tvName],
             reconnecting: [_('Connection lost'), tvName],
             casting: [tvName, modeName(state.mode)],
-            connection: [_('How to connect?'), tvName],
+            purpose: [_('What are you casting?'), tvName],
+            // Translators: %s is the name of the TV
+            connection: [_('Connection to %s').format(tvName), ''],
             problem: [healthText(engine.health).title, ''],
             mode: [_('What to show?'), this._page?.tv?.name],
             window: [_('Which window?'), this._page?.tv?.name],
-            list: [_('Cast to a TV'), ''],
+            list: [_('Choose a TV'), ''],
         };
         this._menu.setHeader(stateIcon(state), ...headers[name]);
     }
@@ -265,10 +274,10 @@ export class CastMenu {
             this._caster.setMode(mode);
     }
 
-    _switchProtocol(protocol) {
+    _choose(choice) {
         this._page = null;
-        if (protocol !== this._caster.chosenProtocol)
-            this._caster.setProtocol(protocol);
+        if (choice !== this._caster.choice)
+            this._caster.choose(choice);
         this.sync();
     }
 

@@ -14,7 +14,8 @@ from pathlib import Path
 import driver
 
 MOTION = ('set', 'org.gnome.desktop.interface', 'enable-animations')
-LIVING = {'device': 'living', 'mode': 'mirror', 'sound': 'tv', 'protocol': 'web'}
+LIVING = {'device': 'living', 'mode': 'mirror', 'sound': 'tv', 'protocol': 'web',
+          'purpose': 'work'}
 
 
 def watch_for_cut_texts(shell):
@@ -62,12 +63,16 @@ def menu(shell):
     shell.screenshot('07-pin')
     shell.set_state('casting', **{**LIVING, 'mode': 'desktop'})
     shell.screenshot('08-desktop')
+    shell.js("T.ext._tile.castMenu._go({name: 'purpose'})")
+    shell.screenshot('08-purpose')
     shell.js("T.ext._tile.castMenu._go({name: 'connection'})")
     shell.screenshot('08-connection')
     shell.js('T.ext._tile.castMenu._go(null)')
+    shell.set_state('casting', suggested='airplay', **{**LIVING, 'mode': 'desktop'})
+    shell.screenshot('08-suggestion')
     shell.set_state('casting', protocol_wanted='airplay', protocol_failed='airplay',
                     protocol_failed_reason='wrong_pin',
-                    **{**LIVING, 'mode': 'desktop'})
+                    **{**LIVING, 'mode': 'desktop', 'purpose': ''})
     shell.screenshot('08-connection-failed')
     shell.set_state('casting', **LIVING)
     shell.setting('show-quality', 'true')
@@ -144,11 +149,13 @@ def main():
         shell.start_engine()
     shell.setting('remembered-tvs',
                   "{'living': ('Living Room TV', 'desktop'), 'silent': ('Bedroom TV', 'mirror')}")
-    shell.setting('protocol', 'web')
+    shell.setting('tv-connections',
+                  "{'living': {'choice': <'web'>, 'ways': <['airplay', 'cast', 'web']>},"
+                  " 'silent': {'ways': <['airplay']>}}")
     shell.setting('cast-app-id', "'0123ABCD'")
     pretend_installed()
     for number, screen in enumerate(
-            ('top', 'bottom', 'connection', 'tv', 'about', 'details', 'legal', 'licences', 'remove'), 17):
+            ('top', 'bottom', 'tv', 'mode', 'connection', 'about', 'details', 'legal', 'licences', 'remove'), 17):
         show_preferences(shell, screen, f'{number}-preferences-{screen}')
     shell.engine.kill()
     shell.kill()

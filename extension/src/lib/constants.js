@@ -9,15 +9,22 @@ export const ENGINE_PATH = '/io/github/dziurka/Screenlob/Engine1';
 export const ENGINE_VERSION = 1;
 
 /**
- * What only newer engines have: changing the protocol during a cast, and
- * telling how far connecting has come. All of it is optional.
+ * What only newer engines have: a purpose instead of a protocol, changing both
+ * during a cast, and telling how far connecting has come. All of it is optional.
  */
 export const SET_PROTOCOL = 'SetProtocol';
+export const SET_PURPOSE = 'SetPurpose';
+export const StartOption = {
+    PURPOSE: 'purpose',
+    PREFER: 'prefer',
+};
 export const StateField = {
-    WANTED: 'protocol_wanted',
     FAILED: 'protocol_failed',
     FAILED_REASON: 'protocol_failed_reason',
     STEP: 'step',
+    PURPOSE: 'purpose',
+    PURPOSE_FAILED: 'purpose_failed',
+    SUGGESTED: 'suggested',
 };
 
 /** Where install.sh puts the engine, its licences and the script that removes it all. */
@@ -28,6 +35,12 @@ export const Mode = {
     DESKTOP: 'desktop',
     MIRROR: 'mirror',
     WINDOW: 'window',
+};
+
+/** What the user casts for. The engine picks the protocol that suits it. */
+export const Purpose = {
+    WORK: 'work',
+    FILM: 'film',
 };
 
 /** Stored for a TV instead of a mode: known, but ask on every click. */

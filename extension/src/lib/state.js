@@ -22,9 +22,13 @@ export function parseState(raw) {
         mode: text(raw?.mode),
         sound: text(raw?.sound),
         protocol: text(raw?.protocol),
-        // The last one asked for, even if it did not work; empty for automatic.
-        protocolWanted: text(raw?.[StateField.WANTED]),
+        // Empty when the user has chosen the protocol.
+        purpose: text(raw?.[StateField.PURPOSE]),
         // The one that did not work, so the engine went back to the old one.
+        purposeFailed: text(raw?.[StateField.PURPOSE_FAILED]),
+        // Another protocol that could do better, or empty.
+        suggested: text(raw?.[StateField.SUGGESTED]),
+        // The same for a protocol; after a purpose, the last one it tried.
         protocolFailed: text(raw?.[StateField.FAILED]),
         protocolFailedReason: text(raw?.[StateField.FAILED_REASON]),
         step: text(raw?.[StateField.STEP]),

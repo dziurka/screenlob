@@ -7,6 +7,8 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {moveOldChoice} from './lib/connections.js';
+import {rememberedTvs} from './lib/memory.js';
 import {aboutGroup} from './prefs/about.js';
 import {advancedGroup} from './prefs/advanced.js';
 import {desktopGroup} from './prefs/desktop.js';
@@ -19,6 +21,7 @@ export default class ScreenlobPreferences extends ExtensionPreferences {
             .add_search_path(this.dir.get_child('icons').get_path());
 
         const settings = this.getSettings();
+        moveOldChoice(settings, rememberedTvs(settings).map(tv => tv.id));
         const tvs = new RememberedTvs(settings);
 
         const page = new Adw.PreferencesPage();

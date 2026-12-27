@@ -4,8 +4,8 @@
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {CheckBox} from 'resource:///org/gnome/shell/ui/checkBox.js';
 
+import {isPurpose, purposeChoices, wayChoices} from '../../lib/connections.js';
 import {Mode} from '../../lib/constants.js';
-import {protocolChoices} from '../../lib/protocols.js';
 import {openWindows} from '../../lib/windows.js';
 import {chosenIcon, modeIcon, windowIcon} from '../icons.js';
 import {modeName} from '../texts.js';
@@ -66,23 +66,60 @@ export class WindowView extends View {
     }
 }
 
-/** Only for the cast that is running; the preferences are for all of them. */
+/** What the running cast is for. The engine picks the connection that suits it. */
+export class PurposeView extends View {
+    /** @param {object} callbacks - onPick(purpose), onManual() and onBack() */
+    constructor(caster, {onPick, onManual, onBack}) {
+        super();
+        this._caster = caster;
+        this._rows = new Map();
+
+        for (const [purpose, name, description] of purposeChoices(_)) {
+            this._rows.set(purpose, new Row({
+                icon: chosenIcon(),
+                title: name,
+                subtitle: description,
+                onClick: () => onPick(purpose),
+            }));
+        }
+        this._manual = new Row({
+            icon: chosenIcon(),
+            // Translators: Next to “Work” and “Film”: the user decides how to connect
+            title: _('Manual'),
+            subtitle: _('Choose the connection yourself'),
+            onClick: onManual,
+        });
+        [...this._rows.values(), this._manual].forEach(row => this.addMenuItem(row));
+
+        this.add(button(_('Back'), onBack));
+        this.update();
+    }
+
+    update() {
+        const {choice} = this._caster;
+        this._rows.forEach((row, purpose) => row.setChosen(purpose === choice));
+        this._manual.setChosen(!isPurpose(choice));
+    }
+}
+
+/** The ways to reach the TV that is casting. */
 export class ConnectionView extends View {
-    /** @param {object} callbacks - onPick(protocol) and onBack() */
+    /** @param {object} callbacks - onPick(way) and onBack() */
     constructor(caster, {onPick, onBack}) {
         super();
         this._caster = caster;
         this._rows = new Map();
 
-        for (const [protocol, name, description] of protocolChoices(_)) {
+        this.add(paragraph(_('Same TV, another way to send the picture.')));
+        for (const [way, name, description] of wayChoices(_)) {
             const row = new Row({
                 icon: chosenIcon(),
                 title: name,
                 subtitle: description,
-                onClick: () => onPick(protocol),
+                onClick: () => onPick(way),
             });
             this.addMenuItem(row);
-            this._rows.set(protocol, row);
+            this._rows.set(way, row);
         }
 
         this.add(button(_('Back'), onBack));
@@ -90,10 +127,10 @@ export class ConnectionView extends View {
     }
 
     update() {
-        const {currentTv, chosenProtocol} = this._caster;
-        for (const [protocol, row] of this._rows) {
-            row.visible = protocol === '' || !!currentTv?.protocols[protocol];
-            row.setChosen(protocol === chosenProtocol);
+        const {choice, ways} = this._caster;
+        for (const [way, row] of this._rows) {
+            row.visible = ways.includes(way);
+            row.setChosen(way === choice);
         }
     }
 }

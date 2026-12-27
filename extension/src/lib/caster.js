@@ -5,9 +5,12 @@ import GLib from 'gi://GLib';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
-import {ASK, Mode} from './constants.js';
+import {
+    choiceInForce, connectionOf, isPurpose, moveOldChoice, noteConnection,
+} from './connections.js';
+import {ASK, Mode, StartOption} from './constants.js';
 import {Engine} from './engine.js';
-import {rememberedMode, rememberTv} from './memory.js';
+import {rememberedMode, rememberedTvs, rememberTv} from './memory.js';
 import {chosenReceiver} from './receiver.js';
 import {isActive} from './state.js';
 import {primaryConnector, windowExists} from './windows.js';
@@ -27,7 +30,13 @@ export class Caster extends EventEmitter {
         // A running cast is being moved to another protocol.
         this.switching = false;
         this._wasCasting = false;
-        this._protocolBefore = '';
+        // Asked for during this cast and not in force yet: {id, choice, tried}.
+        this._pending = null;
+        // The suggestion that was taken / turned down during this cast.
+        this._tried = null;
+        this._kept = '';
+        moveOldChoice(settings,
+            [...rememberedTvs(settings).map(tv => tv.id), this._lastCast().id]);
 
         this.engine.connectObject(
             'changed', () => this._onEngineChanged(),
@@ -90,10 +99,9 @@ export class Caster extends EventEmitter {
         const options = {
             ...this._modeOptions(mode, windowId),
             sound: s(this._settings.get_string('sound')),
-            ...this._advancedOptions(tv),
+            ...this._pictureOptions(),
         };
-        this._noteLastCast(tv, options);
-        return this._ask(this.engine.start(tv.id, options));
+        return this._start(tv, options);
     }
 
     /** The last cast once more, with the same options, if the TV is there. */
@@ -102,11 +110,16 @@ export class Caster extends EventEmitter {
         const tv = this.findTv(id);
         if (!tv)
             return false;
-        // Another app may have been chosen because this one did not work.
-        const {receiver: _old, ...others} = options;
-        const now = {...others, ...this._receiverOption()};
-        this._noteLastCast(tv, now);
-        return this._ask(this.engine.start(id, now));
+        return this._start(tv, options);
+    }
+
+    /** The app and the connection may have been changed since these options. */
+    _start(tv, options) {
+        this._noteWays(tv);
+        const {receiver: _old, protocol: _older, ...kept} = options;
+        const noted = {...kept, ...this._receiverOption()};
+        this._noteLastCast(tv, noted);
+        return this._ask(this.engine.start(tv.id, {...noted, ...this._connectionOptions(tv)}));
     }
 
     /** Whether the TV of the last cast is there to be started once more. */
@@ -126,8 +139,8 @@ export class Caster extends EventEmitter {
         const tv = this.currentTv;
         const accepted = await this._ask(this.engine.setMode(options));
         if (accepted) {
-            const {sound, protocol, receiver, resolution, bitrate} = this._lastCast().options;
-            const kept = Object.entries({sound, protocol, receiver, resolution, bitrate})
+            const {sound, receiver, resolution, bitrate} = this._lastCast().options;
+            const kept = Object.entries({sound, receiver, resolution, bitrate})
                 .filter(([, value]) => value);
             this._noteLastCast(tv, {...Object.fromEntries(kept), ...options});
         }
@@ -142,23 +155,58 @@ export class Caster extends EventEmitter {
         return accepted;
     }
 
-    /** For this cast only: the preferences stay as they are. */
-    async setProtocol(protocol) {
-        const tv = this.currentTv;
-        const before = this._lastCast().options.protocol?.unpack() ?? '';
-        this._protocolBefore = before;
-        // Noted first: the news that it failed can come before the answer.
-        this._noteProtocol(tv, protocol);
-        const accepted = await this._ask(this.engine.setProtocol(protocol));
-        if (!accepted)
-            this._noteProtocol(tv, before);
+    /**
+     * Changes the purpose or the way of the running cast. It is remembered for
+     * this TV once the picture has arrived.
+     *
+     * @param {string} choice - see connections.js
+     * @param {string} tried - for a purpose: the way to try first
+     */
+    async choose(choice, tried = '') {
+        const {id} = this.currentTv;
+        const pending = {id, choice, tried};
+        // Noted first: the news can come before the answer.
+        this._pending = pending;
+        const accepted = await this._ask(isPurpose(choice)
+            ? this.engine.setPurpose(choice, tried || this._preferred(this.currentTv, choice))
+            : this.engine.setProtocol(choice));
+        if (!accepted && this._pending === pending)
+            this._pending = null;
         return accepted;
     }
 
-    /** The choice in force, empty for automatic: not one that did not work. */
-    get chosenProtocol() {
-        const {protocol, protocolWanted} = this.state;
-        return protocolWanted && protocol ? protocol : protocolWanted;
+    /** What is in force now: a purpose, or the way the user has chosen. */
+    get choice() {
+        return this.state.purpose || this.state.protocol;
+    }
+
+    /** The ways to reach the TV that is casting. */
+    get ways() {
+        return this._waysTo(this.currentTv);
+    }
+
+    /** With one way there is nothing to choose. */
+    get hasChoice() {
+        return this.engine.knowsPurposes && this.ways.length > 1;
+    }
+
+    /** A way that may do better than the one in use, or empty. */
+    get suggestion() {
+        const {state, purpose, protocol, suggested} = this.state;
+        const useful = state === 'casting' && this.hasChoice &&
+            suggested !== protocol && this.ways.includes(suggested);
+        return useful && this._kept !== `${purpose} ${suggested}` ? suggested : '';
+    }
+
+    trySuggestion() {
+        const {purpose, suggested} = this.state;
+        return purpose ? this.choose(purpose, suggested) : this.choose(suggested);
+    }
+
+    /** Says no more about it until the next cast. */
+    keepConnection() {
+        this._kept = `${this.state.purpose} ${this.state.suggested}`;
+        this.emit('changed');
     }
 
     /** Leaves the question for a PIN: back to the old protocol, if there is one. */
@@ -194,24 +242,91 @@ export class Caster extends EventEmitter {
     }
 
     _onEngineChanged() {
-        const {state, protocolFailed} = this.state;
+        const {state} = this.state;
+        const switched = this.switching && state === 'casting';
         if (state === 'connecting' || state === 'needs_pin')
             this.switching ||= this._wasCasting;
         else
             this.switching = false;
         this._wasCasting = state === 'casting';
 
-        // Back on the old way, so starting again must not try the other one.
-        if (protocolFailed && this._lastCast().options.protocol?.unpack() === protocolFailed)
-            this._noteProtocol(this.currentTv, this._protocolBefore);
+        this._settle(switched);
+        for (const {id} of rememberedTvs(this._settings)) {
+            const tv = this.findTv(id);
+            if (tv)
+                this._noteWays(tv);
+        }
         this.emit('changed');
     }
 
-    _noteProtocol(tv, protocol) {
-        const {protocol: _old, ...options} = this._lastCast().options;
-        if (protocol)
-            options.protocol = s(protocol);
-        this._noteLastCast(tv, options);
+    /**
+     * Remembers a choice that has worked, and drops one that has not.
+     *
+     * @param {boolean} switched - the engine has just finished a change
+     */
+    _settle(switched) {
+        if (!this.active) {
+            this._pending = this._tried = null;
+            this._kept = '';
+        }
+        if (!this._pending || this.state.state !== 'casting')
+            return;
+
+        const {id, choice, tried} = this._pending;
+        const works = this.choice === choice && (!tried || this.state.protocol === tried);
+        if (works) {
+            this._pending = null;
+            this._rememberChoice(id, choice, tried);
+        } else if (switched) {
+            this._pending = null;
+            // Not again in the same cast.
+            if (tried)
+                this._kept = `${choice} ${tried}`;
+        }
+    }
+
+    _rememberChoice(id, choice, tried) {
+        const {prefer} = connectionOf(this._settings, id);
+        if (tried) {
+            this._tried = {purpose: choice, way: tried};
+            prefer[choice] = tried;
+        } else if (this._tried && !isPurpose(choice) && choice !== this._tried.way) {
+            // Tried, and left again.
+            delete prefer[this._tried.purpose];
+            this._tried = null;
+        }
+        noteConnection(this._settings, id, {choice, prefer});
+    }
+
+    /** The ways to a TV, also when it is not there at the moment. */
+    _waysTo(tv) {
+        const ways = Object.keys(tv?.protocols ?? {});
+        return ways.length || !tv ? ways : connectionOf(this._settings, tv.id).ways;
+    }
+
+    _noteWays(tv) {
+        const ways = Object.keys(tv.protocols).sort();
+        if (ways.length && ways.join() !== connectionOf(this._settings, tv.id).ways.join())
+            noteConnection(this._settings, tv.id, {ways});
+    }
+
+    _preferred(tv, purpose) {
+        const way = connectionOf(this._settings, tv.id).prefer[purpose];
+        return this._waysTo(tv).includes(way) ? way : '';
+    }
+
+    _connectionOptions(tv) {
+        const choice = choiceInForce(
+            {...connectionOf(this._settings, tv.id), ways: this._waysTo(tv)});
+        if (!isPurpose(choice))
+            return {protocol: s(choice)};
+        if (!this.engine.knowsPurposes)
+            return {};
+        const prefer = this._preferred(tv, choice);
+        return {
+            [StartOption.PURPOSE]: s(choice),
+            ...prefer ? {[StartOption.PREFER]: s(prefer)} : {},
+        };
     }
 
     async _ask(call) {
@@ -239,12 +354,8 @@ export class Caster extends EventEmitter {
         return receiver ? {receiver: s(receiver)} : {};
     }
 
-    _advancedOptions(tv) {
-        const options = this._receiverOption();
-        // A TV that lacks the preferred protocol falls back to automatic.
-        const protocol = this._settings.get_string('protocol');
-        if (protocol && tv.protocols[protocol])
-            options.protocol = s(protocol);
+    _pictureOptions() {
+        const options = {};
         const resolution = this._settings.get_string('resolution');
         if (resolution)
             options.resolution = s(resolution);

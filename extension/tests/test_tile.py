@@ -55,7 +55,7 @@ def test_name_stays_while_casting(shell):
     shell.hide_tvs('living')
     assert shell.js('T.tile()')[1:] == ['Living Room TV', True]
     shell.click('Stop Casting')
-    shell.see('Cast to a TV')
+    shell.see('Choose a TV')
     assert shell.js('T.tile()') == OFF
 
 

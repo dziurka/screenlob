@@ -176,6 +176,25 @@ class Shell:
         self.js('T.press()')
         time.sleep(0.25)
 
+    def stop_casting(self):
+        self.click('Stop Casting')
+        # The casting screen has the name of the TV too, so do not click it there.
+        self.see('Choose a TV')
+
+    def casting(self):
+        self.wait(lambda: self.js('T.ext._caster.state.state') == 'casting', 'the picture')
+
+    def connection(self, tv):
+        """What is remembered about reaching a TV, as JSON."""
+        return self.js("JSON.stringify(T.ext._caster._settings.get_value('tv-connections')"
+                       f".recursiveUnpack()['{tv}'])")
+
+    def pick(self, now, way):
+        """Chooses a connection by hand."""
+        self.click(now)
+        self.click('Manual')
+        self.click(way)
+
     def open_menu(self):
         # In two steps, as by hand: GNOME warns when a tile has no place yet.
         self.js('T.qs.menu.open()')
@@ -264,7 +283,8 @@ class Shell:
         bad = re.compile(r'screenlob|JS ERROR|CRITICAL|already disposed|'
                          r'St-WARNING|Clutter-WARNING', re.I)
         return [line for line in self.log_path.read_text().splitlines()
-                if bad.search(line) and
+                # The folder of the test may have our name too.
+                if bad.search(line.replace(str(DIR), '')) and
                 not any(text in line for text in (*NOT_OURS, *expected))]
 
 
