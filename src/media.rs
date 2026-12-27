@@ -260,6 +260,7 @@ impl Sound {
 
 impl Drop for Sound {
     fn drop(&mut self) {
+        debug!("ending the sound");
         let _ = self.pipeline.set_state(gst::State::Null);
     }
 }
@@ -379,6 +380,7 @@ impl Pipeline {
 
 impl Drop for Pipeline {
     fn drop(&mut self) {
+        debug!("ending the picture");
         let _ = self.pipeline.set_state(gst::State::Null);
     }
 }

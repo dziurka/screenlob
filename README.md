@@ -26,7 +26,7 @@ On the S90F (2026-12-23) the page opens and takes only VP8 over WebRTC. The curs
 
 The page also reports every picture that is on the screen. If they come 45 ms later than at best, new ones are skipped before encoding. With a browser that was paused for 14 of every 24 ms, the delay stayed near 80 ms, where it had grown to 3.9 s in 7 s.
 
-To open the page, the TV runs [DashCast](https://github.com/madmod/dashcast), a public Cast app kept by volunteers. It learns the address of our page. The engine answers only the TV, and only to an address with a random code. Our own app, which needs none of this, is ready in `receiver/` and waits to be registered with Google; see [docs/receiver.md](docs/receiver.md).
+To open the page, the TV runs our own Cast app, whose page is in `receiver/`. It talks with the engine over the Cast connection, so the engine opens no port. Until Google has published the app, it starts only on TVs that are registered for testing; see [docs/receiver.md](docs/receiver.md). With `--receiver dashcast` the TV runs [DashCast](https://github.com/madmod/dashcast) instead, a public Cast app kept by volunteers. It learns the address of our page, which the engine then serves itself, only to the TV and only at an address with a random code.
 
 Both `cast --audio` and `web` (unless `--no-sound`) play the sound on the TV instead of the computer. For that they add an output to the sound settings and choose it; the previous choice comes back at the end, also after a crash.
 

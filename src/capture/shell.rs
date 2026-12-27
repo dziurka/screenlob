@@ -118,6 +118,14 @@ impl Stream {
         self.node
     }
 
+    /// Ends the recording even if GNOME Shell does not answer now: it ends what belongs to
+    /// a connection that is gone.
+    pub fn abandon(&self) {
+        if let Err(e) = self.session.connection().clone().close() {
+            warn!("cannot leave the session bus: {e}");
+        }
+    }
+
     pub fn closed(&self) -> bool {
         self.closed.load(Ordering::Relaxed)
     }
@@ -315,6 +323,7 @@ fn put(areas: &mut [Area], new: usize, anchor: usize, place: Place) -> bool {
 
 impl Drop for Stream {
     fn drop(&mut self) {
+        debug!("ending the recording");
         // Also ends the thread that waits for the end.
         let _ = self.session.call::<_, _, ()>("Stop", &());
         // GNOME ends other recordings when it takes a monitor away, which it does a little

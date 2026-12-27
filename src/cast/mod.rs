@@ -25,8 +25,9 @@ const NS_RECEIVER: &str = "urn:x-cast:com.google.cast.receiver";
 const NS_WEBRTC: &str = "urn:x-cast:com.google.cast.webrtc";
 const MIRRORING_APP: &str = "0F5096E8";
 /// The ID that Google gave to our own receiver app, whose page is in `receiver/`. This is the
-/// only place to put it. Empty until the app is registered; DashCast does the work then.
-const RECEIVER_APP: &str = "";
+/// only place to put it. Until Google has published the app, it starts only on devices that are
+/// registered for testing.
+const RECEIVER_APP: &str = "5FB39F59";
 /// What the page and we say goes under this name. `receiver/receiver.js` has it too.
 const NS_OURS: &str = "urn:x-cast:io.github.dziurka.screenlob";
 /// DashCast, a public receiver app that opens any web page. Run by volunteers:
@@ -102,7 +103,7 @@ pub fn discover(wait: Duration) -> Result<Vec<Device>> {
 pub enum Receiver {
     /// Our own, by its ID.
     Ours(String),
-    /// Has to be asked for once ours has an ID.
+    /// Only if asked for, in case ours does not work.
     DashCast,
 }
 
@@ -126,7 +127,7 @@ impl std::str::FromStr for Receiver {
 
     fn from_str(name: &str) -> Result<Self> {
         let name = if name.is_empty() { RECEIVER_APP } else { name };
-        if name.is_empty() || name.eq_ignore_ascii_case("dashcast") {
+        if name.eq_ignore_ascii_case("dashcast") {
             return Ok(Self::DashCast);
         }
         let is_id = name.len() == 8 && name.bytes().all(|b| b.is_ascii_alphanumeric());
@@ -613,6 +614,7 @@ mod tests {
             parse("ab12cd34").unwrap(),
             Receiver::Ours("AB12CD34".into())
         );
+        assert_eq!(parse("").unwrap(), Receiver::Ours(RECEIVER_APP.into()));
         assert_eq!(parse("DashCast").unwrap(), Receiver::DashCast);
         for bad in ["AB12", "AB12CD3!", "https://example.org"] {
             assert!(parse(bad).is_err(), "{bad}");

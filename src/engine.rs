@@ -762,6 +762,44 @@ struct Picture {
     settings: VideoSettings,
 }
 
+/// How long GStreamer, PipeWire and GNOME Shell together may take to end something. They have
+/// been seen to hang on a busy computer, and nobody could stop casting then.
+const ENDING: Duration = Duration::from_secs(4);
+
+/// Runs it in a thread of its own, and returns whether it was done in time.
+fn in_time(limit: Duration, work: impl FnOnce() + Send + 'static) -> bool {
+    let (done, wait) = channel();
+    std::thread::spawn(move || {
+        work();
+        let _ = done.send(());
+    });
+    wait.recv_timeout(limit) != Err(RecvTimeoutError::Timeout)
+}
+
+impl Picture {
+    /// Ends what makes the picture, and leaves the capture as it is.
+    fn into_capture(self) -> Arc<Capture> {
+        let Self {
+            pipeline, capture, ..
+        } = self;
+        if !in_time(ENDING, move || drop(pipeline)) {
+            warn!("the old picture does not end");
+        }
+        capture
+    }
+
+    fn end(self) {
+        let capture = Arc::downgrade(&self.capture);
+        in_time(ENDING, move || drop(self));
+        // Still there if this hangs, or if an earlier picture of the same capture does.
+        let Some(capture) = capture.upgrade() else {
+            return;
+        };
+        warn!("the picture does not end, so its capture is taken away");
+        in_time(Duration::from_secs(1), move || capture.abandon());
+    }
+}
+
 struct Cast<'a> {
     status: Status,
     wants_sound: bool,
@@ -799,7 +837,7 @@ impl Cast<'_> {
         self.link = Some(link);
         if self.picture.as_ref().is_none_or(|p| p.settings != settings) {
             let capture = match self.picture.take() {
-                Some(picture) => picture.capture,
+                Some(picture) => picture.into_capture(),
                 None => self.capture()?,
             };
             self.start(capture, settings)?;
@@ -835,7 +873,11 @@ impl Cast<'_> {
         }
         self.status.source = source;
         // The old picture has to go first, and its virtual monitor with it.
-        let settings = self.picture.take().map(|p| p.settings);
+        let settings = self.picture.take().map(|picture| {
+            let settings = picture.settings.clone();
+            picture.end();
+            settings
+        });
         if let Some(settings) = settings {
             let capture = self.capture()?;
             self.start(capture, settings)?;
@@ -906,7 +948,9 @@ pub fn run(
     };
     info!("stopped: {why} {detail}");
     // The user should not have to wait for the TV to say goodbye.
-    cast.picture = None;
+    if let Some(picture) = cast.picture.take() {
+        picture.end();
+    }
     cast.stage(Stage::Stopped(why, detail));
     cast.relay.set(None);
     cast.link = None;
@@ -1169,6 +1213,13 @@ mod tests {
         tv.airplay = None;
         assert_eq!(film.candidates(&tv), [Web, Cast]);
         assert!(by_hand.candidates(&tv).is_empty());
+    }
+
+    #[test]
+    fn nothing_waits_for_what_hangs() {
+        assert!(in_time(Duration::from_secs(5), || {}));
+        let hang = || std::thread::sleep(Duration::from_secs(5));
+        assert!(!in_time(Duration::from_millis(20), hang));
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 `receiver/` is what a Cast device opens when Screenlob starts on it: `index.html`, `receiver.js` and `player.js`, static files that show the name and then the picture. Google keeps a list of such apps. An app has an ID, and the ID stands for the address of the page.
 
-Until there is an ID, DashCast opens a page that the engine serves itself. To use our own app, put the ID in `RECEIVER_APP` in `src/cast/mod.rs`. Without building, a program on the bus can pass `receiver` in the options of `Start`, and on the command line there is `--receiver`, or `SCREENLOB_RECEIVER`. Each takes an ID, or `dashcast`. Once there is a built-in ID, DashCast is only used when asked for.
+Ours is `RECEIVER_APP` in `src/cast/mod.rs`, and the engine uses it unless told otherwise. Until Google has published it, it starts only on TVs that are registered for testing. DashCast is another way, for when ours does not work: that app opens a page that the engine serves itself. A program on the bus can choose with `receiver` in the options of `Start`, and on the command line there is `--receiver`, or `SCREENLOB_RECEIVER`. Each takes an ID, or `dashcast`.
 
 ## How it works
 

@@ -121,6 +121,13 @@ impl Capture {
         }
     }
 
+    /// For when dropping it takes too long.
+    pub fn abandon(&self) {
+        if let Input::Shell(stream) = &self.input {
+            stream.abandon();
+        }
+    }
+
     pub fn window_exists(id: u64) -> bool {
         shell::has_window(id)
     }
