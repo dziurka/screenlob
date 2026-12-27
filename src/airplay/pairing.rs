@@ -16,7 +16,7 @@ use num_bigint::BigUint;
 use serde::{Deserialize, Serialize};
 
 use crate::NAME;
-use crate::moonlight::{hex, unhex};
+use crate::hex;
 
 mod tag {
     pub const METHOD: u8 = 0;
@@ -223,12 +223,17 @@ impl Srp {
     }
 }
 
-/// Pairs with a PIN. `pin` is called once the TV shows it.
-pub fn pair(tv: &mut impl Post, pin: impl FnOnce() -> Result<String>) -> Result<Credentials> {
-    let mut id = hex(&rand::random::<[u8; 16]>()).to_uppercase();
+pub fn uuid() -> String {
+    let mut id = hex::encode(&rand::random::<[u8; 16]>()).to_uppercase();
     for at in [20, 16, 12, 8] {
         id.insert(at, '-');
     }
+    id
+}
+
+/// Pairs with a PIN. `pin` is called once the TV shows it.
+pub fn pair(tv: &mut impl Post, pin: impl FnOnce() -> Result<String>) -> Result<Credentials> {
+    let id = uuid();
     tv.post("/pair-pin-start", &id, &[])?;
     let first = encode(&[(tag::METHOD, &[0]), (tag::STATE, &[1])]);
     let mut answer = decode(&tv.post("/pair-setup", &id, &first)?)?;
@@ -291,8 +296,8 @@ pub fn pair(tv: &mut impl Post, pin: impl FnOnce() -> Result<String>) -> Result<
     )?;
     Ok(Credentials {
         id,
-        secret: hex(&seed),
-        tv_public: hex(&tv_public),
+        secret: hex::encode(&seed),
+        tv_public: hex::encode(&tv_public),
     })
 }
 
@@ -319,12 +324,12 @@ pub fn connect(tv: &mut impl Post, saved: &Credentials) -> Result<[u8; 32]> {
     let mut about_tv = decode(&open(&key, b"PV-Msg02", sealed)?)?;
     let tv_id = take(&mut about_tv, tag::IDENTIFIER)?;
     verify(
-        &unhex(&saved.tv_public).context("saved keys are damaged")?,
+        &hex::decode(&saved.tv_public).context("saved keys are damaged")?,
         &[&theirs[..], &tv_id, public.as_ref()].concat(),
         &take(&mut about_tv, tag::SIGNATURE)?,
     )?;
 
-    let secret = unhex(&saved.secret).context("saved keys are damaged")?;
+    let secret = hex::decode(&saved.secret).context("saved keys are damaged")?;
     let signature = Ed25519KeyPair::from_seed_unchecked(&secret)?
         .sign(&[public.as_ref(), saved.id.as_bytes(), &theirs].concat());
     let about_us = encode(&[

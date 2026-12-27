@@ -21,8 +21,9 @@ use rustls::{
 use tracing::{debug, info, warn};
 use x509_parser::prelude::{FromDer, X509Certificate};
 
-use super::identity::{Identity, Pairing, fingerprint, hex, unhex};
+use super::identity::{Identity, Pairing, fingerprint};
 use super::{AUDIO, Event, HTTP, HTTPS, RTSP, Session, Shared, lock};
+use crate::hex;
 
 const APP: u32 = 1;
 const PIN_TIMEOUT: Duration = Duration::from_secs(120);
@@ -282,14 +283,18 @@ impl Call<'_> {
     }
 
     fn bytes(&self, name: &str) -> Result<Vec<u8>> {
-        unhex(self.parameter(name)?).with_context(|| format!("bad {name}"))
+        hex::decode(self.parameter(name)?).with_context(|| format!("bad {name}"))
     }
 }
 
 fn pair(call: &Call) -> Result<String> {
     let shared = call.shared;
-    let step =
-        |field: &str, value: &[u8]| format!("<paired>1</paired><{field}>{}</{field}>", hex(value));
+    let step = |field: &str, value: &[u8]| {
+        format!(
+            "<paired>1</paired><{field}>{}</{field}>",
+            hex::encode(value)
+        )
+    };
     let running = "no pairing under way";
     if call.parameters.get("phrase").map(String::as_str) == Some("getservercert") {
         let pairing = Pairing::new(&call.bytes("clientcert")?, call.bytes("salt")?)?;

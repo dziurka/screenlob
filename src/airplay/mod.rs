@@ -20,7 +20,7 @@ use std::net::{IpAddr, Shutdown, SocketAddr, TcpStream, UdpSocket};
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
@@ -29,9 +29,11 @@ use plist::{Dictionary, Value};
 use tracing::{debug, info, warn};
 
 use crate::media::{EncodedFrame, FrameSink, Kind, SoundFormat, nal_kind, nal_units, now_ns};
+use crate::sync::lock;
+use crate::{ntp, state};
 use appletv::AppleTv;
 use control::{Answered, Control};
-use pairing::{Credentials, cipher, derive};
+use pairing::{Credentials, cipher, derive, uuid};
 
 pub use pairing::{Refused, Stranger};
 
@@ -62,10 +64,6 @@ impl std::fmt::Display for Unsupported {
 }
 
 impl std::error::Error for Unsupported {}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
 
 #[derive(Debug, Clone)]
 pub struct Device {
@@ -156,9 +154,7 @@ fn dial(addr: SocketAddr) -> Result<Control> {
 }
 
 fn path() -> Result<PathBuf> {
-    Ok(crate::capture::state_dir()
-        .context("no home directory")?
-        .join("airplay.json"))
+    state::path("airplay.json")
 }
 
 fn paired() -> Result<BTreeMap<String, Credentials>> {
@@ -222,7 +218,7 @@ impl Tv {
         let saved = pairing::pair(&mut control, pin)?;
         info!("paired with the TV");
         all.insert(id, saved.clone());
-        crate::capture::save_secret(&path()?, &serde_json::to_vec_pretty(&all)?)?;
+        state::save(&path()?, &serde_json::to_vec_pretty(&all)?)?;
         Ok(Self {
             addr,
             saved,
@@ -230,9 +226,7 @@ impl Tv {
             features,
         })
     }
-}
 
-impl Tv {
     /// Tells in the log what may be behind it when the TV turns a session down.
     fn explain(&self, error: anyhow::Error) -> anyhow::Error {
         if !error.is::<Answered>() || !has(self.features, FAIRPLAY) {
@@ -274,15 +268,6 @@ fn stream_port(answer: &Dictionary, name: &str) -> Option<u16> {
         .find_map(|s| port(s, name))
 }
 
-/// Seconds from the start of NTP's time to that of ours.
-const SINCE_1900: u64 = 2_208_988_800;
-
-/// Time as NTP writes it: seconds and their fraction, 32 bits each.
-fn ntp(ns: u64) -> u64 {
-    let fraction = ((ns % 1_000_000_000) << 32) / 1_000_000_000;
-    (ns / 1_000_000_000 + SINCE_1900) << 32 | fraction
-}
-
 /// Tells the TV what time it is here.
 fn time_reply(request: &[u8], now: u64) -> Option<[u8; 32]> {
     let mut reply: [u8; 32] = request.get(..32)?.try_into().ok()?;
@@ -291,8 +276,8 @@ fn time_reply(request: &[u8], now: u64) -> Option<[u8; 32]> {
     }
     reply[1] = 0xd3;
     reply.copy_within(24..32, 8);
-    reply[16..24].copy_from_slice(&ntp(now).to_be_bytes());
-    reply[24..32].copy_from_slice(&ntp(now).to_be_bytes());
+    reply[16..24].copy_from_slice(&ntp::timestamp(now).to_be_bytes());
+    reply[24..32].copy_from_slice(&ntp::timestamp(now).to_be_bytes());
     Some(reply)
 }
 
@@ -370,7 +355,7 @@ impl Session {
             ask[..2].copy_from_slice(&[0x80, 0xd2]);
             for n in 1..=3u8 {
                 ask[3] = n;
-                ask[24..].copy_from_slice(&ntp(now_ns()).to_be_bytes());
+                ask[24..].copy_from_slice(&ntp::timestamp(now_ns()).to_be_bytes());
                 clock.send_to(&ask, (tv.addr.ip(), port))?;
             }
         }
@@ -572,14 +557,6 @@ impl Drop for Guard {
     }
 }
 
-fn uuid() -> String {
-    let mut id = crate::moonlight::hex(&rand::random::<[u8; 16]>()).to_uppercase();
-    for at in [20, 16, 12, 8] {
-        id.insert(at, '-');
-    }
-    id
-}
-
 fn tell_time(socket: Arc<UdpSocket>, over: Arc<AtomicBool>) {
     std::thread::spawn(move || {
         let _ = socket.set_read_timeout(Some(Duration::from_millis(200)));
@@ -677,9 +654,9 @@ impl Stream {
                 .find(|u| nal_kind(u) == kind)
                 .map(<[u8]>::to_vec)
         };
-        let mut time = ntp(frame.captured + lead.as_nanos() as u64);
+        let mut time = ntp::timestamp(frame.captured + lead.as_nanos() as u64);
         if self.plain_time {
-            time -= SINCE_1900 << 32;
+            time -= ntp::SINCE_1900 << 32;
         }
         let time = time.max(self.last_time + 1);
         if let (Some(sps), Some(pps)) = (find(7), find(8)) {
@@ -847,11 +824,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ntp_keeps_the_fraction() {
-        assert_eq!(ntp(1_500_000_000), (2_208_988_801 << 32) | 1 << 31);
-    }
-
-    #[test]
     fn time_is_told_only_to_who_asks() {
         let mut ask = [0; 32];
         ask[..4].copy_from_slice(&[0x80, 0xd2, 0, 7]);
@@ -859,7 +831,7 @@ mod tests {
         let reply = time_reply(&ask, 1_000_000_000).unwrap();
         assert_eq!(reply[..4], [0x80, 0xd3, 0, 7]);
         assert_eq!(reply[8..16], [5; 8]);
-        assert_eq!(reply[24..], ntp(1_000_000_000).to_be_bytes());
+        assert_eq!(reply[24..], ntp::timestamp(1_000_000_000).to_be_bytes());
         ask[1] = 0xd3;
         assert!(time_reply(&ask, 0).is_none());
         assert!(time_reply(&ask[..20], 0).is_none());

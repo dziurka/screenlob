@@ -14,6 +14,8 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 use tracing::{info, warn};
 
+use crate::state;
+
 /// The name PipeWire knows our output by. Our own recording goes by the name of the program,
 /// so it has to be another one.
 pub const OUTPUT: &str = concat!(env!("CARGO_PKG_NAME"), "-output");
@@ -144,9 +146,7 @@ fn exists() -> Result<bool> {
 
 /// Where the user's choice is written down while ours is in its place.
 fn note() -> Result<PathBuf> {
-    Ok(crate::capture::state_dir()
-        .context("no home directory")?
-        .join("sound-before"))
+    state::path("sound-before")
 }
 
 /// Puts back what the user had chosen, unless they have picked something else since.
@@ -193,7 +193,7 @@ impl Speaker {
             std::thread::sleep(Duration::from_millis(20));
         }
         let before = this.before.as_deref().unwrap_or_default();
-        crate::capture::save_secret(&note()?, before.as_bytes())?;
+        state::save(&note()?, before.as_bytes())?;
         let ours = format!("{{\"name\":\"{OUTPUT}\"}}");
         metadata(&["0", CHOSEN, &ours, "Spa:String:JSON"])?;
         if let Err(e) = this.fetch() {
@@ -201,9 +201,7 @@ impl Speaker {
         }
         Ok(this)
     }
-}
 
-impl Speaker {
     /// Moves the programs over that already play and have picked an output for themselves.
     fn fetch(&mut self) -> Result<()> {
         let (ours, stubborn) = stubborn(&everything()?).context("our output is gone")?;

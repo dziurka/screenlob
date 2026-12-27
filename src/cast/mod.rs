@@ -10,6 +10,7 @@ pub mod sender;
 mod wire;
 
 use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
@@ -18,6 +19,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tracing::{info, warn};
 
+use crate::hex;
 use crate::media::{Codec, Kind};
 use channel::{Channel, Incoming};
 use sender::{StreamConfig, Transport};
@@ -184,6 +186,13 @@ pub struct VideoLimits {
     pub max_bitrate: Option<u32>,
 }
 
+/// What the device says it can do.
+pub struct Abilities {
+    pub live_screen: bool,
+    /// Open our page. A TV may say no and still do it, so only starting the app tells for sure.
+    pub page: bool,
+}
+
 pub struct Connection {
     channel: Channel,
     remote: IpAddr,
@@ -209,9 +218,7 @@ impl Connection {
         self.channel.local_addr.ip()
     }
 
-    /// Whether the device can show a live screen, and whether it says that it can open our
-    /// page. A TV may say no and still do it, so only starting the app tells for sure.
-    pub fn abilities(&mut self, receiver: &Receiver) -> Result<(bool, bool)> {
+    pub fn abilities(&mut self, receiver: &Receiver) -> Result<Abilities> {
         let page = receiver.id();
         let reply = self.request(json!({
             "type": "GET_APP_AVAILABILITY",
@@ -220,7 +227,10 @@ impl Connection {
         info!("the device says about its apps: {reply}");
         let has = |app: &str| reply["availability"][app] == "APP_AVAILABLE";
         self.doubtful = !has(page);
-        Ok((has(MIRRORING_APP), has(page)))
+        Ok(Abilities {
+            live_screen: has(MIRRORING_APP),
+            page: has(page),
+        })
     }
 
     pub fn status(&mut self) -> Result<Value> {
@@ -256,12 +266,9 @@ impl Connection {
 
     /// Starts the mirroring app on the device and agrees on the streams.
     pub fn start(self, offer: &Offer) -> Result<(Session, Agreed)> {
-        let mut session = Session {
-            app: self.launch(MIRRORING_APP)?,
-            transport: None,
-        };
-        let agreed = session.negotiate(offer)?;
-        Ok((session, agreed))
+        let app = self.launch(MIRRORING_APP)?;
+        let (transport, agreed) = app.negotiate(offer)?;
+        Ok((Session { app, transport }, agreed))
     }
 
     /// Makes the device open a web page. It stays open until the result is dropped.
@@ -362,6 +369,60 @@ pub struct RunningApp {
 }
 
 impl RunningApp {
+    fn negotiate(&self, offer: &Offer) -> Result<(Arc<Transport>, Agreed)> {
+        let (mut streams, body) = build_offer(offer);
+        let seq = rand::random::<u32>() >> 1;
+        let app = &self.app.transport_id;
+        self.connection.channel.send(
+            app,
+            NS_WEBRTC,
+            &json!({"type": "OFFER", "seqNum": seq, "offer": body}),
+        )?;
+        let answer: Answer = self
+            .connection
+            .wait(REPLY_TIMEOUT * 2, |m| {
+                if m.namespace != NS_WEBRTC || message_type(&m.body) != "ANSWER" {
+                    return Ok(None);
+                }
+                if m.body["result"] != "ok" {
+                    bail!("the device rejected the streams: {}", m.body);
+                }
+                info!("device answered: {}", m.body["answer"]);
+                Ok(Some(serde_json::from_value(m.body["answer"].clone())?))
+            })
+            .context("could not agree on the streams")?;
+
+        let mut codec = None;
+        let mut audio = false;
+        let mut chosen = Vec::new();
+        for (&index, &ssrc) in answer.send_indexes.iter().zip(&answer.ssrcs) {
+            let position = streams
+                .iter()
+                .position(|(i, _)| *i == index)
+                .context("the device chose a stream that was not offered")?;
+            let (_, mut stream) = streams.swap_remove(position);
+            stream.config.receiver_ssrc = ssrc;
+            match stream.codec {
+                Some(c) => codec = Some(c),
+                None => audio = true,
+            }
+            chosen.push(stream.config);
+        }
+        let codec = codec.context("the device accepts none of our video codecs")?;
+        let transport = Arc::new(Transport::start(
+            self.connection.channel.local_addr,
+            SocketAddr::new(self.connection.remote, answer.udp_port),
+            offer.target_delay,
+            chosen,
+        )?);
+        let agreed = Agreed {
+            codec,
+            audio,
+            limits: video_limits(&answer.constraints["video"]),
+        };
+        Ok((transport, agreed))
+    }
+
     /// Ends the app and starts it anew.
     pub fn restart(&mut self) -> Result<()> {
         self.connection.request(json!({
@@ -465,84 +526,22 @@ struct Offered {
 
 pub struct Session {
     app: RunningApp,
-    transport: Option<std::sync::Arc<Transport>>,
+    transport: Arc<Transport>,
 }
 
 impl Session {
-    pub fn transport(&self) -> Option<std::sync::Arc<Transport>> {
+    pub fn transport(&self) -> Arc<Transport> {
         self.transport.clone()
-    }
-
-    fn negotiate(&mut self, offer: &Offer) -> Result<Agreed> {
-        let (mut streams, body) = build_offer(offer);
-        let seq = rand::random::<u32>() >> 1;
-        let app = &self.app.app.transport_id;
-        self.app.connection.channel.send(
-            app,
-            NS_WEBRTC,
-            &json!({"type": "OFFER", "seqNum": seq, "offer": body}),
-        )?;
-        let answer: Answer = self
-            .app
-            .connection
-            .wait(REPLY_TIMEOUT * 2, |m| {
-                if m.namespace != NS_WEBRTC || message_type(&m.body) != "ANSWER" {
-                    return Ok(None);
-                }
-                if m.body["result"] != "ok" {
-                    bail!("the device rejected the streams: {}", m.body);
-                }
-                info!("device answered: {}", m.body["answer"]);
-                Ok(Some(serde_json::from_value(m.body["answer"].clone())?))
-            })
-            .context("could not agree on the streams")?;
-
-        let mut codec = None;
-        let mut audio = false;
-        let mut chosen = Vec::new();
-        for (&index, &ssrc) in answer.send_indexes.iter().zip(&answer.ssrcs) {
-            let position = streams
-                .iter()
-                .position(|(i, _)| *i == index)
-                .context("the device chose a stream that was not offered")?;
-            let (_, mut stream) = streams.swap_remove(position);
-            stream.config.receiver_ssrc = ssrc;
-            match stream.codec {
-                Some(c) => codec = Some(c),
-                None => audio = true,
-            }
-            chosen.push(stream.config);
-        }
-        let codec = codec.context("the device accepts none of our video codecs")?;
-        self.transport = Some(std::sync::Arc::new(Transport::start(
-            self.app.connection.channel.local_addr,
-            SocketAddr::new(self.app.connection.remote, answer.udp_port),
-            offer.target_delay,
-            chosen,
-        )?));
-        Ok(Agreed {
-            codec,
-            audio,
-            limits: video_limits(&answer.constraints["video"]),
-        })
     }
 
     /// Returns an error once the device has ended the session.
     pub fn check(&self) -> Result<()> {
         self.app.check()?;
-        let silence = self
-            .transport
-            .as_ref()
-            .map_or(Duration::ZERO, |t| t.silence());
-        if silence > Duration::from_secs(15) {
+        if self.transport.silence() > Duration::from_secs(15) {
             bail!("the device stopped responding");
         }
         Ok(())
     }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn build_offer(offer: &Offer) -> (Vec<(usize, Offered)>, Value) {
@@ -569,8 +568,8 @@ fn build_offer(offer: &Offer) -> (Vec<(usize, Offered)>, Value) {
             "rtpPayloadType": config.payload_type,
             "ssrc": config.sender_ssrc,
             "targetDelay": offer.target_delay.as_millis() as u64,
-            "aesKey": hex(&config.aes_key),
-            "aesIvMask": hex(&config.aes_iv_mask),
+            "aesKey": hex::encode(&config.aes_key),
+            "aesIvMask": hex::encode(&config.aes_iv_mask),
             "timeBase": format!("1/{clock_rate}"),
             "receiverRtcpEventLog": true,
             "rtpExtensions": ["adaptive_playout_delay"],

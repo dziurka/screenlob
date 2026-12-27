@@ -17,16 +17,15 @@ mod video;
 
 use std::net::{IpAddr, TcpListener, UdpSocket};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
 use mdns_sd::{ServiceDaemon, ServiceInfo};
 use tracing::info;
 
+use crate::sync::lock;
 use identity::Identity;
-#[cfg_attr(not(feature = "airplay"), allow(unused_imports))]
-pub use identity::{hex, unhex};
 pub use video::{PARITY, VideoSender};
 
 const HTTP: u16 = 47989;
@@ -69,11 +68,6 @@ struct Shared {
     pairing: Mutex<Option<identity::Pairing>>,
     events: Sender<Event>,
     video: UdpSocket,
-}
-
-/// A panic in one connection must not take the others down.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub struct Host {

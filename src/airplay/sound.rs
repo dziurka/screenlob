@@ -120,7 +120,7 @@ impl Sound {
                 info!("the sound starts, or goes on after a gap");
             }
             self.control.send_to(
-                &time_packet(first, at, self.delay, ntp(time)),
+                &time_packet(first, at, self.delay, ntp::timestamp(time)),
                 self.control_to,
             )?;
             self.told = at;

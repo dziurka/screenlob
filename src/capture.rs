@@ -5,14 +5,13 @@
 mod shell;
 
 use std::collections::HashMap;
-use std::io::Write;
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::OpenOptionsExt;
-use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::{ObjectPath, OwnedFd, OwnedObjectPath, OwnedValue, Value};
+
+use crate::state;
 
 type Options<'a> = HashMap<&'a str, Value<'a>>;
 
@@ -190,7 +189,7 @@ fn portal(forget: bool) -> Result<Input> {
     const CURSOR_IN_PICTURE: u32 = 2;
     const REMEMBER_UNTIL_REVOKED: u32 = 2;
     let available: u32 = portal.get_property("AvailableSourceTypes")?;
-    let token_path = token_path();
+    let token_path = state::path("portal-token").ok();
     let token = token_path
         .as_ref()
         .filter(|_| !forget)
@@ -227,33 +226,6 @@ fn portal(forget: bool) -> Result<Input> {
         fd,
         _connection: connection.clone(),
     })
-}
-
-fn token_path() -> Option<PathBuf> {
-    Some(state_dir()?.join("portal-token"))
-}
-
-/// Where the program keeps what it has to remember.
-pub fn state_dir() -> Option<PathBuf> {
-    let state = std::env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))?;
-    Some(state.join(crate::ID))
-}
-
-/// Writes a file that only the user can read.
-pub fn save_secret(path: &Path, contents: &[u8]) -> Result<()> {
-    std::fs::create_dir_all(path.parent().context("no parent")?)?;
-    // Written aside first, so a crash cannot damage it.
-    let new = path.with_extension("new");
-    let _ = std::fs::remove_file(&new);
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&new)?
-        .write_all(contents)?;
-    Ok(std::fs::rename(new, path)?)
 }
 
 /// Portal calls answer with a signal on an object whose path is known beforehand, so

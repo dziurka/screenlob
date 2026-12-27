@@ -19,6 +19,8 @@ use tracing::{debug, trace, warn};
 
 use super::wire::{self, Feedback, Nack, RtpPacket};
 use crate::media::{EncodedFrame, FrameSink, Kind, now_ns};
+use crate::ntp;
+use crate::sync::lock;
 
 const MS: u64 = 1_000_000;
 const REPORT_INTERVAL: u64 = 500 * MS;
@@ -29,7 +31,6 @@ const MAX_UNACKED_FRAMES: i64 = 120;
 const BURST_PACKETS: usize = 16;
 const BURST_INTERVAL: u64 = MS;
 const MIN_RESEND_GAP: u64 = 5 * MS;
-const NTP_UNIX_OFFSET: u64 = 2_208_988_800;
 
 pub struct StreamConfig {
     pub kind: Kind,
@@ -243,7 +244,7 @@ impl Drop for Transport {
 
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(|e| e.into_inner())
+        lock(&self.state)
     }
 
     fn delay(&self) -> u64 {
@@ -251,10 +252,7 @@ impl Shared {
     }
 
     fn ntp(&self, now: u64) -> u64 {
-        let unix = self.epoch_unix + (now - self.epoch);
-        let seconds = unix / 1_000_000_000 + NTP_UNIX_OFFSET;
-        let fraction = ((unix % 1_000_000_000) << 32) / 1_000_000_000;
-        seconds << 32 | fraction
+        ntp::timestamp(self.epoch_unix + (now - self.epoch))
     }
 }
 

@@ -5,7 +5,7 @@
 
 use std::net::SocketAddr;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result, bail, ensure};
@@ -19,6 +19,7 @@ use crate::media::{
 use crate::network::Network;
 use crate::page::Page;
 use crate::rate::RateControl;
+use crate::sync::lock;
 use crate::tv::{self, Tv};
 use crate::{airplay, fit, web};
 
@@ -289,10 +290,6 @@ fn nobody_there(error: &anyhow::Error) -> bool {
     causes.any(|e| matches!(e.kind(), HostUnreachable | NetworkUnreachable | TimedOut))
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 /// Gets the frames and hands them to the current connection, if there is one. So capture
 /// can go on while the TV is away.
 #[derive(Default)]
@@ -357,7 +354,7 @@ trait Link: Send {
     /// the TV. The others know just whether the network kept up.
     fn measure(&mut self, pipeline: &Pipeline) -> Measured;
     /// Returns what went wrong, if anything did. Called often.
-    fn check(&mut self, pipeline: &Pipeline) -> Result<()>;
+    fn check(&mut self) -> Result<()>;
 
     /// Shows pictures this long after they were captured from now on. Returns whether that
     /// works without a new connection.
@@ -407,7 +404,7 @@ impl Link for WebLink {
         Measured::new(quality, wanted, bad)
     }
 
-    fn check(&mut self, _: &Pipeline) -> Result<()> {
+    fn check(&mut self) -> Result<()> {
         self.app.check()?;
         if self.server.showing() {
             self.last_shown = Instant::now();
@@ -456,7 +453,7 @@ impl Link for AirplayLink {
         Measured::new(quality, u64::from(fps) + skipped, skipped > 0)
     }
 
-    fn check(&mut self, _: &Pipeline) -> Result<()> {
+    fn check(&mut self) -> Result<()> {
         self.session.check()
     }
 }
@@ -495,7 +492,7 @@ impl Link for CastLink {
         Measured::new(quality, u64::from(stats.frames) + skipped, skipped > 0)
     }
 
-    fn check(&mut self, _: &Pipeline) -> Result<()> {
+    fn check(&mut self) -> Result<()> {
         self.session.check()
     }
 }
@@ -639,7 +636,7 @@ impl Connector {
         };
         let mut connection = Connection::open(addr)?;
         let receiver = &self.options.receiver;
-        if !connection.abilities(receiver)?.1 {
+        if !connection.abilities(receiver)?.page {
             ensure!(!receiver.needs_server(), cast::NoSuchApp);
             info!("the device does not offer our receiver app, trying to start it anyway");
         }
@@ -729,7 +726,7 @@ impl Connector {
         let encoders = Self::encoders(&[Codec::H264, Codec::Hevc])?;
         let mut connection = Connection::open(addr)?;
         ensure!(
-            connection.abilities(&self.options.receiver)?.0,
+            connection.abilities(&self.options.receiver)?.live_screen,
             "the TV cannot show a live screen"
         );
         let (width, height) = self.options.size;
@@ -744,7 +741,7 @@ impl Connector {
             // It can be turned on later.
             audio: true,
         })?;
-        let transport = session.transport().context("no transport")?;
+        let transport = session.transport();
         let encoder = *encoders
             .iter()
             .find(|e| e.codec == agreed.codec)
@@ -1168,7 +1165,7 @@ fn cast_until_stopped(
                     }
                     (cast.report)(&cast.status);
                 }
-                link.check(&picture.pipeline).err()
+                link.check().err()
             }
             _ => None,
         };

@@ -9,13 +9,17 @@ mod capture;
 mod cast;
 mod delay;
 mod engine;
+mod hex;
 mod media;
 mod moonlight;
 mod network;
+mod ntp;
 mod page;
 mod rate;
 mod service;
 mod sound;
+mod state;
+mod sync;
 mod tv;
 mod web;
 
@@ -288,10 +292,10 @@ fn find(device: &str) -> Result<SocketAddr> {
 fn probe(device: &str, receiver: &cast::Receiver) -> Result<()> {
     let mut connection = Connection::open(find(device)?)?;
     println!("connected");
-    let (live, pages) = connection.abilities(receiver)?;
+    let abilities = connection.abilities(receiver)?;
     let word = |yes| if yes { "yes" } else { "no" };
-    println!("live screen mirroring: {}", word(live));
-    println!("says it can open our page: {}", word(pages));
+    println!("live screen mirroring: {}", word(abilities.live_screen));
+    println!("says it can open our page: {}", word(abilities.page));
     println!("status: {}", connection.status()?["status"]);
     Ok(())
 }
@@ -307,7 +311,7 @@ fn cast(args: &CastArgs) -> Result<()> {
         bail!("no working video encoder; install the GStreamer VA or x264 plugin");
     }
     let mut connection = Connection::open(find(&args.device)?)?;
-    if !connection.abilities(&cast::Receiver::DashCast)?.0 {
+    if !connection.abilities(&cast::Receiver::DashCast)?.live_screen {
         bail!("this device cannot show a live screen");
     }
     // Settle what to show first, so the TV does not sit on an empty screen meanwhile.
@@ -321,7 +325,7 @@ fn cast(args: &CastArgs) -> Result<()> {
         target_delay: Duration::from_millis(args.delay.into()),
         audio: args.audio,
     })?;
-    let transport = session.transport().context("no transport")?;
+    let transport = session.transport();
 
     let (width, height) = fit(args.size, agreed.limits.max_size);
     let max_kbps = agreed
@@ -610,7 +614,7 @@ fn serve_web(args: &WebArgs) -> Result<()> {
     if let Some(device) = device {
         let mut connection = Connection::open(device)?;
         // One that says no may still open our own app.
-        if connection.abilities(receiver)?.1 || !receiver.needs_server() {
+        if connection.abilities(receiver)?.page || !receiver.needs_server() {
             app = Some(Page::open(connection, receiver, server.clone())?);
         } else {
             println!("This device does not open web pages by itself.");

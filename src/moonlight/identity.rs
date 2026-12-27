@@ -18,6 +18,8 @@ use aws_lc_rs::signature::{
 use serde::{Deserialize, Serialize};
 use x509_parser::prelude::{FromDer, X509Certificate, parse_x509_pem};
 
+use crate::{hex, state};
+
 #[derive(Serialize, Deserialize)]
 pub struct Identity {
     pub id: String,
@@ -27,28 +29,12 @@ pub struct Identity {
     paired: Vec<String>,
 }
 
-pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-pub fn unhex(text: &str) -> Option<Vec<u8>> {
-    if !text.is_ascii() || !text.len().is_multiple_of(2) {
-        return None;
-    }
-    (0..text.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&text[i..i + 2], 16).ok())
-        .collect()
-}
-
 pub fn fingerprint(certificate_der: &[u8]) -> String {
-    hex(digest(&SHA256, certificate_der).as_ref())
+    hex::encode(digest(&SHA256, certificate_der).as_ref())
 }
 
 fn path() -> Result<PathBuf> {
-    Ok(crate::capture::state_dir()
-        .context("no home directory")?
-        .join("moonlight.json"))
+    state::path("moonlight.json")
 }
 
 impl Identity {
@@ -70,7 +56,7 @@ impl Identity {
         let certificate =
             rcgen::CertificateParams::new(vec![crate::ID.into()])?.self_signed(&key)?;
         Ok(Self {
-            id: hex(&rand::random::<[u8; 8]>()).to_uppercase(),
+            id: hex::encode(&rand::random::<[u8; 8]>()).to_uppercase(),
             certificate: certificate.pem(),
             key: key.serialize_pem(),
             paired: Vec::new(),
@@ -78,7 +64,7 @@ impl Identity {
     }
 
     fn save(&self) -> Result<()> {
-        crate::capture::save_secret(&path()?, &serde_json::to_vec_pretty(self)?)
+        state::save(&path()?, &serde_json::to_vec_pretty(self)?)
     }
 
     pub fn is_paired(&self, fingerprint: &str) -> bool {
@@ -248,13 +234,5 @@ mod tests {
         let mut no_hash = new();
         no_hash.set_pin("1234");
         assert!(no_hash.client_secret(&[0; 272]).is_err());
-    }
-
-    #[test]
-    fn hex_round_trip() {
-        assert_eq!(unhex(&hex(&[0, 171, 255])), Some(vec![0, 171, 255]));
-        assert_eq!(unhex("abc"), None);
-        assert_eq!(unhex("zz"), None);
-        assert_eq!(unhex("éa"), None);
     }
 }

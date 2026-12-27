@@ -3,14 +3,13 @@
 //! The TVs we know. One that speaks both Cast and AirPlay is one TV here.
 
 use std::net::SocketAddr;
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
-use crate::{airplay, cast};
+use crate::{airplay, cast, state};
 
 /// Looks for a TV whose address may be out of date. Returns it with the address it has now.
 /// Another device may have the old address, above all on another network.
@@ -103,20 +102,16 @@ pub enum Found {
     Airplay,
 }
 
+const FILE: &str = "tvs.json";
+
 #[derive(Default)]
 pub struct Tvs {
     all: Vec<(Tv, Option<Instant>)>,
 }
 
-fn path() -> Result<PathBuf> {
-    Ok(crate::capture::state_dir()
-        .context("no home directory")?
-        .join("tvs.json"))
-}
-
 impl Tvs {
     pub fn load() -> Self {
-        let all: Vec<Tv> = path()
+        let all: Vec<Tv> = state::path(FILE)
             .ok()
             .and_then(|p| std::fs::read(p).ok())
             .and_then(|b| serde_json::from_slice(&b).ok())
@@ -129,7 +124,7 @@ impl Tvs {
     pub fn save(&self) {
         let all: Vec<_> = self.all.iter().map(|(tv, _)| tv).collect();
         let saved =
-            path().and_then(|p| crate::capture::save_secret(&p, &serde_json::to_vec_pretty(&all)?));
+            state::path(FILE).and_then(|p| state::save(&p, &serde_json::to_vec_pretty(&all)?));
         if let Err(e) = saved {
             warn!("cannot remember the TVs: {e:#}");
         }

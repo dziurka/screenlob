@@ -13,7 +13,7 @@ use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
@@ -27,15 +27,12 @@ use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig}
 use tracing::{debug, info, warn};
 
 use crate::media::{self, Codec, EncodedFrame, EncoderChoice, FrameSink, Kind, now_ns};
+use crate::sync::lock;
 
 const PAGE: &str = include_str!("page.html");
 /// The part that our receiver page has too.
 const PLAYER: &str = include_str!("../../receiver/player.js");
 const MAX_REQUEST: usize = 256 * 1024;
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
 
 /// How the picture gets to the page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
