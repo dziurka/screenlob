@@ -25,8 +25,11 @@ const FRAME_BYTES: usize = FRAME * 4;
 /// How often to tell the time again, in samples.
 const TELL: u32 = RATE;
 /// The TV hears about a jump of the clock larger than this at once.
-const JUMP: i64 = 20_000_000;
-/// How often a packet goes along with later ones, for TVs that want that.
+const JUMP: i64 = 100_000_000;
+/// Smaller ones get spread over this many packets, about half a second. The TV would speed
+/// up or slow down the sound for each, and that can be heard.
+const SMOOTH: i64 = 64;
+/// How often a packet is sent again along with later ones, in case it gets lost.
 pub const REPEAT: usize = 2;
 /// Packets kept in case the TV asks for them again, about a second.
 const KEEP: usize = 128;
@@ -43,10 +46,10 @@ pub struct Sound {
     waiting: Vec<u8>,
     /// Packets so far. Numbers everything else.
     count: u64,
-    /// Whether to send the packets before along with each one.
-    repeat: bool,
-    /// When the sample at the front of the last packet that told the time was captured.
-    told: Option<(u32, u64)>,
+    /// When the next sample ought to be captured, going by those so far.
+    expected: Option<u64>,
+    /// Which sample was last at the front of a packet that told the time.
+    told: u32,
     packets: Arc<Packets>,
     over: Arc<AtomicBool>,
 }
@@ -59,7 +62,6 @@ impl Sound {
         control_to: SocketAddr,
         key: &[u8; 32],
         delay: Duration,
-        repeat: bool,
     ) -> Result<Self> {
         let data = UdpSocket::bind("0.0.0.0:0")?;
         data.connect(data_to).context("sound channel")?;
@@ -72,8 +74,8 @@ impl Sound {
             delay: samples(delay),
             waiting: Vec::new(),
             count: 0,
-            repeat,
-            told: None,
+            expected: None,
+            told: 0,
             packets: Arc::default(),
             over: Arc::default(),
         };
@@ -106,37 +108,30 @@ impl Sound {
     fn send(&mut self, pcm: &[u8], captured: u64) -> Result<()> {
         let number = self.count as u16;
         let at = (self.count * FRAME as u64) as u32;
-        let first = match self.told {
-            None => true,
-            Some((then, time)) => {
-                let since = at.wrapping_sub(then);
-                let expected = time + nanos(since as usize);
-                captured.abs_diff(expected) as i64 > JUMP
-            }
-        };
-        if first
-            || self
-                .told
-                .is_some_and(|(then, _)| at.wrapping_sub(then) >= TELL)
-        {
+        let steady = self.expected.and_then(|expected| {
+            let off = captured.cast_signed() - expected.cast_signed();
+            (off.abs() < JUMP).then(|| expected.saturating_add_signed(off / SMOOTH))
+        });
+        let first = steady.is_none();
+        let time = steady.unwrap_or(captured);
+        self.expected = Some(time + nanos(FRAME));
+        if first || at.wrapping_sub(self.told) >= TELL {
             if first {
-                info!("sound starts");
+                info!("the sound starts, or goes on after a gap");
             }
             self.control.send_to(
-                &time_packet(first, at, self.delay, ntp(captured)),
+                &time_packet(first, at, self.delay, ntp(time)),
                 self.control_to,
             )?;
-            self.told = Some((at, captured));
+            self.told = at;
         }
         let packet = packet(&self.key, self.count, number, at, pcm)?;
         self.count += 1;
         let mut packets = lock(&self.packets);
-        if self.repeat {
-            for (_, before) in packets.iter().rev().take(REPEAT).rev() {
-                let _ = self.data.send(before);
-            }
-        }
         let sent = self.data.send(&packet);
+        for (_, before) in packets.iter().rev().take(REPEAT) {
+            let _ = self.data.send(before);
+        }
         packets.push_back((number, packet));
         if packets.len() > KEEP {
             packets.pop_front();

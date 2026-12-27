@@ -32,12 +32,17 @@ RustPlay
     https://github.com/alvarilloo/rustplay
     what an Apple TV needs over AirPlay (Copyright (C) 2026 The RustPlay contributors)
 
-No code comes from this one, only knowledge of the protocol:
+No code comes from these, only knowledge of the protocol:
 
 moonlight-common-c
     Licence: GPL-3.0
     https://github.com/moonlight-stream/moonlight-common-c
     message formats and constants of the Moonlight protocol
+
+doubletake
+    Licence: LGPL-3.0-or-later
+    https://github.com/omarroth/doubletake
+    how to keep the sound steady over AirPlay
 
 ==============================================================================
 2. Rust libraries inside the program

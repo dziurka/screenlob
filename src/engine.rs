@@ -70,15 +70,10 @@ impl Purpose {
             Self::Film => "film",
         }
     }
-
-    /// Best first: how it feels on a Samsung S90F. The order for films is a guess so far.
-    fn order(self) -> [Protocol; 3] {
-        match self {
-            Self::Work => [Protocol::Web, Protocol::Airplay, Protocol::Cast],
-            Self::Film => [Protocol::Airplay, Protocol::Web, Protocol::Cast],
-        }
-    }
 }
+
+/// Best first: how it feels on a Samsung S90F, for work and for films.
+const ORDER: [Protocol; 3] = [Protocol::Web, Protocol::Airplay, Protocol::Cast];
 
 /// How to choose the way to the TV.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -120,11 +115,7 @@ impl Route {
     fn candidates(&self, tv: &Tv) -> Vec<Protocol> {
         let mut all = match self.protocol {
             Some(only) => vec![only],
-            None => self
-                .prefer
-                .into_iter()
-                .chain(self.purpose.order())
-                .collect(),
+            None => self.prefer.into_iter().chain(ORDER).collect(),
         };
         let mut seen = Vec::new();
         all.retain(|p| {
@@ -601,6 +592,7 @@ impl Connector {
             height: self.options.size.1,
             fps: 60,
             bitrate_kbps: self.options.bitrate_kbps.unwrap_or(kbps),
+            full_range: false,
         }
     }
 
@@ -710,7 +702,11 @@ impl Connector {
         Ok(AirplayLink {
             session,
             sender,
-            settings: self.settings(encoder, 20_000),
+            settings: VideoSettings {
+                // As from Apple's own devices. TVs take it for that even if told otherwise.
+                full_range: true,
+                ..self.settings(encoder, 20_000)
+            },
         })
     }
 
@@ -752,6 +748,7 @@ impl Connector {
                 height,
                 fps: agreed.limits.max_fps.unwrap_or(60).min(60),
                 bitrate_kbps: kbps,
+                full_range: false,
             },
             rate: RateControl::new(kbps),
         })
@@ -1201,11 +1198,11 @@ mod tests {
             ..work
         };
         assert_eq!(work.candidates(&tv), [Web, Airplay, Cast]);
-        assert_eq!(film.candidates(&tv), [Airplay, Web, Cast]);
+        assert_eq!(film.candidates(&tv), [Web, Airplay, Cast]);
         let prefer = Some(Cast);
         assert_eq!(
             Route { prefer, ..film }.candidates(&tv),
-            [Cast, Airplay, Web]
+            [Cast, Web, Airplay]
         );
         let protocol = Some(Airplay);
         let by_hand = Route { protocol, ..film };

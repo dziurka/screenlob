@@ -335,6 +335,10 @@ class Client:
                             assert times or told[0] == 0x90, "the first one has to say so"
                             early, moment, now = struct.unpack(">IQI", told[4:])
                             assert now - early & 0xFFFFFFFF == stream["latencyMax"]
+                            if times:
+                                # How far the clock of the sound went off since the last time.
+                                drift = (moment / 2**32 - self.offset + stream["latencyMax"] / 44100 - times[1] - (now - times[0]) / 44100) * 1000
+                                say(event="time", drift_ms=round(drift, 2), anew=told[0] == 0x90)
                             times = (now, moment / 2**32 - self.offset + stream["latencyMax"] / 44100)
                 except BlockingIOError:
                     pass
@@ -349,7 +353,7 @@ class Client:
                     pcm = bytearray((bits >> 3 & (1 << 1408 * 8) - 1).to_bytes(1408, "big"))
                     pcm[::2], pcm[1::2] = pcm[1::2], pcm[::2]
                     twice += at in out
-                    if self.args.apple and at in out:
+                    if at in out:
                         continue
                     first_at = at if first_at is None else first_at
                     out[at] = bytes(pcm)

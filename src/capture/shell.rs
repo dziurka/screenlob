@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use tracing::{debug, info, warn};
 use zbus::blocking::{Connection, Proxy};
@@ -71,7 +71,7 @@ impl Stream {
         let connection = Connection::session().context("no session bus")?;
         let monitors = Monitors::new(&connection);
         let before = match source {
-            Source::Virtual(_) => monitors.as_ref().ok().and_then(|m| m.connectors().ok()),
+            Source::Virtual(..) => monitors.as_ref().ok().and_then(|m| m.connectors().ok()),
             _ => None,
         };
         let session = session(&connection)?;
@@ -102,10 +102,12 @@ impl Stream {
             .context("GNOME Shell went away")?
             .body()
             .deserialize()?;
-        if let (&Source::Virtual(place), Some(before), Ok(monitors)) = (source, before, monitors) {
+        if let (&Source::Virtual(place, scale), Some(before), Ok(monitors)) =
+            (source, before, monitors)
+        {
             let closed = this.closed.clone();
             std::thread::spawn(move || {
-                if let Err(e) = monitors.settle(&before, place, &closed) {
+                if let Err(e) = monitors.settle(&before, place, scale, &closed) {
                     warn!("the extra monitor stays where GNOME put it: {e:#}");
                 }
             });
@@ -196,7 +198,13 @@ impl Monitors {
 
     /// Moves the monitor that is not in `before` to its place, once it is there. That takes
     /// until somebody asks for its picture.
-    fn settle(&self, before: &HashSet<String>, place: Place, closed: &AtomicBool) -> Result<()> {
+    fn settle(
+        &self,
+        before: &HashSet<String>,
+        place: Place,
+        scale: Option<f64>,
+        closed: &AtomicBool,
+    ) -> Result<()> {
         let until = Instant::now() + Duration::from_secs(60);
         while Instant::now() < until && !closed.load(Ordering::Relaxed) {
             std::thread::sleep(Duration::from_millis(100));
@@ -206,13 +214,13 @@ impl Monitors {
                     .any(|m| !before.contains(&m.0) && m.0.starts_with("Meta-"))
             });
             let Some(new) = new else { continue };
-            return self.arrange(&state, new, place);
+            return self.arrange(&state, new, place, scale);
         }
         debug!("no extra monitor appeared");
         Ok(())
     }
 
-    fn arrange(&self, state: &State, new: usize, place: Place) -> Result<()> {
+    fn arrange(&self, state: &State, new: usize, place: Place, scale: Option<f64>) -> Result<()> {
         const LOGICAL: u32 = 1;
         const TEMPORARY: u32 = 1;
         let layout = state
@@ -228,8 +236,34 @@ impl Monitors {
             };
             monitor.1.iter().find(|m| is(m))
         };
+        let built_in = |l: &Logical| {
+            l.5.iter().any(|m| {
+                state.monitors.iter().any(|s| {
+                    s.0.0 == m.0
+                        && s.2
+                            .get("is-builtin")
+                            .is_some_and(|v| bool::try_from(v) == Ok(true))
+                })
+            })
+        };
+        let next_to = |test: &dyn Fn(&Logical) -> bool| {
+            (0..state.logical.len()).find(|&i| i != new && test(&state.logical[i]))
+        };
+        let anchor = next_to(&built_in)
+            .or_else(|| next_to(&|l| l.4))
+            .or_else(|| next_to(&|_| true))
+            .context("it is the only monitor")?;
+        // Some programs cannot make up their mind about their size between monitors that
+        // want things in different sizes.
+        let main = next_to(&|l| l.4).unwrap_or(anchor);
+        let wanted = scale.unwrap_or(state.logical[main].2);
+        let own = state.logical[new].5.first().and_then(|m| current(&m.0));
+        let own = own.map_or(1.0, |mode| nearest(&mode.5, wanted));
+        let scales: Vec<f64> = (0..state.logical.len())
+            .map(|i| if i == new { own } else { state.logical[i].2 })
+            .collect();
         let mut areas = Vec::new();
-        for (x, y, scale, transform, _, monitors, _) in &state.logical {
+        for ((x, y, _, transform, _, monitors, _), scale) in state.logical.iter().zip(&scales) {
             let mode = monitors
                 .first()
                 .and_then(|m| current(&m.0))
@@ -247,35 +281,17 @@ impl Monitors {
                 height,
             });
         }
-        ensure!(areas.len() > 1, "it is the only monitor");
-        let built_in = |l: &Logical| {
-            l.5.iter().any(|m| {
-                state.monitors.iter().any(|s| {
-                    s.0.0 == m.0
-                        && s.2
-                            .get("is-builtin")
-                            .is_some_and(|v| bool::try_from(v) == Ok(true))
-                })
-            })
-        };
-        let next_to = |test: &dyn Fn(&Logical) -> bool| {
-            (0..areas.len()).find(|&i| i != new && test(&state.logical[i]))
-        };
-        let anchor = next_to(&built_in)
-            .or_else(|| next_to(&|l| l.4))
-            .or_else(|| next_to(&|_| true))
-            .context("no other monitor")?;
         if !put(&mut areas, new, anchor, place) {
             bail!("another monitor is in the way");
         }
         let mut logical = Vec::new();
-        for (l, area) in state.logical.iter().zip(&areas) {
+        for ((l, area), scale) in state.logical.iter().zip(&areas).zip(&scales) {
             let mut monitors = Vec::new();
             for m in &l.5 {
                 let mode = current(&m.0).context("a monitor without a mode")?;
                 monitors.push((m.0.as_str(), mode.0.as_str(), Options::new()));
             }
-            logical.push((area.x, area.y, l.2, l.3, l.4, monitors));
+            logical.push((area.x, area.y, *scale, l.3, l.4, monitors));
         }
         let mut options = Options::new();
         let can_change = state
@@ -289,9 +305,17 @@ impl Monitors {
             "ApplyMonitorsConfig",
             &(state.serial, TEMPORARY, logical, options),
         )?;
-        info!("the extra monitor is in its place");
+        let given = state.logical[new].2;
+        info!("the extra monitor is in its place, at scale {own}; GNOME gave it {given}");
         Ok(())
     }
+}
+
+/// The one of the scales a monitor can have that is closest to `wanted`.
+fn nearest(scales: &[f64], wanted: f64) -> f64 {
+    let far = |s: &f64| (s - wanted).abs();
+    let best = scales.iter().min_by(|a, b| far(a).total_cmp(&far(b)));
+    best.copied().unwrap_or(1.0)
 }
 
 /// Moves one area next to another, and then all so that they start at zero, as GNOME wants
@@ -346,6 +370,13 @@ impl Drop for Stream {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scale_is_one_the_monitor_can_have() {
+        assert_eq!(nearest(&[1.0, 1.2467, 1.5], 1.25), 1.2467);
+        assert_eq!(nearest(&[1.0], 2.0), 1.0);
+        assert_eq!(nearest(&[], 2.0), 1.0);
+    }
 
     #[test]
     fn extra_monitor_goes_where_asked() {

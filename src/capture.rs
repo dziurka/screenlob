@@ -41,12 +41,13 @@ impl std::str::FromStr for Place {
 }
 
 /// What to show. All but the portal are set up directly with GNOME Shell, without a dialog.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Source {
     /// Ask with the system dialog which monitor to show. The answer is remembered.
     Portal,
-    /// An extra virtual monitor.
-    Virtual(Place),
+    /// An extra virtual monitor, and how much larger things are to be on it than its pixels.
+    /// Without a number, as on the main monitor.
+    Virtual(Place, Option<f64>),
     /// A monitor by the name of its connector, such as `eDP-1`.
     Monitor(String),
     /// A window by the number GNOME Shell has for it.
@@ -62,11 +63,11 @@ impl std::str::FromStr for Source {
         Ok(match s.split_once(':') {
             None => match s {
                 "portal" => Self::Portal,
-                "virtual" => Self::Virtual(Place::default()),
+                "virtual" => Self::Virtual(Place::default(), None),
                 "test" => Self::Test,
                 _ => bail!("no such source"),
             },
-            Some(("virtual", place)) => Self::Virtual(place.parse()?),
+            Some(("virtual", place)) => Self::Virtual(place.parse()?, None),
             Some(("monitor", connector)) => Self::Monitor(connector.to_owned()),
             Some(("window", id)) => Self::Window(id.parse()?),
             Some(_) => bail!("no such source"),
@@ -145,7 +146,7 @@ impl Capture {
                 format!("{PIPEWIRE} fd={} path={node}", fd.as_raw_fd())
             }
             // A virtual monitor takes the size the consumer asks for.
-            (Input::Shell(stream), Source::Virtual(_)) => format!(
+            (Input::Shell(stream), Source::Virtual(..)) => format!(
                 "{PIPEWIRE} path={} ! capsfilter caps=\"\
                  video/x-raw(memory:DMABuf),width={width},height={height},max-framerate={fps}/1;\
                  video/x-raw,width={width},height={height},max-framerate={fps}/1\"",

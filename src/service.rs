@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use tracing::{info, warn};
 use zbus::blocking::{Connection, MessageIterator, connection, fdo::DBusProxy};
 use zbus::fdo;
@@ -86,7 +86,7 @@ fn mode(source: &Source) -> &'static str {
     match source {
         Source::Monitor(_) | Source::Portal => "mirror",
         Source::Window(_) => "window",
-        Source::Virtual(_) | Source::Test => "desktop",
+        Source::Virtual(..) | Source::Test => "desktop",
     }
 }
 
@@ -182,10 +182,13 @@ fn number(options: &Dict, key: &str) -> Result<Option<u64>> {
 
 fn source(options: &Dict) -> Result<Source> {
     Ok(match text(options, "mode")?.unwrap_or("desktop") {
-        "desktop" => Source::Virtual(match text(options, "position")? {
-            Some(place) => place.parse()?,
-            None => Place::default(),
-        }),
+        "desktop" => {
+            let place = match text(options, "position")? {
+                Some(place) => place.parse()?,
+                None => Place::default(),
+            };
+            Source::Virtual(place, scale(options)?)
+        }
         // GNOME takes no name for the main monitor.
         "mirror" => Source::Monitor(text(options, "connector")?.unwrap_or_default().to_owned()),
         "window" => Source::Window(number(options, "window")?.context("which window?")?),
@@ -199,6 +202,18 @@ fn sound_on_tv(name: &str) -> Result<bool> {
         "computer" => Ok(false),
         _ => bail!("sound is either tv or computer"),
     }
+}
+
+fn scale(options: &Dict) -> Result<Option<f64>> {
+    let Some(value) = options.get("scale") else {
+        return Ok(None);
+    };
+    let scale = f64::try_from(value).context("scale has to be a number")?;
+    ensure!(
+        (0.5..=4.0).contains(&scale),
+        "scale has to be from 0.5 to 4"
+    );
+    Ok(Some(scale))
 }
 
 /// An empty name is for the best one that works.

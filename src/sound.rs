@@ -11,7 +11,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
-use tracing::warn;
+use serde_json::Value;
+use tracing::{info, warn};
 
 /// The name PipeWire knows our output by. Our own recording goes by the name of the program,
 /// so it has to be another one.
@@ -24,6 +25,59 @@ pub struct Speaker {
     maker: Child,
     /// What the user had chosen, if anything.
     before: Option<String>,
+    /// Programs that had picked an output for themselves, and what was written down about
+    /// that, if anything.
+    moved: Vec<Pick>,
+}
+
+/// An output that was picked for one program: its number, or a name.
+type Target = (String, String);
+
+/// A program by its number in PipeWire, and what it had picked.
+type Pick = (u32, Option<Target>);
+
+const TARGET: &str = "target.object";
+
+/// What PipeWire has, as `pw-dump` tells it.
+fn everything() -> Result<Vec<Value>> {
+    let out = Command::new("pw-dump")
+        .output()
+        .context("cannot run pw-dump, which is part of PipeWire")?;
+    ensure!(out.status.success(), "pw-dump failed");
+    Ok(serde_json::from_slice(&out.stdout)?)
+}
+
+/// The programs in `all` that play to an output of their own choice, so that they would not
+/// follow the chosen one, and the number of our output.
+fn stubborn(all: &[Value]) -> Option<(u64, Vec<Pick>)> {
+    let ours = all.iter().find_map(|o| {
+        let props = &o["info"]["props"];
+        (props["node.name"] == OUTPUT).then(|| props["object.serial"].as_u64())?
+    })?;
+    let picked = |id: u64| {
+        all.iter()
+            .filter_map(|o| o["metadata"].as_array())
+            .flatten()
+            .find(|m| m["subject"].as_u64() == Some(id) && m["key"] == TARGET)
+            .map(|m| {
+                let value = match &m["value"] {
+                    Value::String(text) => text.clone(),
+                    other => other.to_string(),
+                };
+                (value, m["type"].as_str().unwrap_or("Spa:Id").to_owned())
+            })
+    };
+    let found = all.iter().filter_map(|o| {
+        let props = &o["info"]["props"];
+        if props["media.class"] != "Stream/Output/Audio" {
+            return None;
+        }
+        let id = o["id"].as_u64()?;
+        let picked = picked(id);
+        let own = [TARGET, "node.target"].iter().any(|k| !props[k].is_null());
+        (own || picked.is_some()).then_some((u32::try_from(id).ok()?, picked))
+    });
+    Some((ours, found.collect()))
 }
 
 fn metadata(args: &[&str]) -> Result<String> {
@@ -126,9 +180,10 @@ impl Speaker {
     pub fn start() -> Result<Self> {
         recover();
         let before = chosen(&metadata(&["0", CHOSEN])?).map(str::to_owned);
-        let this = Self {
+        let mut this = Self {
             maker: make()?,
             before,
+            moved: Vec::new(),
         };
         let until = Instant::now() + Duration::from_secs(3);
         while !exists()? {
@@ -141,12 +196,45 @@ impl Speaker {
         crate::capture::save_secret(&note()?, before.as_bytes())?;
         let ours = format!("{{\"name\":\"{OUTPUT}\"}}");
         metadata(&["0", CHOSEN, &ours, "Spa:String:JSON"])?;
+        if let Err(e) = this.fetch() {
+            warn!("some programs may go on playing here: {e:#}");
+        }
         Ok(this)
+    }
+}
+
+impl Speaker {
+    /// Moves the programs over that already play and have picked an output for themselves.
+    fn fetch(&mut self) -> Result<()> {
+        let (ours, stubborn) = stubborn(&everything()?).context("our output is gone")?;
+        let ours = ours.to_string();
+        for (id, picked) in stubborn {
+            metadata(&[&id.to_string(), TARGET, &ours, "Spa:Id"])?;
+            self.moved.push((id, picked));
+        }
+        if !self.moved.is_empty() {
+            info!("moved {} more to the TV", self.moved.len());
+        }
+        Ok(())
+    }
+
+    fn give_back(&mut self) {
+        for (id, picked) in self.moved.drain(..) {
+            let id = id.to_string();
+            let done = match &picked {
+                Some((value, kind)) => metadata(&[&id, TARGET, value, kind]),
+                None => metadata(&["-d", &id, TARGET]),
+            };
+            if let Err(e) = done {
+                warn!("cannot give a program its output back: {e:#}");
+            }
+        }
     }
 }
 
 impl Drop for Speaker {
     fn drop(&mut self) {
+        self.give_back();
         if let Err(e) = restore(self.before.as_deref()) {
             warn!("cannot restore the sound output: {e:#}");
         }
@@ -161,6 +249,32 @@ impl Drop for Speaker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_who_does_not_follow() {
+        let stream = |id: u32, own: Value| {
+            let mut props = serde_json::json!({"media.class": "Stream/Output/Audio"});
+            if !own.is_null() {
+                props[TARGET] = own;
+            }
+            serde_json::json!({"id": id, "info": {"props": props}})
+        };
+        let all = [
+            serde_json::json!({"id": 9, "info": {"props": {"node.name": OUTPUT, "object.serial": 90}}}),
+            stream(1, Value::Null),
+            stream(2, "headphones".into()),
+            stream(3, Value::Null),
+            serde_json::json!({"id": 4, "metadata": [
+                {"subject": 0, "key": CHOSEN, "type": "Spa:String:JSON", "value": {"name": "x"}},
+                {"subject": 3, "key": TARGET, "type": "Spa:Id", "value": 55},
+            ]}),
+        ];
+        let (ours, found) = stubborn(&all).unwrap();
+        assert_eq!(ours, 90);
+        let picked = Some(("55".to_owned(), "Spa:Id".to_owned()));
+        assert_eq!(found, [(2, None), (3, picked)]);
+        assert!(stubborn(&all[1..]).is_none());
+    }
 
     #[test]
     fn finds_what_was_chosen() {

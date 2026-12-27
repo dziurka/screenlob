@@ -12,6 +12,7 @@ mod appletv;
 mod control;
 mod pairing;
 mod sound;
+mod sps;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::io::Write;
@@ -475,7 +476,7 @@ impl Session {
                 anyhow::Ok(SocketAddr::new(tv.addr.ip(), found))
             };
             let (data, control) = (to("dataPort")?, to("controlPort")?);
-            sound::Sound::new(socket, data, control, &key, delay, tv.apple.is_some())
+            sound::Sound::new(socket, data, control, &key, delay)
         };
         // Sound goes first: some TVs want it that way.
         let mut sound = sender.sound_delay.and_then(|delay| {
@@ -682,7 +683,7 @@ impl Stream {
         }
         let time = time.max(self.last_time + 1);
         if let (Some(sps), Some(pps)) = (find(7), find(8)) {
-            let new = Some((sps, pps));
+            let new = Some((sps::full_range(&sps), pps));
             if self.parameters != new {
                 self.parameters = new;
                 let packet = self.parameters_packet(time, size)?;

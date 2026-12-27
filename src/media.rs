@@ -196,6 +196,7 @@ impl EncoderChoice {
             height: 1080,
             fps: 60,
             bitrate_kbps: 10_000,
+            full_range: false,
         };
         let description = format!(
             "videotestsrc num-buffers=5 ! video/x-raw,format=NV12,width=1920,height=1080,\
@@ -226,6 +227,8 @@ pub struct VideoSettings {
     pub height: u32,
     pub fps: u32,
     pub bitrate_kbps: u32,
+    /// Black is 0 and white 255, and not 16 and 235 as is usual for video.
+    pub full_range: bool,
 }
 
 pub struct Pipeline {
@@ -396,9 +399,14 @@ fn encode_branch(video: &VideoSettings) -> String {
             kind,
             element,
         },
+        full_range,
         ..
     } = video;
-    let size = format!("width={width},height={height},pixel-aspect-ratio=1/1");
+    let colours = match full_range {
+        true => ",colorimetry=1:3:5:1",
+        false => "",
+    };
+    let size = format!("width={width},height={height},pixel-aspect-ratio=1/1{colours}");
     // The bitrate buffer caps how far one frame can outgrow its share, and with it
     // how long the frame takes to get through the network.
     let cpb = rate / 8;
@@ -507,6 +515,8 @@ fn fill(size: (u32, u32), screen: (u32, u32)) -> (u32, u32) {
 }
 
 /// Records what is played to our own sound output, in short pieces to keep the delay low.
+/// The buffer costs no delay. It has to hold what PipeWire gives at once, which is up to
+/// 170 ms when a program asks for that.
 fn audio_branch(format: SoundFormat) -> String {
     let format = match format {
         SoundFormat::Opus => {
@@ -516,7 +526,7 @@ fn audio_branch(format: SoundFormat) -> String {
         SoundFormat::Pcm => "audio/x-raw,format=S16LE,rate=44100,channels=2,layout=interleaved",
     };
     format!(
-        "pulsesrc device={OUTPUT}.monitor buffer-time=40000 latency-time=10000 \
+        "pulsesrc device={OUTPUT}.monitor buffer-time=400000 latency-time=10000 \
          ! queue ! audioconvert ! audioresample ! {format} ! appsink name=audio sync=false "
     )
 }

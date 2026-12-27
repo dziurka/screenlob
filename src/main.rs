@@ -338,6 +338,7 @@ fn cast(args: &CastArgs) -> Result<()> {
         height,
         fps: args.fps.min(agreed.limits.max_fps.unwrap_or(u32::MAX)),
         bitrate_kbps: max_kbps,
+        full_range: false,
     };
     info!(
         "casting {}x{}@{} {} at up to {} kbit/s",
@@ -451,6 +452,7 @@ fn serve_moonlight(args: &MoonlightArgs) -> Result<()> {
                     height: request.height & !1,
                     fps: request.fps,
                     bitrate_kbps: kbps,
+                    full_range: false,
                 };
                 let capture = match capture.take() {
                     Some(capture) => capture,
@@ -508,6 +510,7 @@ fn airplay(args: &AirplayArgs) -> Result<()> {
         height: args.size.1,
         fps: args.fps,
         bitrate_kbps: args.bitrate * 1000,
+        full_range: true,
     };
     let sender = airplay::Sender::new(
         &tv,
@@ -641,6 +644,7 @@ fn serve_web(args: &WebArgs) -> Result<()> {
                 None => Capture::open(&args.source, false)?,
             };
             let settings = VideoSettings {
+                full_range: false,
                 encoder,
                 width: args.size.0,
                 height: args.size.1,

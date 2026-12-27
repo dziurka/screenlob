@@ -42,12 +42,15 @@ BASED_ON = [
 # The engine can be built, and passed on, without these parts.
 if not os.path.isdir(os.path.join(ROOT, "src", "airplay")):
     BASED_ON = [b for b in BASED_ON if b[0] not in ("omarchy-airplay", "RustPlay")]
+    LEARNED_FROM = [b for b in LEARNED_FROM if b[0] != "doubletake"]
 elif not os.path.exists(os.path.join(ROOT, "src", "airplay", "appletv.rs")):
     BASED_ON = [b for b in BASED_ON if b[0] != "RustPlay"]
 # Read to learn how a protocol works, with no code taken from it.
 LEARNED_FROM = [
     ("moonlight-common-c", "GPL-3.0", "https://github.com/moonlight-stream/moonlight-common-c",
      "message formats and constants of the Moonlight protocol"),
+    ("doubletake", "LGPL-3.0-or-later", "https://github.com/omarroth/doubletake",
+     "how to keep the sound steady over AirPlay"),
 ]
 # Installed separately, by the Linux distribution, and not part of our package.
 AROUND = [
@@ -131,7 +134,7 @@ def main():
     out += [LINE, "1. What parts of the engine were written after", LINE, ""]
     for item in BASED_ON:
         out += entry(*item)
-    out += ["No code comes from this one, only knowledge of the protocol:", ""]
+    out += ["No code comes from these, only knowledge of the protocol:", ""]
     for item in LEARNED_FROM:
         out += entry(*item)
     out += [LINE, "2. Rust libraries inside the program", LINE, ""]
