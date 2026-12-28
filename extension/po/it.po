@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 00:59+0100\n"
+"Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
+"POT-Creation-Date: 2026-12-28 01:14+0100\n"
 "PO-Revision-Date: 2026-12-28 01:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Italian\n"
@@ -691,7 +691,7 @@ msgstr "Mantieni"
 msgid "Stop Casting"
 msgstr "Termina trasmissione"
 
-#: src/ui/views/casting.js:114 src/ui/views/casting.js:157
+#: src/ui/views/casting.js:114 src/ui/views/casting.js:159
 msgid "Click to switch"
 msgstr "Fare clic per cambiare"
 
@@ -717,20 +717,20 @@ msgid "Click to change"
 msgstr "Fare clic per modificare"
 
 #. Translators: %s is another way to send the picture, such as “AirPlay”
-#: src/ui/views/casting.js:145
+#: src/ui/views/casting.js:147
 #, javascript-format
 msgid "Is the picture falling behind? Try connecting through %s."
 msgstr "L’immagine resta indietro? Provare a connettersi tramite %s."
 
-#: src/ui/views/casting.js:154
+#: src/ui/views/casting.js:156
 msgid "Notifications: muted"
 msgstr "Notifiche: silenziate"
 
-#: src/ui/views/casting.js:154
+#: src/ui/views/casting.js:156
 msgid "Notifications: on"
 msgstr "Notifiche: attive"
 
-#: src/ui/views/casting.js:156
+#: src/ui/views/casting.js:158
 msgid "Do Not Disturb is on"
 msgstr "«Non disturbare» è attivo"
 

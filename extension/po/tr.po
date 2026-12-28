@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 00:59+0100\n"
+"Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
+"POT-Creation-Date: 2026-12-28 01:14+0100\n"
 "PO-Revision-Date: 2026-12-28 01:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Turkish\n"
@@ -686,7 +686,7 @@ msgstr "Koru"
 msgid "Stop Casting"
 msgstr "Yansıtmayı Bitir"
 
-#: src/ui/views/casting.js:114 src/ui/views/casting.js:157
+#: src/ui/views/casting.js:114 src/ui/views/casting.js:159
 msgid "Click to switch"
 msgstr "Değiştirmek için tıklayın"
 
@@ -712,20 +712,20 @@ msgid "Click to change"
 msgstr "Değiştirmek için tıklayın"
 
 #. Translators: %s is another way to send the picture, such as “AirPlay”
-#: src/ui/views/casting.js:145
+#: src/ui/views/casting.js:147
 #, javascript-format
 msgid "Is the picture falling behind? Try connecting through %s."
 msgstr "Görüntü geride mi kalıyor? Şununla bağlanmayı deneyin: %s."
 
-#: src/ui/views/casting.js:154
+#: src/ui/views/casting.js:156
 msgid "Notifications: muted"
 msgstr "Bildirimler: susturuldu"
 
-#: src/ui/views/casting.js:154
+#: src/ui/views/casting.js:156
 msgid "Notifications: on"
 msgstr "Bildirimler: açık"
 
-#: src/ui/views/casting.js:156
+#: src/ui/views/casting.js:158
 msgid "Do Not Disturb is on"
 msgstr "“Rahatsız Etme” açık"
 

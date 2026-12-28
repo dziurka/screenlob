@@ -39,7 +39,9 @@ UTF-8 text, one build name per line, best first, each line ended by `\n`:
 ```
 
 - The first line is the build to run. The others are what to go back to, at login too.
-- A name matches `^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{8}$`. Lines that do not are skipped.
+- A name matches `^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{8}$`. The loader is less strict, as it
+  has to understand later versions too: it takes the first word of a line if that starts
+  with a digit and has only letters, digits and `. _ + ~ -`. Other lines are skipped.
 - At most three lines, each name once.
 
 ## What an update does, in this order
@@ -94,6 +96,14 @@ the build. Besides `enable()` and `disable()`, which may be async, a build can h
 
 The loader enables the build that ran before when the screen is unlocked, and only then
 looks for a newer one, because a cast can go on behind the lock.
+
+If no build in `current` starts, the loader tries the one in `running`. If that does not
+work either, it waits for the next installation. GNOME is not told, because it would then
+leave the extension off until the next login.
+
+The preferences are those of the build in `running`, and only without it those of the
+first one in `current` that opens. After an update that did not work, they so belong to
+the version that is there.
 
 The loader waits 300 ms after a change of `current`. A build that did not start is not
 tried again before the next login, as GNOME would not read it anew.

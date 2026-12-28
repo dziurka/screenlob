@@ -6,7 +6,9 @@ cd "$(dirname "$0")/.."
 find src -name '*.js' | sort | xgettext --files-from=- --from-code=UTF-8 \
     --language=JavaScript --keyword=_ --keyword=ngettext:1,2 \
     --add-comments=Translators \
-    --package-name=screenlob --output=po/screenlob.pot
+    --package-name=screenlob \
+    --msgid-bugs-address=https://github.com/dziurka/screenlob/issues \
+    --output=po/screenlob.pot
 for po in po/*.po; do
     msgmerge --quiet --update --backup=none "$po" po/screenlob.pot
     printf '%s: ' "$po"

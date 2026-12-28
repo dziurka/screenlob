@@ -39,11 +39,19 @@ export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$TEST_DIR/run/system"
 dbus-daemon --session --nofork --nopidfile --address="$DBUS_SYSTEM_BUS_ADDRESS" 2>/dev/null &
 # An installed engine would outlive the bus that started it.
 trap 'set +e; kill $(jobs -p) 2>/dev/null; pkill -f "^$TEST_DIR/.local/lib/screenlob/screenlob "' EXIT
-while [ ! -S "$TEST_DIR/run/system" ]; do sleep 0.1; done
+wait_for() { # SOCKET
+    for _ in {1..100}; do
+        [ ! -S "$1" ] || return 0
+        sleep 0.1
+    done
+    echo "FAIL  hidden-shell.sh: there is no $1. Maybe its path is too long for a socket."
+    exit 1
+}
+wait_for "$TEST_DIR/run/system"
 
 if [ -n "$PIPEWIRE" ]; then
     pipewire >"$TEST_DIR/pipewire.log" 2>&1 &
-    while [ ! -S "$XDG_RUNTIME_DIR/pipewire-0" ]; do sleep 0.1; done
+    wait_for "$XDG_RUNTIME_DIR/pipewire-0"
     # "policy" leaves the sound cards alone.
     wireplumber -p policy >"$TEST_DIR/wireplumber.log" 2>&1 &
     pipewire-pulse >"$TEST_DIR/pulse.log" 2>&1 &

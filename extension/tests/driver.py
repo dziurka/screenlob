@@ -140,6 +140,15 @@ def add_build(version, change=lambda folder: None):
     return name
 
 
+def change(file, old, new):
+    """For add_build()."""
+    def work(folder):
+        text = (folder / file).read_text()
+        assert old in text
+        (folder / file).write_text(text.replace(old, new))
+    return work
+
+
 def choose_build(*names):
     """What install.sh does last."""
     new = EXTENSION / 'current.new'

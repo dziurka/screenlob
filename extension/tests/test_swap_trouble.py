@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """A new build that does not work: the old one goes on."""
-import shutil
 import time
 
 import driver
-from driver import EXTENSION, add_build, build, choose_build
+from driver import EXTENSION, add_build, build, change, choose_build
 
 first = build().name
 EXPECTED = ('does not start', 'SyntaxError', 'on purpose', 'NOT_FOUND', 'metadata.json')
@@ -22,14 +21,6 @@ def goes_on(shell, name=first):
     shell.open_menu()
     shell.see('Living Room TV')
     shell.close_menu()
-
-
-def change(file, old, new):
-    def work(folder):
-        text = (folder / file).read_text()
-        assert old in text
-        (folder / file).write_text(text.replace(old, new))
-    return work
 
 
 fails_halfway = change(
@@ -99,16 +90,8 @@ def test_login_with_a_bad_one(shell):
     goes_on(shell)
 
 
-def test_login_with_none(shell):
-    shutil.rmtree(EXTENSION / 'v')
-    shell.kill()
-    shell.launch()
-    shell.wait(lambda: shell.js(f'Main.extensionManager.lookup("{driver.UUID}")?.state') == 3,
-               'GNOME to tell of it')
-
-
 def test_log(shell):
-    shell.check_log(*EXPECTED, 'No build of Screenlob')
+    shell.check_log(*EXPECTED)
 
 
 driver.main(globals())

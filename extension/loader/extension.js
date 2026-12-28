@@ -12,9 +12,13 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 Gio._promisify(Gio.File.prototype, 'load_contents_async', 'load_contents_finish');
 Gio._promisify(Gio.File.prototype, 'replace_contents_bytes_async', 'replace_contents_finish');
 
-const NAME = /^\d+\.\d+\.\d+-[0-9a-f]{8}$/;
+const NAME = /^\d[\w.+~-]*$/;
 /** An update touches the folder more than once. */
 const WAIT_MS = 300;
+
+/** GNOME's logError() itself throws when somebody has thrown a mere text. */
+const report = (error, message = '') =>
+    logError(error instanceof Object ? error : new Error(`${error}`), message);
 
 export default class ScreenlobLoader extends Extension {
     constructor(metadata) {
@@ -31,40 +35,53 @@ export default class ScreenlobLoader extends Extension {
 
     async enable() {
         const turn = ++this._turn;
-        this._swapping = false;
         this._waitId = 0;
-        this._monitor = this._file('current')
-            .monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
-        this._monitor.connect('changed', () => this._later(turn));
-
-        const names = new Set([this._last, ...await this._names()]);
-        for (const name of names) {
-            if (turn !== this._turn)
-                return;
-            if (!name || !this._exists(name))
-                continue;
-            try {
-                // One after the other, as only one can run.
-                // eslint-disable-next-line no-await-in-loop
-                await this._start(await this._load(name), turn);
-                break;
-            } catch (e) {
-                logError(e, `Screenlob ${name} does not start`);
-            }
+        // Not while the first one is being started.
+        this._swapping = true;
+        try {
+            this._monitor = this._file('current')
+                .monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
+            this._monitor.connect('changed', () => this._later(turn));
+        } catch (e) {
+            report(e, 'Screenlob cannot see updates before the next login');
         }
+
+        await this._startAny(turn);
         if (turn !== this._turn)
             return;
-        if (!this._running) {
-            this._unwatch();
-            throw new Error('No build of Screenlob works. Install it again.');
-        }
-        this._swap(turn).catch(logError);
+        this._swapping = false;
+        this._swap(turn).catch(report);
     }
 
     disable() {
         this._turn++;
         this._unwatch();
         this._stop();
+    }
+
+    /**
+     * Starts the first build that works. With none, an error for GNOME would be the
+     * end until the next login, and so a new installation could not help.
+     */
+    async _startAny(turn) {
+        const names = new Set([
+            this._last, ...await this._names('current'), ...await this._names('running')]);
+        for (const name of names) {
+            if (turn !== this._turn)
+                return;
+            if (!name || this._broken.has(name) || !this._exists(name))
+                continue;
+            try {
+                // One after the other, as only one can run.
+                // eslint-disable-next-line no-await-in-loop
+                await this._start(await this._load(name), turn);
+                return;
+            } catch (e) {
+                report(e, `Screenlob ${name} does not start`);
+            }
+        }
+        if (turn === this._turn)
+            report(new Error('No build of Screenlob works. Install it again.'));
     }
 
     _unwatch() {
@@ -82,7 +99,7 @@ export default class ScreenlobLoader extends Extension {
             GLib.source_remove(this._waitId);
         this._waitId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, WAIT_MS, () => {
             this._waitId = 0;
-            this._swap(turn).catch(logError);
+            this._swap(turn).catch(report);
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -104,11 +121,16 @@ export default class ScreenlobLoader extends Extension {
 
     /** Resolves to true when it has to be called again. */
     async _swapOnce(turn) {
-        const [wanted] = await this._names();
-        if (turn !== this._turn || !this._running)
+        const [wanted] = await this._names('current');
+        if (turn !== this._turn || !wanted || this._broken.has(wanted))
             return false;
+        if (!this._running) {
+            if (this._exists(wanted))
+                await this._startAny(turn);
+            return turn === this._turn && !!this._running;
+        }
         const {name: before, build} = this._running;
-        if (!wanted || wanted === before || this._broken.has(wanted))
+        if (wanted === before)
             return false;
 
         let next;
@@ -116,35 +138,41 @@ export default class ScreenlobLoader extends Extension {
             next = await this._load(wanted);
         } catch (e) {
             if (turn === this._turn)
-                this._tell(build, e, wanted);
+                this._tell(e, wanted);
             return false;
         }
         if (turn !== this._turn)
             return false;
-        await build.readyToSwap?.();
+        try {
+            await build.readyToSwap?.();
+        } catch (e) {
+            report(e, `Screenlob ${before} cannot tell when to stop`);
+        }
         // It may have taken hours.
-        const [now] = await this._names();
+        const [now] = await this._names('current');
         if (turn !== this._turn)
             return false;
         if (now !== wanted)
             return true;
 
-        this._stop();
+        await this._stop();
+        if (turn !== this._turn)
+            return false;
         try {
             await this._start(next, turn);
         } catch (e) {
             if (turn !== this._turn)
                 return false;
-            await this._start(await this._load(before), turn);
+            await this._startAny(turn);
             if (turn === this._turn)
-                this._tell(this._running.build, e, wanted);
+                this._tell(e, wanted);
         }
         return turn === this._turn;
     }
 
-    _tell(build, error, name) {
-        logError(error, `Screenlob ${name} does not start, so ${this._running.name} goes on`);
-        build.swapFailed?.(error);
+    _tell(error, name) {
+        report(error, `Screenlob ${name} does not start, so the one before goes on`);
+        this._running?.build.swapFailed?.(error);
     }
 
     /** Resolves to a build that can be started, once. */
@@ -174,22 +202,22 @@ export default class ScreenlobLoader extends Extension {
         } catch (e) {
             this._broken.add(name);
             if (turn === this._turn)
-                this._stop();
+                await this._stop();
             throw e;
         }
         if (turn !== this._turn)
             return;
         this._last = name;
-        this._note(name).catch(logError);
+        this._note(name).catch(report);
     }
 
-    _stop() {
+    async _stop() {
         const build = this._running?.build;
         this._running = null;
         try {
-            build?.disable();
+            await build?.disable();
         } catch (e) {
-            logError(e, 'Screenlob did not stop cleanly');
+            report(e, 'Screenlob did not stop cleanly');
         }
     }
 
@@ -200,10 +228,12 @@ export default class ScreenlobLoader extends Extension {
             Gio.FileCreateFlags.REPLACE_DESTINATION, null);
     }
 
-    async _names() {
+    /** The first word of every line. What a later version may add after it is ignored. */
+    async _names(file) {
         try {
-            const [bytes] = await this._file('current').load_contents_async(null);
-            return new TextDecoder().decode(bytes).split('\n').filter(line => NAME.test(line));
+            const [bytes] = await this._file(file).load_contents_async(null);
+            return new TextDecoder().decode(bytes).split('\n')
+                .map(line => line.trim().split(/\s/)[0]).filter(name => NAME.test(name));
         } catch {
             return [];
         }

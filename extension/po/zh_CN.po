@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 00:59+0100\n"
+"Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
+"POT-Creation-Date: 2026-12-28 01:14+0100\n"
 "PO-Revision-Date: 2026-12-28 01:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Simplified Chinese\n"
@@ -665,7 +665,7 @@ msgstr "保持不变"
 msgid "Stop Casting"
 msgstr "结束投屏"
 
-#: src/ui/views/casting.js:114 src/ui/views/casting.js:157
+#: src/ui/views/casting.js:114 src/ui/views/casting.js:159
 msgid "Click to switch"
 msgstr "点击切换"
 
@@ -691,20 +691,20 @@ msgid "Click to change"
 msgstr "点击更改"
 
 #. Translators: %s is another way to send the picture, such as “AirPlay”
-#: src/ui/views/casting.js:145
+#: src/ui/views/casting.js:147
 #, javascript-format
 msgid "Is the picture falling behind? Try connecting through %s."
 msgstr "画面跟不上吗？请尝试通过 %s 连接。"
 
-#: src/ui/views/casting.js:154
+#: src/ui/views/casting.js:156
 msgid "Notifications: muted"
 msgstr "通知：已静音"
 
-#: src/ui/views/casting.js:154
+#: src/ui/views/casting.js:156
 msgid "Notifications: on"
 msgstr "通知：已开启"
 
-#: src/ui/views/casting.js:156
+#: src/ui/views/casting.js:158
 msgid "Do Not Disturb is on"
 msgstr "“请勿打扰”已开启"
 
