@@ -100,7 +100,12 @@ impl Connector {
         }
         let _ = news.send(News::Step(Step::Finding));
         info!("looking for {}", self.tv.name);
-        self.tv = tv::find(&self.tv, SEARCH).context("the TV is not on this network")?;
+        let found = tv::find(&self.tv, SEARCH).context("the TV is not on this network")?;
+        if found != self.tv {
+            // It answers only the address the TV had before.
+            *lock(&self.server) = None;
+        }
+        self.tv = found;
         let _ = news.send(News::Found(Box::new(self.tv.clone()), network));
         Ok(())
     }
