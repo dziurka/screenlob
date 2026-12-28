@@ -1,0 +1,13 @@
+{
+  "name": "screenlob-animation",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "render": "node render.js"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0",
+    "three": "0.170.0"
+  }
+}

@@ -1,0 +1,51 @@
+name: Bug
+description: Something is broken, and it isn't about one TV model.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I make it happen too?
+      placeholder: |
+        1. Open the menu
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Screenlob version
+      description: At the bottom of Screenlob's preferences.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system and GNOME version
+      placeholder: Ubuntu 26.04, GNOME 50
+    validations:
+      required: true
+  - type: input
+    id: tv
+    attributes:
+      label: TV brand and model
+  - type: input
+    id: graphics
+    attributes:
+      label: Graphics card
+      placeholder: Intel Iris Xe
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        Run both right after it happened and paste the end of each:
+        `journalctl --user -b -t screenlob` and `journalctl --user -b -t gnome-shell | grep -i screenlob`.
+        They can contain the name and network address of your TV. Remove anything you don't want to make public.
+      render: text

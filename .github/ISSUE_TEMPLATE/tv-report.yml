@@ -1,0 +1,79 @@
+name: TV report
+description: Does Screenlob work on your TV or Apple TV? You don't need to know any code.
+title: "TV: "
+labels: [tv-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! It helps just as much if it doesn't work.
+        Put the brand and model in the title, for example **TV: LG OLED C4**.
+
+        Apple TV support is experimental, and nobody has tested it on a real one yet. If you have one, please report it.
+  - type: input
+    id: model
+    attributes:
+      label: Brand and exact model
+      description: The model is in the TV's settings, usually under Support or About. For a TV box or stick, name that. For an Apple TV, give its generation, from Settings > General > About.
+      placeholder: Samsung QE55S90F
+    validations:
+      required: true
+  - type: input
+    id: tvos
+    attributes:
+      label: tvOS version (Apple TV only)
+      description: Settings > General > About on the Apple TV.
+      placeholder: "26.1"
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go?
+      options:
+        - Works well
+        - Works, with problems
+        - The TV is in the menu, but casting fails
+        - The TV is not in the menu
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: TV details
+      description: Click **Copy TV Details** in Screenlob's preferences, or next to the message when casting fails, and paste over these lines. Or fill the lines in yourself.
+      value: |
+        Screenlob:
+        TV:
+        TV software:
+        Connection:
+        System:
+        GNOME:
+        Graphics:
+    validations:
+      required: true
+  - type: checkboxes
+    id: modes
+    attributes:
+      label: What worked?
+      options:
+        - label: Extra desktop
+        - label: Copy of the screen
+        - label: One window
+        - label: Sound from the TV
+  - type: textarea
+    id: connections
+    attributes:
+      label: Did you try more than one Connection setting?
+      description: If so, which ones worked, and which was best? This helps Screenlob choose the right one by itself.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else you noticed?
+      description: Delay, stutter, wrong size, a code the TV asked for.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log, if something went wrong
+      description: |
+        Run `journalctl --user -b -t screenlob` right after it happened and paste the end of it.
+        It can contain the name and network address of your TV. Remove anything you don't want to make public.
+      render: text

@@ -1,102 +1,96 @@
+<p align="center"><img src="docs/images/icon.png" alt="" width="128"></p>
+
 # Screenlob
 
-Casts a GNOME screen to Google Cast devices with low delay. Also to AirPlay TVs. A Rust engine with a command line, and a service on the session bus that a GNOME extension controls.
+**Use your TV as a wireless second monitor for GNOME.** Drag windows onto it and keep working on a bigger screen.
 
-## Use
+You can also just cast to it. Put your whole screen on the TV, or a single window with a video, and the sound plays there too. The button is in Quick Settings, next to Wi-Fi and Bluetooth.
 
-```
-screenlob list                       # devices on the network
-screenlob probe "Living room"             # can it show a live screen? starts nothing on the TV
-screenlob cast "Living room" --stats      # asks which screen to show, Ctrl+C stops
-screenlob cast "Living room" --source virtual --size 3840x2160   # extra monitor, no dialog
-```
+![Screenlob in GNOME Quick Settings: choosing Extra desktop turns the TV on as a second monitor, and two windows are dragged from the laptop onto it.](docs/images/screenlob.webp)
 
-`--delay` is the capture-to-display delay asked of the TV (120 ms by default). If the picture stutters, raise it; if it is smooth, lower it. `--auto-delay` does that by itself, but has not been tried on a real TV; see [docs/latency.md](docs/latency.md). `--audio` adds sound. `RUST_LOG=screenlob=debug` logs the whole conversation with the TV.
+## What it does
 
-### Through a web page
+You pick one of three things to show:
 
-```
-screenlob web "Living room" --stats       # the TV opens the page by itself
-screenlob web --stats                # prints an address to open in any browser
-```
+- **Extra desktop**: an empty monitor above your own screen. Drag windows onto it.
+- **Copy of the screen**: whatever is on your computer. Notifications are muted while it's on, so nobody reads your messages from the couch.
+- **One window**: a video player, say, or a presentation. Nobody sees the rest.
 
-The picture goes over WebRTC, as in video calls, which browsers show without a reserve of seconds. Nothing has to be installed on the TV. The first of H.264, VP9 and VP8 that the browser takes is used, those the GPU can encode before others. If WebRTC fails, or with `--through media`, the page plays H.264 in its media player as an endless MP4. In desktop Chrome the picture is on the screen 3 to 37 ms after it arrives over WebRTC, and about 50 ms behind in the media player (2026-12-23). With `--stats` the page reports what the browser can do. No sound yet, one viewer at a time.
+The sound can stay on the computer if you prefer. If the connection drops, Screenlob keeps trying for 30 seconds, and the windows on your extra desktop stay where they were.
 
-On the S90F (2026-12-23) the page opens and takes only VP8 over WebRTC. The cursor is nearly live there. The media player stutters badly, so it is only a last resort. The TV takes about 10 ms to decode a small 1080p picture and 30 ms for a big one, so at 20 Mbit/s animations piled up over a second of delay. At 6 Mbit/s they do not, which is why that is the default for VP8.
+<p align="center">
+  <img src="docs/images/menu-what.png" width="360" alt="The Cast menu asks what to show on Living Room TV: Extra desktop, Copy of the screen or One window.">
+  <img src="docs/images/menu-casting.png" width="360" alt="The menu while casting: buttons for Desktop, Copy and Window, the sound, the connection and Stop Casting.">
+</p>
 
-The page also reports every picture that is on the screen. If they come 45 ms later than at best, new ones are skipped before encoding. With a browser that was paused for 14 of every 24 ms, the delay stayed near 80 ms, where it had grown to 3.9 s in 7 s.
+## Will it work for me?
 
-To open the page, the TV runs our own Cast app, whose page is in `receiver/`. It talks with the engine over the Cast connection, so the engine opens no port. Until Google has published the app, it starts only on TVs that are registered for testing; see [docs/receiver.md](docs/receiver.md). With `--receiver dashcast` the TV runs [DashCast](https://github.com/madmod/dashcast) instead, a public Cast app kept by volunteers. It learns the address of our page, which the engine then serves itself, only to the TV and only at an address with a random code.
+You need:
 
-Both `cast --audio` and `web` (unless `--no-sound`) play the sound on the TV instead of the computer. For that they add an output to the sound settings and choose it; the previous choice comes back at the end, also after a crash.
+- GNOME 50 or 51
+- a computer with an x86_64 processor (Intel or AMD)
+- a TV with Google Cast or AirPlay, on the same network as the computer
 
-### Through AirPlay
+| TV | Tested | Result |
+| --- | --- | --- |
+| Samsung S90F | December 2026 | **Works**: all three modes, and sound |
 
-```
-screenlob airplay "Living room" --stats   # the first time, type the code that the TV shows
-```
+That's the only TV I've tested. I don't know how it does on others, so if you try yours, please [tell me how it went](https://github.com/dziurka/screenlob/issues/new?template=tv-report.yml), even if it didn't work at all. One good report puts a TV in the table as **Works**. When a second person says the same, it becomes **Confirmed**.
 
-The TV shows each picture `--delay` milliseconds (40 by default) after it was captured, going by our clock, which it asks for over UDP. Pairing is remembered in `~/.local/state/screenlob/airplay.json`. If the TV drops the connection or stops taking the picture, a new session starts by itself. The sound is played on the TV as well, `--sound-delay` milliseconds (200 by default) after the computer played it; `--no-sound` leaves it on the computer. On the S90F it crackled in version 0.3 (2026-12-27). Since then the time of the sound is told smoothly and every packet is sent three times, which has not been tried on the TV yet. The picture has the full range of colours and says so, as from Apple's own devices; before that it looked washed out. Works on a Samsung S90F (2026-12-23): the delay can be felt, about the same with `--delay` 40 and 100, so the TV seems to add its own.
+Apple TV support is experimental. Nobody has tried it on a real Apple TV yet, and some may refuse the connection. If you have one, I'd really like to hear what happens.
 
-Apple TVs and Macs are asked for a session their own way (`airplay/appletv.rs`), after pairing as HomeKit does it. So far that has been tried only with `tools/fake_airplay.py --apple`, not with a real one. There is no FairPlay: a receiver that has no HomeKit pairing, or turns the session down, ends with the reason `not_supported`, and the log says so.
+## Install
 
-AirPlay can be left out: `cargo build --release --no-default-features` builds an engine with web and Cast only, and `--features airplay` one without the part for Apple's receivers. To take the source out as well, delete `src/airplay` and `LICENSE-omarchy-airplay` (or only `src/airplay/appletv.rs`), take the same names out of `default` in `Cargo.toml`, and run `tools/credits.py`.
-
-### Through Moonlight
-
-```
-screenlob moonlight --stats          # then open Moonlight on the TV and start "Desktop"
+```sh
+curl -fsSL https://github.com/dziurka/screenlob/releases/latest/download/install.sh | bash
 ```
 
-Serves the screen to the [Moonlight](https://moonlight-stream.org) app, the way Sunshine does. The first time, Moonlight shows a PIN to type in the terminal. Quit Sunshine first: both use ports 47984 to 48010. Picture only, 8-bit H.264; no sound, keyboard or mouse yet. Tested with `tools/fake_moonlight.py`, not yet with the real app.
+When it's done, follow the steps it prints, or log out and back in once.
 
-### As a service
+Everything goes into your home folder, so it doesn't need your password. If your system lacks something, the installer tells you what and changes nothing. Later updates come as a notification, and you don't have to log out for them. If you'd rather read the script before running it, the [guide](docs/guide.md#install) shows how.
 
-`screenlob serve` waits on the session bus as `io.github.dziurka.Screenlob.Engine1` and does what the desktop says: finds TVs, casts to one at a time, asks for the PIN, switches between an extra monitor, a mirrored monitor and a single window, picks the protocol for work (short delay) or films (more delay, so that hiccups do not show), and connects again for 30 seconds when the TV goes away, while the extra monitor stays. The extra monitor has the scale of the main one, or the possible one nearest to the option `scale`. Try it with `busctl --user introspect io.github.dziurka.Screenlob.Engine1 /io/github/dziurka/Screenlob/Engine1`. With `data/io.github.dziurka.Screenlob.Engine1.service` in `/usr/share/dbus-1/services` it starts by itself when a program needs it, and it ends after a minute without work, or when the session bus goes away.
+## Use it
 
-## How it works
+1. Turn the TV on.
+2. Open the menu in the top right corner of the screen and click the arrow next to **Cast**.
+3. Pick your TV, then what to show.
 
-- `cast/`: control channel, session set-up and the Cast Streaming transport. This is the live mirroring protocol browsers use (app `0F5096E8`), ported from the documents and code of [Open Screen](https://chromium.googlesource.com/openscreen/+/HEAD/cast/). The default media receiver is not used, because it buffers for seconds.
-- `web/`: the page, a small web server for it, and WebRTC with [str0m](https://github.com/algesten/str0m). `page.rs` opens it on the TV and answers it. `receiver/` is the page of our own Cast app.
-- `service.rs` is the bus interface, `engine.rs` one cast from start to stop over any protocol, `tv.rs` the TVs we know.
-- `airplay/`: pairing, encrypted control channel and the picture stream. Formats follow [omarchy-airplay](https://github.com/jonspinks/omarchy-airplay).
-- `moonlight/`: pairing, session set-up, control connection and video with parity packets. Formats follow [Moonshine](https://github.com/hgaiser/moonshine) and [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c).
-- `media.rs`: GStreamer pipeline, from capture to encoded frames. It delivers to the `FrameSink` trait and knows nothing about the protocols.
-- `capture.rs`: the desktop portal, a virtual monitor made directly by GNOME Shell, or a test picture.
-- `rate.rs`: bitrate control.
-- `delay.rs`: finds the shortest delay that works.
+When you're done, open the same menu and click **Stop Casting**.
 
-Delta frames build on each other and there are no periodic key frames, so an encoded frame must be delivered. When the network falls behind, pictures are skipped before the encoder.
+The [guide](docs/guide.md) covers settings and troubleshooting.
 
-Not done: checking the device's signed identity, so another device on the network could pose as the TV. NVIDIA encoding is written but has not been run.
+## Remove
 
-## GStreamer or ffmpeg
+Click **Remove…** at the bottom of **Casting Settings**, or run:
 
-GStreamer. ffmpeg 9.0 has no way to capture a GNOME Wayland screen, which arrives over PipeWire. For encoding both drive the same GPU block: 240 frames of 1080p H.264 at 10 Mbit/s took 0.75 s with GStreamer and 1.0 s with ffmpeg, at the same quality (SSIM 0.990 both; UHD 630, 2026-12-22).
-
-## Develop
-
-`./dev build --release`, `./dev test`, `./dev clippy --all-targets` run cargo in a container, so the computer needs only Docker. Running needs GStreamer with the VA (or x264) and PipeWire plugins.
-
-`tools/fake_tv.py` is a pretend TV that checks the protocol, measures arrival times and can lose packets or stall:
-
-```
-tools/fake_tv.py --loss 3 --out /tmp/video.h264
-screenlob cast 127.0.0.1:18009 --source test --stats
+```sh
+~/.local/lib/screenlob/uninstall.sh
 ```
 
-With `--address` (an address of this computer other than 127.0.0.1) and `--browser "some-browser --options"` it also opens the page `screenlob web` tells it to.
+Both remove the program, its settings and the TVs it remembers.
 
-`tools/fake_moonlight.py` is a pretend Moonlight client. It pairs, checks and saves the video, and can lose packets. Where Sunshine is running, give both a network of their own:
+## If Screenlob isn't for you
 
-```
-mkfifo /tmp/pin; unshare -Urnm sh -c 'ip link set lo up; exec 9<>/tmp/pin
-  XDG_STATE_HOME=/tmp/host screenlob moonlight --source test </tmp/pin & sleep 1
-  tools/fake_moonlight.py --state /tmp/client --pin-to /tmp/pin --loss 3 --size 1280x720x60; kill %1'
-```
+- [Luch](https://github.com/Luch-stream/luch-linux) works on any Linux desktop. It also plays files and web videos, and has its own app for Android TV.
+- [FluxCast](https://github.com/IlyaP358/fluxcast) streams to TVs over Miracast, mainly from Hyprland and similar desktops.
+- [GNOME Network Displays](https://gitlab.gnome.org/GNOME/gnome-network-displays) is GNOME's own app for Miracast and Chromecast.
 
-## Licence
+## Help and ideas
 
-GPL, version 3 only, see [LICENSE](LICENSE). The parts written after other projects also keep the licences of those, in the `LICENSE-*` files. [data/credits.txt](data/credits.txt) lists the open source software we use, with its licences; `tools/credits.py` writes it.
+If something is broken, [report it](https://github.com/dziurka/screenlob/issues/new/choose) with your TV's model, your GNOME version and the [log](docs/guide.md#get-the-log). Ideas and questions go to [Discussions](https://github.com/dziurka/screenlob/discussions).
 
-Project page: <https://github.com/dziurka/screenlob>
+If the menu isn't in your language, or reads badly in it, you can [add or fix a translation](CONTRIBUTING.md#translations). For changes to the code, read [CONTRIBUTING.md](CONTRIBUTING.md) first. [docs/engine.md](docs/engine.md) explains how to build it, how it works and what isn't done yet.
+
+## What it is for
+
+Screenlob is for showing your own screen on your own devices. It does not play or unlock protected films.
+
+Cast only on a network you trust. Screenlob does not check that a TV is genuine, so another device on the same network could pretend to be your TV and receive your picture and sound.
+
+## License
+
+[GPL 3](LICENSE), and only that version (GPL-3.0-only). This program comes with absolutely no warranty. Screenlob builds on other people's open source work, listed in [credits.txt](data/credits.txt).
+
+Screenlob is an independent project. It is not affiliated with, authorized or endorsed by Google, Apple or Samsung. It is not an official GNOME project either.
+
+Google Cast and Chromecast are trademarks of Google LLC. AirPlay and Apple TV are trademarks of Apple Inc. Samsung is a trademark of Samsung Electronics Co., Ltd. GNOME is a trademark of the GNOME Foundation.
