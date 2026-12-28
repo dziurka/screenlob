@@ -2,7 +2,6 @@
 
 //! The picture and sound of this computer, which outlive the connections to the TV.
 
-use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -10,7 +9,7 @@ use tracing::warn;
 
 use crate::capture::Capture;
 use crate::media::{EncodedFrame, FrameSink, Kind, Pipeline, SoundFormat, VideoSettings};
-use crate::sync::lock;
+use crate::sync::{in_time, lock};
 
 /// Gets the frames and hands them to the current connection, if there is one. So capture
 /// can go on while the TV is away.
@@ -74,16 +73,6 @@ pub struct Picture {
 /// been seen to hang on a busy computer, and nobody could stop casting then.
 const ENDING: Duration = Duration::from_secs(4);
 
-/// Runs it in a thread of its own, and returns whether it was done in time.
-fn in_time(limit: Duration, work: impl FnOnce() + Send + 'static) -> bool {
-    let (done, wait) = channel();
-    std::thread::spawn(move || {
-        work();
-        let _ = done.send(());
-    });
-    wait.recv_timeout(limit) != Err(RecvTimeoutError::Timeout)
-}
-
 impl Picture {
     /// Ends what makes the picture, and leaves the capture as it is.
     pub fn into_capture(self) -> Arc<Capture> {
@@ -105,17 +94,5 @@ impl Picture {
         };
         warn!("the picture does not end, so its capture is taken away");
         in_time(Duration::from_secs(1), move || capture.abandon());
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn nothing_waits_for_what_hangs() {
-        assert!(in_time(Duration::from_secs(5), || {}));
-        let hang = || std::thread::sleep(Duration::from_secs(5));
-        assert!(!in_time(Duration::from_millis(20), hang));
     }
 }

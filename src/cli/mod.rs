@@ -17,7 +17,7 @@ use clap::{Parser, Subcommand};
 use tracing::info;
 
 use crate::cast::{Connection, DEFAULT_PORT, Device, Receiver, discover};
-use crate::service;
+use crate::{service, tv};
 
 #[derive(Parser)]
 #[command(version, about = "Cast the screen to a TV with low delay")]
@@ -65,10 +65,8 @@ impl Cli {
 }
 
 fn list() -> Result<()> {
-    let wait = Duration::from_secs(3);
-    let airplay = std::thread::spawn(move || crate::airplay::discover(wait));
-    let devices = discover(wait)?;
-    let airplay = airplay.join().unwrap_or_else(|_| bail!("search failed"))?;
+    let (cast, airplay) = tv::search(Duration::from_secs(3));
+    let (devices, airplay) = (cast?, airplay?);
     if devices.is_empty() && airplay.is_empty() {
         bail!("no Cast or AirPlay devices found on this network");
     }

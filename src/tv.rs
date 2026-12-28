@@ -5,29 +5,46 @@
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
 use crate::{airplay, cast, state};
+
+/// Looks for everything that is there now.
+pub fn search(wait: Duration) -> (Result<Vec<cast::Device>>, Result<Vec<airplay::Device>>) {
+    let airplay = std::thread::spawn(move || airplay::discover(wait));
+    let cast = cast::discover(wait);
+    let airplay = airplay
+        .join()
+        .unwrap_or_else(|_| Err(anyhow!("the search for AirPlay has crashed")));
+    (cast, airplay)
+}
 
 /// Looks for a TV whose address may be out of date. Returns it with the address it has now.
 /// Another device may have the old address, above all on another network.
 pub fn find(tv: &Tv, wait: Duration) -> Option<Tv> {
     let until = Instant::now() + wait;
     while Instant::now() < until {
-        let round = Duration::from_secs(1);
-        let airplay = std::thread::spawn(move || airplay::discover(round));
-        let cast = cast::discover(round).unwrap_or_default();
-        let airplay = airplay.join().ok().and_then(Result::ok).unwrap_or_default();
+        let (cast, airplay) = search(Duration::from_secs(1));
         let same = |service: &Option<Service>, found: Vec<(String, SocketAddr)>| {
             let id = &service.as_ref()?.id;
             found.into_iter().find(|(i, _)| i == id).map(|(_, a)| a)
         };
-        let cast = same(&tv.cast, cast.into_iter().map(|d| (d.id, d.addr)).collect());
+        let cast = same(
+            &tv.cast,
+            cast.unwrap_or_default()
+                .into_iter()
+                .map(|d| (d.id, d.addr))
+                .collect(),
+        );
         let airplay = same(
             &tv.airplay,
-            airplay.into_iter().map(|d| (d.id, d.addr)).collect(),
+            airplay
+                .unwrap_or_default()
+                .into_iter()
+                .map(|d| (d.id, d.addr))
+                .collect(),
         );
         if let Some(moved) = tv.moved(cast, airplay) {
             return Some(moved);
