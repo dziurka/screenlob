@@ -26,7 +26,7 @@ gstreamer-app = "0.24"
 gstreamer-video = "0.24"
 libc = "0.2"
 mdns-sd = "0.13"
-num-bigint = { version = "0.4", optional = true }
+num-bigint = { version = "0.5", optional = true }
 plist = { version = "1", default-features = false, features = ["serde"], optional = true }
 prost = "0.13"
 rand = "0.9"
