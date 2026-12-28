@@ -369,7 +369,7 @@ impl Viewer {
 mod tests {
     use super::*;
 
-    use crate::media::Kind;
+    use crate::media::{Kind, SoundFormat};
 
     #[test]
     fn sound_has_even_times() {
@@ -385,6 +385,7 @@ mod tests {
     fn sound_waits_for_the_picture() {
         let frame = |ms: u64| EncodedFrame {
             kind: Kind::Audio,
+            sound: Some(SoundFormat::Opus),
             data: Vec::new(),
             key_frame: true,
             captured: ms * 1_000_000,

@@ -50,6 +50,11 @@ impl FrameSink for Relay {
                 }
                 target.fresh = false;
             }
+            // From before the TV or the protocol changed. Raw samples would stay out of step
+            // for good after an odd number of other bytes.
+            if frame.sound.is_some_and(|s| s != target.sound) {
+                return;
+            }
             target.sink.clone()
         };
         if let Some(sink) = sink {
@@ -106,12 +111,20 @@ impl Picture {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     use super::*;
 
-    struct Tv(SoundFormat);
+    struct Tv(SoundFormat, Mutex<Vec<EncodedFrame>>);
+
+    fn tv(sound: SoundFormat) -> Arc<Tv> {
+        Arc::new(Tv(sound, Mutex::default()))
+    }
 
     impl FrameSink for Tv {
-        fn push(&self, _: EncodedFrame) {}
+        fn push(&self, frame: EncodedFrame) {
+            lock(&self.1).push(frame);
+        }
 
         fn congested(&self) -> bool {
             false
@@ -129,10 +142,44 @@ mod tests {
     #[test]
     fn sound_that_starts_without_the_tv_suits_it() {
         let relay = Relay::default();
-        relay.set(Some(Arc::new(Tv(SoundFormat::Pcm))));
+        relay.set(Some(tv(SoundFormat::Pcm)));
         relay.set(None);
         assert_eq!(relay.sound_format(), SoundFormat::Pcm);
-        relay.set(Some(Arc::new(Tv(SoundFormat::Opus))));
+        relay.set(Some(tv(SoundFormat::Opus)));
         assert_eq!(relay.sound_format(), SoundFormat::Opus);
+    }
+
+    #[test]
+    fn no_tv_gets_sound_meant_for_another() {
+        let formats = [SoundFormat::Opus, SoundFormat::Pcm];
+        let relay = Relay::default();
+        let over = AtomicBool::new(false);
+        let tvs: Vec<_> = (0..200).map(|i| tv(formats[i % 2])).collect();
+        std::thread::scope(|threads| {
+            for format in formats {
+                let (relay, over) = (&relay, &over);
+                threads.spawn(move || {
+                    while !over.load(Ordering::Relaxed) {
+                        relay.push(EncodedFrame {
+                            kind: Kind::Audio,
+                            captured: 0,
+                            key_frame: true,
+                            sound: Some(format),
+                            data: Vec::new(),
+                        });
+                    }
+                });
+            }
+            for tv in &tvs {
+                relay.set(Some(tv.clone()));
+                while lock(&tv.1).len() < 20 {
+                    std::thread::yield_now();
+                }
+            }
+            over.store(true, Ordering::Relaxed);
+        });
+        for tv in &tvs {
+            assert!(lock(&tv.1).iter().all(|f| f.sound == Some(tv.0)));
+        }
     }
 }

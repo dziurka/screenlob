@@ -57,6 +57,8 @@ pub struct EncodedFrame {
     pub captured: u64,
     /// Decodable on its own.
     pub key_frame: bool,
+    /// None for a picture.
+    pub sound: Option<SoundFormat>,
     pub data: Vec<u8>,
 }
 
@@ -259,7 +261,7 @@ impl Sound {
             format,
             _speaker: speaker,
         };
-        deliver(&this.pipeline, "audio", Kind::Audio, sink)?;
+        deliver(&this.pipeline, "audio", Some(format), sink)?;
         this.pipeline.set_state(gst::State::Playing)?;
         Ok(this)
     }
@@ -316,7 +318,7 @@ impl Pipeline {
         if capture.is_window() {
             follow_window(&pipeline, (video.width, video.height))?;
         }
-        deliver(&pipeline, "video", Kind::Video, sink.clone())?;
+        deliver(&pipeline, "video", None, sink.clone())?;
         let mut this = Self {
             pipeline,
             sink,
@@ -596,9 +598,13 @@ fn gate(
 fn deliver(
     pipeline: &gst::Pipeline,
     name: &str,
-    kind: Kind,
+    sound: Option<SoundFormat>,
     sink: Arc<dyn FrameSink>,
 ) -> Result<()> {
+    let kind = match sound {
+        Some(_) => Kind::Audio,
+        None => Kind::Video,
+    };
     let appsink = pipeline
         .by_name(name)
         .and_then(|e| e.downcast::<gst_app::AppSink>().ok())
@@ -625,6 +631,7 @@ fn deliver(
                     captured,
                     key_frame: kind == Kind::Audio
                         || !buffer.flags().contains(gst::BufferFlags::DELTA_UNIT),
+                    sound,
                     data: map.as_slice().to_vec(),
                 });
                 Ok(gst::FlowSuccess::Ok)

@@ -617,6 +617,7 @@ mod tests {
             kind: Kind::Video,
             captured,
             key_frame,
+            sound: None,
             data: vec![0; len],
         }
     }

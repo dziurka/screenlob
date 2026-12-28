@@ -235,6 +235,7 @@ mod tests {
             kind: Kind::Video,
             captured: 0,
             key_frame: true,
+            sound: None,
             data: (0..len).map(|i| (i % 251) as u8).collect(),
         }
     }
