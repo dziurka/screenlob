@@ -10,4 +10,4 @@ shift
 [ $# -gt 0 ] || set -- $(cd "$here/tests" && ls test_*.py)
 set -- "${@%.py}"
 set -- "${@/#/"$here/tests/"}"
-exec "$here/tests/side-by-side.sh" "$out" 100 "${@/%/.py}"
+exec "$here/tests/side-by-side.sh" "$out" 300 "${@/%/.py}"
