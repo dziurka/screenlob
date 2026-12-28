@@ -29,6 +29,8 @@ export default class ScreenlobLoader extends Extension {
         this._running = null;
         // What ran last. Behind a locked screen we are off, but a cast may go on.
         this._last = '';
+        // Settled when all that ran before is gone.
+        this._stopped = null;
         // They do not work, and GNOME cannot read them again before the next login.
         this._broken = new Set();
     }
@@ -193,6 +195,8 @@ export default class ScreenlobLoader extends Extension {
     }
 
     async _start({name, make}, turn) {
+        // GNOME does not wait for disable(), and can enable us again at once.
+        await this._stopped;
         if (turn !== this._turn)
             return;
         try {
@@ -200,9 +204,11 @@ export default class ScreenlobLoader extends Extension {
             this._running = {name, build};
             await build.enable();
         } catch (e) {
-            this._broken.add(name);
-            if (turn === this._turn)
+            // Switched off halfway, a good one may fail as well.
+            if (turn === this._turn) {
+                this._broken.add(name);
                 await this._stop();
+            }
             throw e;
         }
         if (turn !== this._turn)
@@ -211,9 +217,14 @@ export default class ScreenlobLoader extends Extension {
         this._note(name).catch(report);
     }
 
-    async _stop() {
+    _stop() {
         const build = this._running?.build;
         this._running = null;
+        this._stopped = Promise.all([this._stopped, this._end(build)]);
+        return this._stopped;
+    }
+
+    async _end(build) {
         try {
             await build?.disable();
         } catch (e) {

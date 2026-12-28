@@ -108,7 +108,8 @@ def test_work_again(shell):
 
 
 def test_log(shell):
-    shell.check_log()
+    # GNOME says so when a monitor comes or goes while Quick Settings is open.
+    shell.check_log("Can't update stage views actor unnamed")
 
 
 try:

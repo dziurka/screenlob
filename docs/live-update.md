@@ -97,6 +97,9 @@ the build. Besides `enable()` and `disable()`, which may be async, a build can h
 The loader enables the build that ran before when the screen is unlocked, and only then
 looks for a newer one, because a cast can go on behind the lock.
 
+GNOME switches an extension off and on again in one go when another one is switched off.
+A build then starts only when `disable()` of the one before is done, so that has to end.
+
 If no build in `current` starts, the loader tries the one in `running`. If that does not
 work either, it waits for the next installation. GNOME is not told, because it would then
 leave the extension off until the next login.

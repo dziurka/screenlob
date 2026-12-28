@@ -93,6 +93,62 @@ def test_slow_to_stop(shell):
     assert shell.js('globalThis.stopped') is True
 
 
+def off_and_on(shell):
+    """In one go, as GNOME does when another extension is switched off."""
+    shell.js('(() => { T.loader.disable(); T.loader.enable(); return true; })()')
+
+
+def test_off_and_on_while_it_stops(shell):
+    def slow(folder):
+        change('extension.js', 'disable() {', '''async disable() {
+        this._disable();
+        await new Promise(resolve => setTimeout(resolve, 500));
+        globalThis.order.push('stopped');
+    }
+
+    _disable() {''')(folder)
+        change('extension.js', 'enable() {', "enable() {\n        globalThis.order.push('started');")(folder)
+    shell.js('(() => { globalThis.order = []; return true; })()')
+    name = add_build('0.7.3', slow)
+    choose_build(name, first)
+    takes_over(shell, name)
+    off_and_on(shell)
+    shell.wait(lambda: len(shell.js('globalThis.order')) >= 3, 'the next start')
+    assert shell.js('globalThis.order') == ['started', 'stopped', 'started']
+    choose_build(first, name)
+    takes_over(shell, first)
+
+
+def test_off_and_on_while_it_starts(shell):
+    """That a start was cut short does not make a build a bad one."""
+    name = add_build('0.7.4', change('extension.js', 'enable() {', '''async enable() {
+        globalThis.starts = (globalThis.starts ?? 0) + 1;
+        await new Promise(resolve => setTimeout(resolve, 500));
+        if (this._off)
+            throw new Error('on purpose');
+        this._enable();
+    }
+
+    disable() {
+        this._off = true;
+        this._disable();
+    }
+
+    _enable() {'''))
+    file = EXTENSION / 'v' / name / 'extension.js'
+    before, after = file.read_text().rsplit('    disable() {', 1)
+    file.write_text(f'{before}    _disable() {{{after}')
+    choose_build(name)
+    shell.wait(lambda: shell.js('globalThis.starts ?? 0') == 1, 'the first start')
+    off_and_on(shell)
+    takes_over(shell, name)
+    # By now the first start has failed.
+    off_and_on(shell)
+    takes_over(shell, name)
+    choose_build(first, name)
+    takes_over(shell, first)
+
+
 def test_login_without_current(shell):
     (EXTENSION / 'current').unlink()
     login(shell)
