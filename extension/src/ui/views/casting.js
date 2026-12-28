@@ -6,7 +6,7 @@ import St from 'gi://St';
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {choiceName} from '../../lib/connections.js';
+import {choiceName, isPurpose} from '../../lib/connections.js';
 import {Mode} from '../../lib/constants.js';
 import {connectionIcon, modeIcon, notificationsIcon, soundIcon} from '../icons.js';
 import {failedChangeText, modeName, protocolName, qualityText} from '../texts.js';
@@ -135,6 +135,8 @@ export class CastingView extends View {
         const {changeFailed, choice, hasChoice, receiver, state, suggestion} = this._caster;
         this._connection.visible = hasChoice;
         this._connection.setTexts(choiceName(_, choice), _('Click to change'));
+        this._connection.setNote(isPurpose(choice) && state.protocol
+            ? `(${protocolName(state.protocol)})` : '');
 
         this._notice.visible = changeFailed;
         if (changeFailed)

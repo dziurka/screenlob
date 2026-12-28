@@ -31,6 +31,22 @@ def chosen(shell):
                     ".filter(r => r?.visible && r._icon.opacity).map(r => r._title.text)")
 
 
+def note(shell):
+    row = 'T.ext._tile.castMenu._view._connection'
+    return shell.js(f'{row}._note.visible ? {row}._note.text : null')
+
+
+def test_the_way_in_use(shell):
+    assert note(shell) == '(TV web browser)'
+    shell.set_state('casting', purpose='work', **{**LIVING, 'protocol': 'cast'})
+    shell.wait(lambda: note(shell) == '(Google Cast)', 'the other way')
+    shell.set_state('casting', purpose='', **LIVING)
+    shell.see('Manual: TV web browser')
+    assert note(shell) is None
+    shell.set_state('casting', purpose='work', **LIVING)
+    shell.wait(lambda: note(shell) == '(TV web browser)', 'the way after the purpose')
+
+
 def test_same_again_does_nothing(shell):
     shell.click('Work')
     shell.click('Work')

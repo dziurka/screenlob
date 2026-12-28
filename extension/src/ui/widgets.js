@@ -82,7 +82,16 @@ export const Row = GObject.registerClass({
 
         // Titles from elsewhere can be endless, so only ours may wrap.
         this._title = wrap ? paragraph('', '') : new St.Label();
-        lines.add_child(this._title);
+        this._note = new St.Label({
+            style_class: 'screenlob-subtitle',
+            opacity: QUIET,
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        const heading = new St.BoxLayout({style_class: 'screenlob-heading'});
+        heading.add_child(this._title);
+        heading.add_child(this._note);
+        lines.add_child(heading);
         this._subtitle = paragraph('', 'screenlob-subtitle');
         this._subtitle.opacity = QUIET;
         lines.add_child(this._subtitle);
@@ -90,6 +99,8 @@ export const Row = GObject.registerClass({
         this.label_actor = this._title;
         this.get_accessible().add_relationship(
             Atk.RelationType.DESCRIBED_BY, this._subtitle.get_accessible());
+        this.get_accessible().add_relationship(
+            Atk.RelationType.LABELLED_BY, this._note.get_accessible());
 
         this.setTexts(title, subtitle);
         this.connect('activate', () => onClick());
@@ -99,6 +110,13 @@ export const Row = GObject.registerClass({
         this._title.text = title;
         this._subtitle.text = subtitle;
         this._subtitle.visible = subtitle !== '';
+    }
+
+    /** A few quiet words after the title, cut off when there is no room. */
+    setNote(note) {
+        this._note.text = note;
+        this._note.visible = note !== '';
+        this._title.x_expand = note === '';
     }
 
     /** For one row out of several: its icon is a tick, kept in place by the others. */
