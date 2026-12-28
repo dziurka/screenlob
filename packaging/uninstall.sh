@@ -17,6 +17,7 @@ esac
 
 [ "$(id -u)" -ne 0 ] || die "Run this as your normal user, without sudo."
 have_session || die "Run this in a terminal inside your GNOME session. Nothing was removed."
+only_one
 
 installed_schemas() { # the folder with our settings, whichever version put it there
     local folder build
@@ -48,8 +49,10 @@ fi
 
 rm -f "$SERVICE_FILE"
 remove_old_names
-rm -rf "${EXTENSION_DIR:?}" "${ENGINE_DIR:?}"
+remove_unfinished
 [ -n "$keep" ] || rm -rf "${STATE_DIR:?}"
+# This script is in the last one, so that it can be run again if anything fails.
+rm -rf "${EXTENSION_DIR:?}" "${ENGINE_DIR:?}"
 reload_bus
 
 if [ -n "$keep" ]; then

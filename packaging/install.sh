@@ -15,6 +15,7 @@ problems=()     # these stop the installation
 warnings=()     # these do not
 parts=()        # what has to be installed, see package_of
 extras=()       # what would be nice to have, likewise
+failure=        # what to say if the script ends now
 
 stop() { printf '%s\n' "$*" >&2; exit 1; }
 
@@ -170,7 +171,14 @@ check_computer() {
     [ "$(id -u)" -ne 0 ] || die "Run this as your normal user, without sudo."
     [ "$(uname -m)" = x86_64 ] ||
         die "Screenlob only runs on x86_64 processors for now, and this one is $(uname -m)."
+    local program
+    for program in gdbus gsettings; do
+        command -v "$program" >/dev/null || die "The program $program is missing. Nothing was installed."
+    done
     have_session || die "Run this in a terminal inside your GNOME session. Nothing was installed."
+    # It goes into the D-Bus service file in quotes.
+    [[ $ENGINE_DIR != *[\'\\]* ]] ||
+        die "Screenlob cannot be installed in a home folder with a quote or a backslash in its name."
     grep -q "\"uuid\": *\"$UUID\"" "$here/extension/metadata.json" ||
         die "This archive does not fit together: the extension is not $UUID. Nothing was installed."
     build=$(builds_in "$here/extension" | head -n 1)
@@ -189,7 +197,6 @@ check_computer() {
     check_libraries
     check_gstreamer
 
-    local program
     for program in pw-cli pw-metadata; do
         command -v "$program" >/dev/null || {
             problems+=("the program $program is missing")
@@ -225,64 +232,72 @@ report() { # leaves when something is wrong
     exit 3      # update.sh knows this one
 }
 
-copy_files() {
-    mkdir -p "$ENGINE_DIR" "$SERVICE_DIR" "$EXTENSION_DIR"
-
-    # Put aside and renamed, so that there is never half a file.
-    install -m 755 "$here/screenlob" "$ENGINE_DIR/screenlob.new"
-    mv -f "$ENGINE_DIR/screenlob.new" "$ENGINE_DIR/screenlob"
-    install -m 755 "$here"/{install,update,uninstall,common}.sh "$ENGINE_DIR/"
-    cp "$here"/LICENSE* "$here/credits.txt" "$here/ENGINE-VERSION" "$ENGINE_DIR/"
-
+# Everything new is written next to the old first: that is what a full disk or Ctrl+C
+# can stop. Then replace_files only renames.
+prepare_files() {
     local receiver environment=
+    remove_unfinished
+    mkdir -p "$ENGINE_NEW" "$SERVICE_DIR" "$EXTENSIONS"
+
+    install -m 755 "$here"/{screenlob,install.sh,update.sh,uninstall.sh,common.sh} "$ENGINE_NEW/"
+    cp "$here"/LICENSE* "$here/credits.txt" "$here/ENGINE-VERSION" "$ENGINE_NEW/"
+
     receiver=$(cat "$here/RECEIVER")
     [ -z "$receiver" ] || environment="/usr/bin/env SCREENLOB_RECEIVER=$receiver "
-    remove_old_names
     cat >"$SERVICE_FILE.new" <<END
 [D-BUS Service]
 Name=$BUS_NAME
-Exec=$environment$ENGINE_DIR/screenlob serve
+Exec=$environment'$ENGINE_DIR/screenlob' serve
 END
-    mv -f "$SERVICE_FILE.new" "$SERVICE_FILE"
-    reload_bus
 
-    copy_extension
+    cp -R "$here/extension" "$EXTENSION_NEW"
+    builds_to_name >"$EXTENSION_NEW/current"
+    # With a wrong list nothing would start at the next login.
+    local first
+    read -r first <"$EXTENSION_NEW/current"
+    [ "$first" = "$build" ] || exit 1
+}
+
+# The one that runs comes before the others: after several updates that did not work,
+# it is the only one known to be good.
+builds_to_name() {
+    local name names=("$build")
+    while read -r name; do
+        [[ " ${names[*]} " == *" $name "* ]] || names+=("$name")
+    done < <(builds_in "$EXTENSION_DIR" running; builds_in "$EXTENSION_DIR")
+    printf '%s\n' "${names[@]:0:3}"
+}
+
+replace_files() {
+    mv -f "$ENGINE_NEW"/* "$ENGINE_DIR/"
+    mv -f "$SERVICE_FILE.new" "$SERVICE_FILE"
+    remove_old_names
+    reload_bus
+    replace_extension
 }
 
 # The running GNOME may be using these files, and the loader in it swaps to the
-# new build as soon as "current" names it. So: everything by renaming, and that last.
-copy_extension() {
+# new build as soon as "current" names it, so that one comes last.
+replace_extension() {
     local file
     # Versions before 0.5.0 had no builds. Nothing of theirs is needed.
     [ -f "$EXTENSION_DIR/current" ] || rm -rf "${EXTENSION_DIR:?}"
     mkdir -p "$EXTENSION_DIR/v"
 
-    if [ ! -d "$EXTENSION_DIR/v/$build" ]; then
-        rm -rf "${EXTENSION_DIR:?}/v/.new"
-        cp -R "$here/extension/v/$build" "$EXTENSION_DIR/v/.new"
-        mv -T "$EXTENSION_DIR/v/.new" "$EXTENSION_DIR/v/$build"
-    fi
-    for file in metadata.json extension.js prefs.js; do
-        cp "$here/extension/$file" "$EXTENSION_DIR/$file.new"
-        mv -f "$EXTENSION_DIR/$file.new" "$EXTENSION_DIR/$file"
+    [ -d "$EXTENSION_DIR/v/$build" ] ||
+        mv -T "$EXTENSION_NEW/v/$build" "$EXTENSION_DIR/v/$build"
+    for file in metadata.json extension.js prefs.js current; do
+        mv -f "$EXTENSION_NEW/$file" "$EXTENSION_DIR/$file"
     done
-    # The one that runs comes before the others: after several updates that did not
-    # work, it is the only one known to be good.
-    {
-        printf '%s\n' "$build"
-        builds_in "$EXTENSION_DIR" running
-        builds_in "$EXTENSION_DIR"
-    } | awk '!seen[$0]++' | head -n 3 >"$EXTENSION_DIR/current.new"
-    mv -f "$EXTENSION_DIR/current.new" "$EXTENSION_DIR/current"
     remove_unused_builds
 }
 
 remove_unused_builds() {
     local folder used
-    # A cast can still be running on a build that "current" no longer names.
+    # "current" names the build that ran when the list was made. If a swap has finished
+    # since then, "running" may name another one.
     used=$(cat "$EXTENSION_DIR/current" "$EXTENSION_DIR/running" 2>/dev/null || true)
-    for folder in "$EXTENSION_DIR"/v/* "$EXTENSION_DIR/v/.new"; do
-        [ -d "$folder" ] || continue
+    for folder in "$EXTENSION_DIR"/v/*; do
         grep -qxF "${folder##*/}" <<<"$used" || rm -rf "${folder:?}"
     done
 }
@@ -336,9 +351,20 @@ how_to_start() {
     say "The Screenlob button is in the menu in the top right corner."
 }
 
+clean_up() {
+    remove_unfinished
+    [ -z "$failure" ] || say "$failure" >&2
+}
+
 install_from_here() {
     check_computer
     report
+    only_one
+
+    trap clean_up EXIT
+    failure="Could not copy the new files, so nothing was changed. Is the disk full?"
+    prepare_files
+    failure=
 
     local done_what=Installed
     [ ! -e "$ENGINE_DIR/screenlob" ] || done_what=Updated
@@ -350,8 +376,10 @@ install_from_here() {
         set_enabled no
         sleep 1
     fi
-    copy_files
+    failure="The installation has stopped halfway. Run it again."
+    replace_files
     is_enabled || set_enabled yes
+    failure=
 
     say "$done_what: Screenlob $(cat "$here/VERSION")."
     say ""
@@ -395,8 +423,10 @@ download_and_run() { # install.sh or uninstall.sh, with its arguments
     (cd "$downloads" && printf '%s  %s\n' "$sum" "$name" | sha256sum --check --status) ||
         stop "The download is damaged (wrong SHA-256 sum). Nothing was changed."
 
-    tar -xzf "$downloads/$name" -C "$downloads"
-    "$downloads/${name%.tar.gz}/$1" "${@:2}" </dev/null
+    tar -xzf "$downloads/$name" -C "$downloads" ||
+        stop "Could not unpack the download, so nothing was changed. Is the disk full?"
+    # Not run by itself, as some computers forbid that for temporary files.
+    bash "$downloads/${name%.tar.gz}/$1" "${@:2}" </dev/null
 }
 
 # Last, so that half a download does nothing at all.

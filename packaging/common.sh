@@ -14,6 +14,9 @@ SERVICE_DIR=$DATA/dbus-1/services
 SERVICE_FILE=$SERVICE_DIR/$BUS_NAME.service
 EXTENSIONS=$DATA/gnome-shell/extensions
 EXTENSION_DIR=$EXTENSIONS/$UUID
+# Where a new version waits until all of it is there.
+ENGINE_NEW=$ENGINE_DIR/.new
+EXTENSION_NEW=$DATA/gnome-shell/screenlob.new
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/screenlob
 
 say() { printf '%s\n' "$*"; }
@@ -26,6 +29,15 @@ bus() { # METHOD ARGS...: asks the session bus itself
 
 # Without a session bus everything below would fail halfway.
 have_session() { bus GetId >/dev/null 2>&1; }
+
+# The button for an update and a terminal must not do this at the same time. The lock
+# is on a folder that is there anyway, and ends with the script.
+only_one() {
+    local folder=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+    [ -d "$folder" ] || return 0
+    exec 9<"$folder"
+    flock -n 9 || die "Screenlob is being installed or removed already. Wait until that is done."
+}
 
 reload_bus() { bus ReloadConfig >/dev/null; }
 
@@ -108,6 +120,10 @@ has_old_extension() {
     local uuid
     for uuid in "${OLD_UUIDS[@]}"; do [ ! -d "$EXTENSIONS/$uuid" ] || return 0; done
     return 1
+}
+
+remove_unfinished() { # what an installation leaves when it is cut short
+    rm -rf "${ENGINE_NEW:?}" "${EXTENSION_NEW:?}" "${SERVICE_FILE:?}.new"
 }
 
 remove_old_names() { # what an older version left under names no longer used

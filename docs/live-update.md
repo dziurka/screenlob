@@ -44,14 +44,15 @@ UTF-8 text, one build name per line, best first, each line ended by `\n`:
 
 ## What an update does, in this order
 
-1. Copy the new build to `v/.new`, then rename it to `v/NAME`. If `v/NAME` is there
-   already, leave it alone: it is the same.
-2. Replace the engine and the D-Bus service file, each by a rename. The engine that is
-   running goes on; do not stop it.
-3. Write the top `metadata.json`, `extension.js` and `prefs.js`, each by a rename.
-4. Write `current.new` (the new name, the one in `running`, then the old lines, without
-   doubles, at most three) and rename it to `current`. This starts the swap, so it comes
-   last. The one in `running` is known to work, however many updates did not.
+1. Copy everything new next to the old: the extension to
+   `~/.local/share/gnome-shell/screenlob.new`, the engine to `~/.local/lib/screenlob/.new`.
+   Write the new `current` there too: the new name, the one in `running`, then the old
+   lines, without doubles, at most three. From here on there are only renames.
+2. Replace the engine and the D-Bus service file. The engine that is running goes on; do
+   not stop it.
+3. Move the new build to `v/NAME`. If that is there already, leave it alone: it is the
+   same. Then replace the top `metadata.json`, `extension.js` and `prefs.js`.
+4. Replace `current`. This starts the swap, so it comes last. The one in `running` is known to work, however many updates did not.
 5. Remove the folders in `v/` that neither `current` nor `running` names. The
    build that runs is in `current` too, unless a swap has finished since step 4.
 
