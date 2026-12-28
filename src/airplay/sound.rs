@@ -14,8 +14,10 @@ use anyhow::{Context, Result};
 use aws_lc_rs::aead::{Aad, LessSafeKey};
 use tracing::{debug, info};
 
+use super::control;
 use super::pairing::cipher;
-use super::{control, lock, ntp};
+use crate::ntp;
+use crate::sync::lock;
 
 pub const RATE: u32 = 44_100;
 /// Samples in a packet.

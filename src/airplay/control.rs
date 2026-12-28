@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 use aws_lc_rs::aead::{Aad, LessSafeKey, Nonce};
 
 use super::appletv::AppleTv;
-use super::pairing::{Post, cipher, derive};
+use super::pairing::{Post, cipher};
 
 /// Larger than anything a TV sends.
 const MAX_MESSAGE: usize = 1024 * 1024;
@@ -51,11 +51,11 @@ struct Keys {
     received: u64,
 }
 
-pub struct Message {
+struct Message {
     /// Method and path, or the status.
-    pub first: String,
-    pub sequence: u32,
-    pub body: Vec<u8>,
+    first: String,
+    sequence: u32,
+    body: Vec<u8>,
 }
 
 /// The nonces of AirPlay are plain counters.
@@ -117,11 +117,11 @@ impl Control {
         self.timeout = timeout;
     }
 
-    pub fn encrypt(&mut self, shared: &[u8; 32], salt: &str, write: &str, read: &str) {
+    pub fn encrypt(&mut self, write: &[u8; 32], read: &[u8; 32]) {
         self.keys = Some(Keys {
-            write: cipher(&derive(shared, salt, write)),
+            write: cipher(write),
             written: 0,
-            read: cipher(&derive(shared, salt, read)),
+            read: cipher(read),
             received: 0,
         });
     }

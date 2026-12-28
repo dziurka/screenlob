@@ -13,7 +13,8 @@ use anyhow::{Result, bail};
 use plist::{Dictionary, Value};
 use tracing::info;
 
-use super::{FAIRPLAY, Unsupported, dict, has};
+use super::body::dict;
+use super::{FAIRPLAY, Unsupported, has};
 
 /// Any of these stands for pairing as HomeKit does it, after which no FairPlay is needed.
 const HOMEKIT: [u32; 4] = [38, 43, 46, 48];
@@ -130,6 +131,7 @@ pub fn plain_ports(answer: &mut Dictionary) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::airplay::body::{stream_port, streams};
 
     fn about(model: &str) -> Dictionary {
         dict(vec![("model", model.into())])
@@ -157,8 +159,8 @@ mod tests {
         };
         let asks = apple.sound(&stream);
         assert!(asks[0].get("controlPort").is_none() && asks[1].get("controlPort").is_some());
-        let mut answer = super::super::streams(asks[0].clone());
+        let mut answer = streams(asks[0].clone());
         plain_ports(&mut answer);
-        assert_eq!(super::super::stream_port(&answer, "controlPort"), Some(5));
+        assert_eq!(stream_port(&answer, "controlPort"), Some(5));
     }
 }
