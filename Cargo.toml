@@ -23,7 +23,7 @@ ctrlc = { version = "3", features = ["termination"] }
 fec-rs = "0.1"
 gstreamer = { version = "0.24", features = ["v1_22"] }
 gstreamer-app = "0.24"
-gstreamer-video = "0.24"
+gstreamer-video = "0.25"
 libc = "0.2"
 mdns-sd = "0.13"
 num-bigint = { version = "0.4", optional = true }
