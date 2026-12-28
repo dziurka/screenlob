@@ -56,19 +56,34 @@ pub enum Command {
     Stop,
 }
 
-/// Counts the seconds that went badly against those that went well.
+/// How badly it has been going, counted in seconds.
 #[derive(Default)]
-struct Trouble(u32);
+struct Trouble {
+    bad: u32,
+    /// How long all has been well, or still.
+    calm: u32,
+}
 
 impl Trouble {
-    /// Returns whether there has been so much that the user must have noticed.
-    fn add(&mut self, bad: Option<bool>) -> bool {
+    fn add(&mut self, bad: Option<bool>) {
         match bad {
-            Some(true) => self.0 += 1,
-            Some(false) => self.0 = self.0.saturating_sub(1),
+            Some(true) => self.bad += 1,
+            Some(false) => self.bad = self.bad.saturating_sub(1),
             None => {}
         }
-        self.0 >= 10
+        self.calm = if bad == Some(true) { 0 } else { self.calm + 1 };
+        if self.is_over() {
+            self.bad = 0;
+        }
+    }
+
+    /// So much that the user must have noticed.
+    fn lasts(&self) -> bool {
+        self.bad >= 10
+    }
+
+    fn is_over(&self) -> bool {
+        self.calm >= 30
     }
 }
 
@@ -291,15 +306,20 @@ impl Cast<'_> {
             return;
         }
         self.measured = Instant::now();
-        let Measured { quality, bad } = link.measure(&picture.pipeline);
+        let Measured { quality, bad, why } = link.measure(&picture.pipeline);
         self.status.quality = Some(quality);
-        if self.trouble.add(bad) && !self.has_suggested {
-            self.suggest();
+        self.trouble.add(bad);
+        if self.trouble.lasts() && !self.has_suggested {
+            self.suggest(&why);
+        }
+        if self.trouble.is_over() && self.status.suggested.take().is_some() {
+            info!("this goes well again");
+            self.has_suggested = false;
         }
         self.report();
     }
 
-    fn suggest(&mut self) {
+    fn suggest(&mut self, why: &str) {
         let current = self.status.protocol;
         let failed = self.status.failed.map(|(p, _)| p);
         // Whatever was chosen by hand, there may be something better.
@@ -309,7 +329,7 @@ impl Cast<'_> {
         };
         let mut others = any.candidates(&self.connector.tv).into_iter();
         if let Some(other) = others.find(|p| Some(*p) != current && Some(*p) != failed) {
-            info!("this goes badly, {} may be better", other.name());
+            info!("this goes badly ({why}), {} may be better", other.name());
             self.has_suggested = true;
             self.status.suggested = Some(other);
         }
@@ -543,11 +563,26 @@ mod tests {
         let mut trouble = Trouble::default();
         // A rough moment now and then, and a still screen.
         for _ in 0..50 {
-            assert!(!trouble.add(Some(true)));
-            assert!(!trouble.add(Some(false)));
-            assert!(!trouble.add(None));
+            for bad in [Some(true), Some(false), None] {
+                trouble.add(bad);
+                assert!(!trouble.lasts());
+            }
         }
-        let lasted = (1..).find(|_| trouble.add(Some(true)));
+        let lasted = (1..).find(|_| {
+            trouble.add(Some(true));
+            trouble.lasts()
+        });
         assert_eq!(lasted, Some(10));
+        assert!(!trouble.is_over());
+    }
+
+    #[test]
+    fn trouble_passes() {
+        let mut trouble = Trouble::default();
+        (0..20).for_each(|_| trouble.add(Some(true)));
+        (0..29).for_each(|_| trouble.add(None));
+        assert!(trouble.lasts() && !trouble.is_over());
+        trouble.add(None);
+        assert!(!trouble.lasts() && trouble.is_over());
     }
 }

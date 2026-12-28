@@ -18,14 +18,26 @@ pub struct Measured {
     pub quality: Quality,
     /// Whether it went badly. None if there was too little motion to tell.
     pub bad: Option<bool>,
+    /// The numbers behind that, for the log.
+    pub why: String,
 }
 
 impl Measured {
     /// A still screen is sent about 10 times per second.
-    fn new(quality: Quality, wanted: u64, bad: bool) -> Self {
+    fn new(quality: Quality, wanted: u64, bad: bool, why: String) -> Self {
         Self {
             quality,
             bad: (wanted >= 15).then_some(bad),
+            why,
+        }
+    }
+
+    fn unknown(fps: u32) -> Self {
+        let delay_ms = None;
+        Self {
+            quality: Quality { fps, delay_ms },
+            bad: None,
+            why: String::new(),
         }
     }
 }
@@ -73,11 +85,7 @@ impl Link for WebLink {
         let mut stats = self.server.take_stats();
         let wanted = u64::from(stats.frames) + pipeline.take_skipped();
         let Some(shown) = self.server.take_shown() else {
-            let quality = Quality {
-                fps: stats.frames,
-                delay_ms: None,
-            };
-            return Measured { quality, bad: None };
+            return Measured::unknown(stats.frames);
         };
         stats.encode_us.sort_unstable();
         let encode = stats.encode_us.get(stats.encode_us.len() / 2);
@@ -89,7 +97,11 @@ impl Link for WebLink {
             || shown.freezes > 0
             || shown.took_ms > web::too_late(self.delay)
             || u64::from(shown.fps) * 10 < wanted * 6;
-        Measured::new(quality, wanted, bad)
+        let why = format!(
+            "{} of {wanted} pictures, shown after {} ms, {} freezes, too late {} times",
+            shown.fps, shown.took_ms, shown.freezes, stats.late
+        );
+        Measured::new(quality, wanted, bad, why)
     }
 
     fn check(&mut self) -> Result<()> {
@@ -138,7 +150,9 @@ impl Link for AirplayLink {
             fps,
             delay_ms: None,
         };
-        Measured::new(quality, u64::from(fps) + skipped, skipped > 0)
+        let wanted = u64::from(fps) + skipped;
+        let why = format!("skipped {skipped} of {wanted} pictures");
+        Measured::new(quality, wanted, skipped > 0, why)
     }
 
     fn check(&mut self) -> Result<()> {
@@ -165,7 +179,7 @@ impl Link for CastLink {
     fn measure(&mut self, pipeline: &Pipeline) -> Measured {
         let skipped = pipeline.take_skipped();
         let Some(stats) = self.transport.take_stats(Kind::Video) else {
-            return Measured::new(Quality::default(), 0, false);
+            return Measured::unknown(0);
         };
         let kbps = self
             .rate
@@ -177,7 +191,9 @@ impl Link for CastLink {
             fps: stats.frames,
             delay_ms: None,
         };
-        Measured::new(quality, u64::from(stats.frames) + skipped, skipped > 0)
+        let wanted = u64::from(stats.frames) + skipped;
+        let why = format!("skipped {skipped} of {wanted} pictures");
+        Measured::new(quality, wanted, skipped > 0, why)
     }
 
     fn check(&mut self) -> Result<()> {
