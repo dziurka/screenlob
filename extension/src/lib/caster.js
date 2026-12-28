@@ -183,12 +183,12 @@ export class Caster extends EventEmitter {
     async choose(choice, tried = '') {
         const tv = this.currentTv;
         // Noted first: the news can come before the answer.
-        const refuse = this._change.begin(tv.id, choice, tried);
+        const change = this._change.begin(tv.id, choice, tried);
         const accepted = await this._ask(isPurpose(choice)
             ? this.engine.setPurpose(choice, tried || preferredWay(this._settings, tv, choice))
             : this.engine.setProtocol(choice));
         if (!accepted)
-            refuse();
+            this._change.refused(change);
         return accepted;
     }
 
@@ -241,7 +241,7 @@ export class Caster extends EventEmitter {
     cancelPin() {
         if (!this.switching)
             return this.stop();
-        this._change.cancelled = true;
+        this._change.cancel();
         return this.engine.submitPin('');
     }
 

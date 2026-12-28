@@ -25,16 +25,23 @@ export class ConnectionChange {
      * @param {string} id - the TV
      * @param {string} choice - see connections.js
      * @param {string} tried - for a purpose: the way to try first
-     * @returns {Function} call it if the engine refuses
+     * @returns {object} for refused()
      */
     begin(id, choice, tried) {
         const pending = {id, choice, tried};
         this._pending = pending;
         this.cancelled = false;
-        return () => {
-            if (this._pending === pending)
-                this._pending = null;
-        };
+        return pending;
+    }
+
+    /** The engine did not take it. Another one may have been asked for since. */
+    refused(pending) {
+        if (this._pending === pending)
+            this._pending = null;
+    }
+
+    cancel() {
+        this.cancelled = true;
     }
 
     /** Suggest this way no more until the next cast. */

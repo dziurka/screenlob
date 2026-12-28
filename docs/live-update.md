@@ -52,8 +52,8 @@ UTF-8 text, one build name per line, best first, each line ended by `\n`:
 4. Write `current.new` (the new name, the one in `running`, then the old lines, without
    doubles, at most three) and rename it to `current`. This starts the swap, so it comes
    last. The one in `running` is known to work, however many updates did not.
-5. Remove the folders in `v/` that neither `current` nor `running` names. With several
-   updates during one cast, the build that runs can drop out of `current`.
+5. Remove the folders in `v/` that neither `current` nor `running` names. The
+   build that runs is in `current` too, unless a swap has finished since step 4.
 
 An update never removes the folder of the extension, and never switches it off and on.
 
