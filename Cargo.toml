@@ -28,7 +28,7 @@ libc = "0.2"
 mdns-sd = "0.13"
 num-bigint = { version = "0.4", optional = true }
 plist = { version = "1", default-features = false, features = ["serde"], optional = true }
-prost = "0.13"
+prost = "0.14"
 rand = "0.9"
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem", "crypto"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
