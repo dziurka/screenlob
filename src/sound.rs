@@ -144,6 +144,18 @@ fn exists() -> Result<bool> {
     Ok(String::from_utf8_lossy(&out.stdout).contains("Audio/Sink"))
 }
 
+/// Whether another cast has the output. One that has just ended leaves it behind for a moment.
+fn is_taken() -> bool {
+    let until = Instant::now() + Duration::from_secs(1);
+    while exists().unwrap_or(false) {
+        if Instant::now() > until {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    false
+}
+
 /// Where the user's choice is written down while ours is in its place.
 fn note() -> Result<PathBuf> {
     state::path("sound-before")
@@ -166,10 +178,14 @@ fn restore(before: Option<&str>) -> Result<()> {
 
 /// Does what the last run could not, for example because the user logged out while casting.
 /// PipeWire remembers its settings, and our output would stay the chosen one.
+/// A cast that is still running, for example from the command line, is left alone.
 pub fn recover() {
     let Some(before) = note().ok().and_then(|n| std::fs::read_to_string(n).ok()) else {
         return;
     };
+    if is_taken() {
+        return;
+    }
     let before = Some(before.trim()).filter(|b| !b.is_empty());
     if let Err(e) = restore(before) {
         warn!("cannot restore the sound output: {e:#}");
@@ -178,6 +194,7 @@ pub fn recover() {
 
 impl Speaker {
     pub fn start() -> Result<Self> {
+        ensure!(!is_taken(), "another cast has the sound");
         recover();
         let before = chosen(&metadata(&["0", CHOSEN])?).map(str::to_owned);
         let mut this = Self {
