@@ -193,17 +193,21 @@ fn respond(mut stream: impl Read + Write, call: &mut Call) -> Result<()> {
     call.parameters = parse_query(query);
     debug!(https = call.https, paired = call.paired, "GET {path}");
     let (status, body) = match route(path, call) {
-        Ok(body) => (200, format!("<root status_code=\"200\">{body}</root>")),
+        Ok(body) => ("200 OK", format!("<root status_code=\"200\">{body}</root>")),
         Err(e) => {
             warn!("{path}: {e:#}");
             let message = escape(&format!("{e:#}"));
             let body = format!("<root status_code=\"400\" status_message=\"{message}\"/>");
-            (if path == "/appasset" { 404 } else { 200 }, body)
+            let status = match path {
+                "/appasset" => "404 Not Found",
+                _ => "200 OK",
+            };
+            (status, body)
         }
     };
     write!(
         stream,
-        "HTTP/1.1 {status} OK\r\nContent-Type: application/xml\r\nContent-Length: {}\r\n\
+        "HTTP/1.1 {status}\r\nContent-Type: application/xml\r\nContent-Length: {}\r\n\
          Connection: close\r\n\r\n{body}",
         body.len()
     )?;
@@ -255,13 +259,12 @@ fn route(path: &str, call: &Call) -> Result<String> {
 
 fn server_info(call: &Call) -> String {
     let busy = lock(&call.shared.session).is_some();
-    let luma = 0; // No HEVC.
     format!(
         "<hostname>{}</hostname><appversion>7.1.431.-1</appversion>\
          <GfeVersion>3.23.0.74</GfeVersion><uniqueid>{}</uniqueid>\
          <HttpsPort>{HTTPS}</HttpsPort><ExternalPort>{HTTP}</ExternalPort>\
          <mac>00:00:00:00:00:00</mac><LocalIP>{}</LocalIP>\
-         <MaxLumaPixelsHEVC>{luma}</MaxLumaPixelsHEVC>\
+         <MaxLumaPixelsHEVC>0</MaxLumaPixelsHEVC>\
          <ServerCodecModeSupport>1</ServerCodecModeSupport>\
          <PairStatus>{}</PairStatus><currentgame>{}</currentgame>\
          <state>SUNSHINE_SERVER_{}</state>",

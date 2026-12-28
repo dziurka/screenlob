@@ -49,7 +49,7 @@ impl Page {
                     restarted: false,
                     hello: Some(Instant::now()),
                 };
-                (connection.open_receiver(id)?, Some(talk))
+                (connection.launch(id)?, Some(talk))
             }
             Receiver::DashCast => (connection.open_page(&server.address(local))?, None),
         };

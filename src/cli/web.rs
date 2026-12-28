@@ -121,8 +121,8 @@ pub fn run(args: &Args) -> Result<()> {
                     .map_or(web::bitrate(encoder.codec), |b| b * 1000),
             };
             let feed = server.feed(encoder.codec);
-            let started = Pipeline::start(capture, &settings, !args.no_sound, feed)?;
-            pipeline = Some((started, encoder.codec));
+            let new = Pipeline::start(capture, &settings, !args.no_sound, feed)?;
+            pipeline = Some((new, encoder.codec));
         }
         if let Some((pipeline, _)) = &pipeline {
             pipeline.check()?;
@@ -132,10 +132,10 @@ pub fn run(args: &Args) -> Result<()> {
         }
         if !warned && !server.opened() && started.elapsed() > Duration::from_secs(20) {
             warned = true;
-            println!(
-                "The device has not opened the page. A firewall on this computer may block port {}.",
-                args.port
-            );
+            println!("The device has not opened the page.");
+            if receiver.needs_server() {
+                println!("A firewall on this computer may block port {}.", args.port);
+            }
         }
         if args.stats && server.wanted().is_some() && reported.elapsed() >= Duration::from_secs(1) {
             reported = Instant::now();

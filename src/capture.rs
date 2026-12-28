@@ -2,6 +2,7 @@
 
 //! Screen capture sources. All of them end up as a GStreamer source element.
 
+mod monitors;
 mod shell;
 
 use std::collections::HashMap;
@@ -51,7 +52,6 @@ pub enum Source {
     Monitor(String),
     /// A window by the number GNOME Shell has for it.
     Window(u64),
-    /// A moving test picture.
     Test,
 }
 
@@ -209,10 +209,7 @@ fn portal(forget: bool) -> Result<Input> {
 
     if let (Some(token), Some(path)) = (started.get("restore_token"), token_path) {
         let token: String = token.try_clone()?.try_into()?;
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        std::fs::write(&path, token)?;
+        state::save(&path, token.as_bytes())?;
     }
     let streams: Vec<(u32, HashMap<String, OwnedValue>)> = started
         .get("streams")

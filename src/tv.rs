@@ -11,6 +11,12 @@ use tracing::warn;
 
 use crate::{airplay, cast, state};
 
+/// Announcements get lost, so a TV may stay silent for a few rounds of searching.
+const GONE: Duration = Duration::from_secs(15);
+/// How long to believe that a TV is still there when nobody searches. Cast devices ask others
+/// to forget their address after this long.
+const EXPIRES: Duration = Duration::from_secs(120);
+
 /// Looks for everything that is there now.
 pub fn search(wait: Duration) -> (Result<Vec<cast::Device>>, Result<Vec<airplay::Device>>) {
     let airplay = std::thread::spawn(move || airplay::discover(wait));
@@ -52,12 +58,6 @@ pub fn find(tv: &Tv, wait: Duration) -> Option<Tv> {
     }
     None
 }
-
-/// Announcements get lost, so a TV may stay silent for a few rounds of searching.
-const GONE: Duration = Duration::from_secs(15);
-/// How long to believe that a TV is still there when nobody searches. Cast devices ask others
-/// to forget their address after this long.
-const EXPIRES: Duration = Duration::from_secs(120);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Service {
@@ -114,7 +114,7 @@ impl Tv {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Found {
+enum Found {
     Cast,
     Airplay,
 }

@@ -13,7 +13,7 @@ type AesCtr = ctr::Ctr128BE<aes::Aes128>;
 const MAX_PACKET_SIZE: usize = 1472;
 const RTP_HEADER_SIZE: usize = 19;
 const LATENCY_EXTENSION_SIZE: usize = 4;
-pub const MAX_PAYLOAD_SIZE: usize = MAX_PACKET_SIZE - RTP_HEADER_SIZE - LATENCY_EXTENSION_SIZE;
+const MAX_PAYLOAD_SIZE: usize = MAX_PACKET_SIZE - RTP_HEADER_SIZE - LATENCY_EXTENSION_SIZE;
 
 const ALL_PACKETS_LOST: u16 = 0xffff;
 const CAST: u32 = u32::from_be_bytes(*b"CAST");

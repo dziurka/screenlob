@@ -16,7 +16,7 @@ use rustls::{ClientConfig, ClientConnection, DigitallySignedStruct, SignatureSch
 use serde_json::{Value, json};
 use tracing::{debug, trace, warn};
 
-pub const NS_CONNECTION: &str = "urn:x-cast:com.google.cast.tp.connection";
+const NS_CONNECTION: &str = "urn:x-cast:com.google.cast.tp.connection";
 const NS_HEARTBEAT: &str = "urn:x-cast:com.google.cast.tp.heartbeat";
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);

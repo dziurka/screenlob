@@ -127,7 +127,6 @@ pub fn now_ns() -> u64 {
 enum Encoder {
     /// Intel and AMD GPUs; frames never leave the GPU.
     Va,
-    /// NVIDIA GPUs.
     Nvidia,
     Software,
 }
@@ -330,7 +329,6 @@ impl Pipeline {
         Ok(this)
     }
 
-    /// Whether we record what the computer plays.
     pub fn has_sound(&self) -> bool {
         self.sound.is_some()
     }
@@ -417,13 +415,12 @@ fn encode_branch(video: &VideoSettings) -> String {
         Codec::Hevc => 4,
         _ => 6,
     };
+    // The encoders for VP8 and VP9 have no such settings.
+    let references = match codec {
+        Codec::H264 | Codec::Hevc => "b-frames=0 ref-frames=1 ",
+        Codec::Vp9 | Codec::Vp8 => "",
+    };
     let encode = match kind {
-        Encoder::Va if matches!(codec, Codec::Vp9 | Codec::Vp8) => format!(
-            "vapostproc name=gate add-borders=true \
-             ! video/x-raw(memory:VAMemory),format=NV12,{size} \
-             ! {element} name=encoder rate-control=vbr target-percentage=100 bitrate={rate} cpb-size={cpb} \
-               target-usage={usage} key-int-max=1024"
-        ),
         Encoder::Software if matches!(codec, Codec::Vp9 | Codec::Vp8) => format!(
             "videoconvertscale name=gate add-borders=true ! video/x-raw,format=I420,{size} \
              ! {element} name=encoder target-bitrate={bits} end-usage=vbr deadline=1 cpu-used=8 \
@@ -435,7 +432,7 @@ fn encode_branch(video: &VideoSettings) -> String {
             "vapostproc name=gate add-borders=true \
              ! video/x-raw(memory:VAMemory),format=NV12,{size} \
              ! {element} name=encoder rate-control=vbr target-percentage=100 bitrate={rate} cpb-size={cpb} \
-               target-usage={usage} b-frames=0 ref-frames=1 key-int-max=1024"
+               target-usage={usage} {references}key-int-max=1024"
         ),
         Encoder::Nvidia => format!(
             "videoconvertscale name=gate add-borders=true ! video/x-raw,format=NV12,{size} \
