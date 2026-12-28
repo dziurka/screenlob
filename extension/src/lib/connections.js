@@ -60,7 +60,7 @@ export function choiceName(_, choice) {
  * @param {Gio.Settings} settings
  * @param {string} id - the TV
  * @returns {{choice: string, prefer: object, ways: string[]}} what was chosen
- *     last, the way that turned out better for a purpose, and the ways the TV
+ *     last, the way that was kept for a purpose, and the ways the TV
  *     had when it was last seen
  */
 export function connectionOf(settings, id) {
@@ -78,6 +78,16 @@ export function noteConnection(settings, id, changes) {
     const all = settings.get_value(KEY).recursiveUnpack();
     all[id] = {...connectionOf(settings, id), ...changes};
     write(settings, all);
+}
+
+/**
+ * Remembers what the user has chosen. A way chosen by hand also ends the
+ * preference for any other one, or a purpose would bring that one back.
+ */
+export function noteChoice(settings, id, choice) {
+    const {prefer} = connectionOf(settings, id);
+    const kept = Object.entries(prefer).filter(([, way]) => isPurpose(choice) || way === choice);
+    noteConnection(settings, id, {choice, prefer: Object.fromEntries(kept)});
 }
 
 export function forgetConnection(settings, id) {
@@ -99,7 +109,7 @@ export function noteWays(settings, tv) {
         noteConnection(settings, tv.id, {ways});
 }
 
-/** The way that turned out better for this purpose, or empty. */
+/** The way that the user has kept for this purpose, or empty. */
 export function preferredWay(settings, tv, purpose) {
     const way = connectionOf(settings, tv.id).prefer[purpose];
     return waysTo(settings, tv).includes(way) ? way : '';

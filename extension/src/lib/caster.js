@@ -178,14 +178,18 @@ export class Caster extends EventEmitter {
      * this TV once the picture has arrived.
      *
      * @param {string} choice - see connections.js
-     * @param {string} tried - for a purpose: the way to try first
      */
-    async choose(choice, tried = '') {
+    choose(choice) {
+        return this._changeTo(choice, preferredWay(this._settings, this.currentTv, choice));
+    }
+
+    /** `first` is the way to begin with for a purpose, `tried` the same if it was suggested. */
+    async _changeTo(choice, first, tried = '') {
         const tv = this.currentTv;
         // Noted first: the news can come before the answer.
-        const change = this._change.begin(tv.id, choice, tried);
+        const change = this._change.begin(tv.id, choice, tried, this.state.protocol);
         const accepted = await this._ask(isPurpose(choice)
-            ? this.engine.setPurpose(choice, tried || preferredWay(this._settings, tv, choice))
+            ? this.engine.setPurpose(choice, first)
             : this.engine.setProtocol(choice));
         if (!accepted)
             this._change.refused(change);
@@ -222,12 +226,25 @@ export class Caster extends EventEmitter {
 
     trySuggestion() {
         const {purpose, suggested} = this.state;
-        return purpose ? this.choose(purpose, suggested) : this.choose(suggested);
+        return this._changeTo(purpose || suggested, suggested, suggested);
     }
 
-    /** Says no more about it until the next cast. */
+    /** Whether to ask if the suggestion that was tried should stay. */
+    get onTrial() {
+        return this._change.onTrial;
+    }
+
+    leaveTrial() {
+        const way = this._change.wayBack;
+        return this._changeTo(this.state.purpose || way, way);
+    }
+
+    /** The one in use: a suggestion on trial is remembered, a new one is turned down. */
     keepConnection() {
-        this._change.decline(this.state.purpose, this.state.suggested);
+        if (this.onTrial)
+            this._change.keep();
+        else
+            this._change.decline(this.state.purpose, this.state.suggested);
         this.emit('changed');
     }
 

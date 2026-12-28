@@ -2,7 +2,7 @@
 // Changing the purpose or the way of a running cast: what was asked for, whether it
 // worked, and what to remember of it for the TV.
 
-import {connectionOf, isPurpose, noteConnection} from './connections.js';
+import {connectionOf, isPurpose, noteChoice, noteConnection} from './connections.js';
 
 export class ConnectionChange {
     /** @param {Gio.Settings} settings */
@@ -12,10 +12,11 @@ export class ConnectionChange {
     }
 
     _reset() {
-        // Asked for during this cast and not in force yet: {id, choice, tried}.
+        // Asked for during this cast and not in force yet: {id, choice, tried, before}.
         this._pending = null;
-        // The suggestion that was taken / turned down during this cast.
-        this._tried = null;
+        // The suggestion that works now, until the user keeps it: the same fields.
+        this._trial = null;
+        // The suggestion that was turned down during this cast.
         this._declined = '';
         // The change ended because the user left the question for a PIN.
         this.cancelled = false;
@@ -24,11 +25,12 @@ export class ConnectionChange {
     /**
      * @param {string} id - the TV
      * @param {string} choice - see connections.js
-     * @param {string} tried - for a purpose: the way to try first
+     * @param {string} tried - the way that was suggested, or empty
+     * @param {string} before - the way in use until now
      * @returns {object} for refused()
      */
-    begin(id, choice, tried) {
-        const pending = {id, choice, tried};
+    begin(id, choice, tried, before) {
+        const pending = {id, choice, tried, before};
         this._pending = pending;
         this.cancelled = false;
         return pending;
@@ -53,12 +55,35 @@ export class ConnectionChange {
         return this._declined === `${purpose} ${way}`;
     }
 
+    /** Whether a suggestion works now, and the user has not said yet whether to keep it. */
+    get onTrial() {
+        return !!this._trial;
+    }
+
+    /** The way there was before the suggestion. */
+    get wayBack() {
+        return this._trial?.before ?? '';
+    }
+
+    /** Remembers the suggestion for the TV. */
+    keep() {
+        const {id, choice, tried} = this._trial;
+        this._trial = null;
+        if (isPurpose(choice)) {
+            const {prefer} = connectionOf(this._settings, id);
+            noteConnection(this._settings, id, {choice, prefer: {...prefer, [choice]: tried}});
+        } else {
+            noteChoice(this._settings, id, choice);
+        }
+    }
+
     end() {
         this._reset();
     }
 
     /**
-     * Remembers a choice that has worked, and drops one that has not.
+     * Remembers a choice that has worked, and drops one that has not. A suggestion
+     * is only on trial until the user keeps it.
      *
      * @param {string} inForce - the choice that the running cast has now
      * @param {string} protocol
@@ -67,28 +92,18 @@ export class ConnectionChange {
     settle(inForce, protocol, switched) {
         if (!this._pending)
             return;
-        const {id, choice, tried} = this._pending;
+        const pending = this._pending;
+        const {id, choice, tried} = pending;
         const works = inForce === choice && (!tried || protocol === tried);
         if (works) {
             this._pending = null;
-            this._remember(id, choice, tried);
+            this._trial = tried ? pending : null;
+            if (!tried)
+                noteChoice(this._settings, id, choice);
         } else if (switched) {
             this._pending = null;
             if (tried)
                 this.decline(choice, tried);
         }
-    }
-
-    _remember(id, choice, tried) {
-        const {prefer} = connectionOf(this._settings, id);
-        if (tried) {
-            this._tried = {purpose: choice, way: tried};
-            prefer[choice] = tried;
-        } else if (this._tried && !isPurpose(choice) && choice !== this._tried.way) {
-            // Tried, and left again.
-            delete prefer[this._tried.purpose];
-            this._tried = null;
-        }
-        noteConnection(this._settings, id, {choice, prefer});
     }
 }

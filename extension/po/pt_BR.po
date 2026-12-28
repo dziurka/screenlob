@@ -5,8 +5,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: screenlob\n"
 "Report-Msgid-Bugs-To: https://github.com/dziurka/screenlob/issues\n"
-"POT-Creation-Date: 2026-12-28 01:14+0100\n"
-"PO-Revision-Date: 2026-12-28 01:00+0100\n"
+"POT-Creation-Date: 2026-12-28 18:14+0100\n"
+"PO-Revision-Date: 2026-12-28 16:05+0100\n"
 "Last-Translator: \n"
 "Language-Team: Brazilian Portuguese\n"
 "Language: pt_BR\n"
@@ -92,32 +92,32 @@ msgstr "Não foi possível atualizar o Screenlob"
 msgid "Screenlob is updated"
 msgstr "O Screenlob foi atualizado"
 
-#: src/prefs/about.js:30
+#: src/prefs/about.js:32
 msgid "Check for updates once a day"
 msgstr "Procurar atualizações uma vez por dia"
 
-#: src/prefs/about.js:31
+#: src/prefs/about.js:33
 msgid "Asks GitHub which version is the newest"
 msgstr "Pergunta ao GitHub qual é a versão mais recente"
 
-#: src/prefs/about.js:37
+#: src/prefs/about.js:39
 msgid "About Screenlob"
 msgstr "Sobre o Screenlob"
 
-#: src/prefs/about.js:38
+#: src/prefs/about.js:40
 #, javascript-format
 msgid "Version %s"
 msgstr "Versão %s"
 
-#: src/prefs/about.js:45 src/prefs/about.js:47
+#: src/prefs/about.js:47 src/prefs/about.js:49
 msgid "Open-Source Licenses"
 msgstr "Licenças de código aberto"
 
-#: src/prefs/about.js:46
+#: src/prefs/about.js:48
 msgid "Everything Screenlob is built from"
 msgstr "Tudo de que o Screenlob é feito"
 
-#: src/prefs/about.js:67
+#: src/prefs/about.js:69
 msgid ""
 "Shows your screen, an extra desktop or a single window on a TV, straight "
 "from Quick Settings."
@@ -125,7 +125,7 @@ msgstr ""
 "Mostra sua tela, uma área de trabalho extra ou uma única janela em uma TV, "
 "direto das configurações rápidas."
 
-#: src/prefs/about.js:68
+#: src/prefs/about.js:70
 msgid ""
 "Screenlob is for showing your own screen on your own devices. It does not "
 "play or unlock protected films."
@@ -133,7 +133,7 @@ msgstr ""
 "O Screenlob serve para mostrar a sua própria tela nos seus próprios "
 "dispositivos. Ele não reproduz nem desbloqueia filmes protegidos."
 
-#: src/prefs/about.js:69
+#: src/prefs/about.js:71
 msgid ""
 "Cast only on a network you trust. Screenlob does not check that a TV is "
 "genuine, so another device on the same network could pretend to be your TV "
@@ -144,12 +144,12 @@ msgstr ""
 "pela sua TV e receber sua imagem e seu som."
 
 #. Translators: %s is the version of the program that sends the picture
-#: src/prefs/about.js:73
+#: src/prefs/about.js:75
 #, javascript-format
 msgid "Casting engine: %s"
 msgstr "Mecanismo de transmissão: %s"
 
-#: src/prefs/about.js:86
+#: src/prefs/about.js:88
 msgid ""
 "Screenlob is an independent project. It is not affiliated with, authorized "
 "or endorsed by Google, Apple or Samsung."
@@ -157,7 +157,7 @@ msgstr ""
 "O Screenlob é um projeto independente. Ele não é afiliado, autorizado nem "
 "endossado pelo Google, pela Apple ou pela Samsung."
 
-#: src/prefs/about.js:87
+#: src/prefs/about.js:89
 msgid ""
 "Google Cast and Chromecast are trademarks of Google LLC. AirPlay and Apple "
 "TV are trademarks of Apple Inc. Samsung is a trademark of Samsung "
@@ -168,32 +168,32 @@ msgstr ""
 "da Samsung Electronics Co., Ltd. GNOME é uma marca comercial da GNOME "
 "Foundation."
 
-#: src/prefs/about.js:88
+#: src/prefs/about.js:90
 msgid "This program comes with absolutely no warranty."
 msgstr "Este programa não tem absolutamente nenhuma garantia."
 
-#: src/prefs/about.js:90
+#: src/prefs/about.js:92
 msgid "Notices"
 msgstr "Avisos legais"
 
-#: src/prefs/about.js:125
+#: src/prefs/about.js:127
 msgid "Remove Screenlob"
 msgstr "Remover o Screenlob"
 
-#: src/prefs/about.js:126
+#: src/prefs/about.js:128
 #, javascript-format
 msgid "Also from a terminal: %s"
 msgstr "Também por um terminal: %s"
 
-#: src/prefs/about.js:130
+#: src/prefs/about.js:132
 msgid "Remove…"
 msgstr "Remover…"
 
-#: src/prefs/about.js:148
+#: src/prefs/about.js:150
 msgid "Remove Screenlob?"
 msgstr "Remover o Screenlob?"
 
-#: src/prefs/about.js:149
+#: src/prefs/about.js:151
 msgid ""
 "This removes the extension, the casting engine, all settings, and the "
 "remembered TVs with their pairing. If you are casting now, casting will end."
@@ -202,31 +202,31 @@ msgstr ""
 "as TVs lembradas com seu pareamento. Se houver uma transmissão agora, ela "
 "será encerrada."
 
-#: src/prefs/about.js:153 src/ui/views/connect.js:23 src/ui/views/connect.js:42
+#: src/prefs/about.js:155 src/ui/views/connect.js:23 src/ui/views/connect.js:42
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: src/prefs/about.js:154
+#: src/prefs/about.js:156
 msgid "Remove"
 msgstr "Remover"
 
-#: src/prefs/about.js:163
+#: src/prefs/about.js:165
 msgid "Screenlob Is Removed"
 msgstr "O Screenlob foi removido"
 
-#: src/prefs/about.js:164
+#: src/prefs/about.js:166
 msgid "Nothing of it is left. You do not have to log out."
 msgstr "Não sobrou nada dele. Você não precisa encerrar a sessão."
 
-#: src/prefs/about.js:167
+#: src/prefs/about.js:169
 msgid "Could Not Remove Everything"
 msgstr "Não foi possível remover tudo"
 
-#: src/prefs/about.js:168
+#: src/prefs/about.js:170
 msgid "Try the command in a terminal. It will say what is wrong."
 msgstr "Tente o comando em um terminal. Ele dirá o que há de errado."
 
-#: src/prefs/about.js:170
+#: src/prefs/about.js:172
 msgid "Close"
 msgstr "Fechar"
 
@@ -676,59 +676,69 @@ msgid "That did not work. Try again."
 msgstr "Não funcionou. Tente novamente."
 
 #. Translators: Button: try the other connection that was just suggested
-#: src/ui/views/casting.js:51
+#: src/ui/views/casting.js:50
 msgid "Try"
 msgstr "Tentar"
 
-#. Translators: Button: stay with the connection in use
-#: src/ui/views/casting.js:53
+#. Translators: Button: remember the connection that was just tried, or stay with the one in use
+#: src/ui/views/casting.js:52
 msgid "Keep"
 msgstr "Manter"
 
-#: src/ui/views/casting.js:58 src/ui/views/connect.js:23
+#: src/ui/views/casting.js:53 src/ui/views/choose.js:40
+#: src/ui/views/choose.js:65 src/ui/views/choose.js:94
+#: src/ui/views/choose.js:125
+msgid "Back"
+msgstr "Voltar"
+
+#: src/ui/views/casting.js:59 src/ui/views/connect.js:23
 msgid "Stop Casting"
 msgstr "Encerrar transmissão"
 
-#: src/ui/views/casting.js:114 src/ui/views/casting.js:159
+#: src/ui/views/casting.js:115 src/ui/views/casting.js:164
 msgid "Click to switch"
 msgstr "Clique para alternar"
 
-#: src/ui/views/casting.js:116
+#: src/ui/views/casting.js:117
 msgid "Not available with this connection"
 msgstr "Indisponível com esta conexão"
 
-#: src/ui/views/casting.js:118
+#: src/ui/views/casting.js:119
 msgid "The TV refused. Click to try again"
 msgstr "A TV recusou. Clique para tentar novamente"
 
 #. Translators: Where the sound plays now
-#: src/ui/views/casting.js:123
+#: src/ui/views/casting.js:124
 msgid "Sound: computer"
 msgstr "Som: computador"
 
-#: src/ui/views/casting.js:123
+#: src/ui/views/casting.js:124
 msgid "Sound: TV"
 msgstr "Som: TV"
 
-#: src/ui/views/casting.js:137
+#: src/ui/views/casting.js:138
 msgid "Click to change"
 msgstr "Clique para alterar"
 
+#: src/ui/views/casting.js:150 src/ui/views/choose.js:113
+msgid "Same TV, another way to send the picture."
+msgstr "A mesma TV, outra forma de enviar a imagem."
+
 #. Translators: %s is another way to send the picture, such as “AirPlay”
-#: src/ui/views/casting.js:147
+#: src/ui/views/casting.js:152
 #, javascript-format
 msgid "Is the picture falling behind? Try connecting through %s."
 msgstr "A imagem está ficando para trás? Tente conectar por %s."
 
-#: src/ui/views/casting.js:156
+#: src/ui/views/casting.js:161
 msgid "Notifications: muted"
 msgstr "Notificações: silenciadas"
 
-#: src/ui/views/casting.js:156
+#: src/ui/views/casting.js:161
 msgid "Notifications: on"
 msgstr "Notificações: ativadas"
 
-#: src/ui/views/casting.js:158
+#: src/ui/views/casting.js:163
 msgid "Do Not Disturb is on"
 msgstr "“Não perturbe” está ativado"
 
@@ -748,11 +758,6 @@ msgstr "Todo o resto continua privado"
 msgid "Remember my choice"
 msgstr "Lembrar minha escolha"
 
-#: src/ui/views/choose.js:40 src/ui/views/choose.js:65
-#: src/ui/views/choose.js:94 src/ui/views/choose.js:125
-msgid "Back"
-msgstr "Voltar"
-
 #: src/ui/views/choose.js:51
 msgid "No windows are open. Open one and come back here."
 msgstr "Nenhuma janela aberta. Abra uma e volte aqui."
@@ -765,10 +770,6 @@ msgstr "Manual"
 #: src/ui/views/choose.js:89
 msgid "Choose the connection yourself"
 msgstr "Escolha você mesmo a conexão"
-
-#: src/ui/views/choose.js:113
-msgid "Same TV, another way to send the picture."
-msgstr "A mesma TV, outra forma de enviar a imagem."
 
 #: src/ui/views/connect.js:38
 msgid "PIN from the TV"

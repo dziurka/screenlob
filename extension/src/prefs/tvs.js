@@ -7,7 +7,7 @@ import Gtk from 'gi://Gtk';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {
-    choiceInForce, choiceName, connectionOf, noteConnection, purposeChoices, wayChoices,
+    choiceInForce, choiceName, connectionOf, noteChoice, purposeChoices, wayChoices,
 } from '../lib/connections.js';
 import {ASK, Mode} from '../lib/constants.js';
 import {forgetTv, rememberedTvs, rememberTv} from '../lib/memory.js';
@@ -130,7 +130,7 @@ class TvRow {
             value: choice,
             onChanged: value => {
                 if (value !== choiceInForce(connectionOf(this._settings, this._tv.id)))
-                    noteConnection(this._settings, this._tv.id, {choice: value});
+                    noteChoice(this._settings, this._tv.id, value);
             },
         });
         this.widget.add_row(this._connection);

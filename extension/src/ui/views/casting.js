@@ -46,11 +46,12 @@ export class CastingView extends View {
         });
         this.addMenuItem(this._connection);
         this._suggestion = this.add(paragraph());
-        this._answers = this.add(buttonRow(
-            // Translators: Button: try the other connection that was just suggested
-            button(_('Try'), () => this._caster.trySuggestion(), 'default'),
-            // Translators: Button: stay with the connection in use
-            button(_('Keep'), () => this._caster.keepConnection())));
+        // Translators: Button: try the other connection that was just suggested
+        this._try = button(_('Try'), () => this._caster.trySuggestion(), 'default');
+        // Translators: Button: remember the connection that was just tried, or stay with the one in use
+        this._keep = button(_('Keep'), () => this._caster.keepConnection());
+        this._leave = button(_('Back'), () => this._caster.leaveTrial());
+        this._answers = this.add(buttonRow(this._try, this._keep, this._leave));
 
         this._quality = this.add(paragraph());
         this._notice = this.add(paragraph());
@@ -132,7 +133,7 @@ export class CastingView extends View {
     }
 
     _updateConnection() {
-        const {changeFailed, choice, hasChoice, receiver, state, suggestion} = this._caster;
+        const {changeFailed, choice, hasChoice, onTrial, receiver, state, suggestion} = this._caster;
         this._connection.visible = hasChoice;
         this._connection.setTexts(choiceName(_, choice), _('Click to change'));
         this._connection.setNote(isPurpose(choice) && state.protocol
@@ -142,10 +143,14 @@ export class CastingView extends View {
         if (changeFailed)
             this._notice.text = failedChangeText(state, choice, receiver);
 
-        this._suggestion.visible = this._answers.visible = !!suggestion;
-        // Translators: %s is another way to send the picture, such as “AirPlay”
-        this._suggestion.text = _('Is the picture falling behind? Try connecting through %s.')
-            .format(protocolName(suggestion));
+        this._suggestion.visible = this._answers.visible = onTrial || !!suggestion;
+        this._try.visible = !onTrial;
+        this._leave.visible = onTrial;
+        this._suggestion.text = onTrial
+            ? _('Same TV, another way to send the picture.')
+            // Translators: %s is another way to send the picture, such as “AirPlay”
+            : _('Is the picture falling behind? Try connecting through %s.')
+                .format(protocolName(suggestion));
     }
 
     _updateNotifications(mode) {
