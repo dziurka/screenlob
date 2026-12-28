@@ -72,9 +72,10 @@ pub trait FrameSink: Send + Sync {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SoundFormat {
     /// 10 ms of 48 kHz stereo each.
+    #[default]
     Opus,
     /// 44.1 kHz stereo, 16 bits, low byte first.
     #[cfg_attr(not(feature = "airplay"), allow(dead_code))]
@@ -243,6 +244,7 @@ pub struct Pipeline {
 /// Records what the computer plays while it exists.
 struct Sound {
     pipeline: gst::Pipeline,
+    format: SoundFormat,
     /// Dropped after recording has ended.
     _speaker: Speaker,
 }
@@ -250,9 +252,11 @@ struct Sound {
 impl Sound {
     fn start(sink: Arc<dyn FrameSink>) -> Result<Self> {
         let speaker = Speaker::start()?;
-        let pipeline = parse(&audio_branch(sink.sound_format()))?;
+        let format = sink.sound_format();
+        let pipeline = parse(&audio_branch(format))?;
         let this = Self {
             pipeline,
+            format,
             _speaker: speaker,
         };
         deliver(&this.pipeline, "audio", Kind::Audio, sink)?;
@@ -333,9 +337,11 @@ impl Pipeline {
         self.sound.is_some()
     }
 
-    /// Whether the TV plays the sound, or this computer.
+    /// Whether the TV plays the sound, or this computer. To be called again for another TV,
+    /// which may want it in another format.
     pub fn set_sound(&mut self, on_tv: bool) {
-        if on_tv == self.sound.is_some() {
+        let wanted = on_tv.then(|| self.sink.sound_format());
+        if wanted == self.sound.as_ref().map(|s| s.format) {
             return;
         }
         self.sound = None;

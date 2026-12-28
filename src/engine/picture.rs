@@ -21,11 +21,18 @@ struct Target {
     sink: Option<Arc<dyn FrameSink>>,
     /// A new connection cannot do anything with a picture that builds on others.
     fresh: bool,
+    /// Of the last connection. The TV will most likely want the same when it is back.
+    sound: SoundFormat,
 }
 
 impl Relay {
     pub fn set(&self, sink: Option<Arc<dyn FrameSink>>) {
-        *lock(&self.0) = Target { sink, fresh: true };
+        let mut target = lock(&self.0);
+        if let Some(sink) = &sink {
+            target.sound = sink.sound_format();
+        }
+        target.sink = sink;
+        target.fresh = true;
     }
 
     fn sink(&self) -> Option<Arc<dyn FrameSink>> {
@@ -55,7 +62,7 @@ impl FrameSink for Relay {
     }
 
     fn sound_format(&self) -> SoundFormat {
-        self.sink().map_or(SoundFormat::Opus, |s| s.sound_format())
+        lock(&self.0).sound
     }
 
     fn needs_key_frame(&self) -> bool {
@@ -94,5 +101,38 @@ impl Picture {
         };
         warn!("the picture does not end, so its capture is taken away");
         in_time(Duration::from_secs(1), move || capture.abandon());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Tv(SoundFormat);
+
+    impl FrameSink for Tv {
+        fn push(&self, _: EncodedFrame) {}
+
+        fn congested(&self) -> bool {
+            false
+        }
+
+        fn needs_key_frame(&self) -> bool {
+            false
+        }
+
+        fn sound_format(&self) -> SoundFormat {
+            self.0
+        }
+    }
+
+    #[test]
+    fn sound_that_starts_without_the_tv_suits_it() {
+        let relay = Relay::default();
+        relay.set(Some(Arc::new(Tv(SoundFormat::Pcm))));
+        relay.set(None);
+        assert_eq!(relay.sound_format(), SoundFormat::Pcm);
+        relay.set(Some(Arc::new(Tv(SoundFormat::Opus))));
+        assert_eq!(relay.sound_format(), SoundFormat::Opus);
     }
 }

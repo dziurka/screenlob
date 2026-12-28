@@ -386,6 +386,8 @@ impl Cast<'_> {
                 None => self.capture()?,
             };
             self.start(capture, settings)?;
+        } else {
+            self.update_sound();
         }
         Ok(())
     }
