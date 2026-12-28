@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only AND MIT
+// Parts: Copyright (C) 2026 The RustPlay contributors
 
 //! Takes the pictures and the sound from the encoder, and sends the pictures to the TV.
 

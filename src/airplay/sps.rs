@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+// Parts: Copyright (C) 2026 The RustPlay contributors
 
 //! Says in the parameters of an H.264 stream which colours it has. Intel's and AMD's encoders
 //! leave that out, and a TV that gets the screen over AirPlay then takes the darkest grey of

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only AND MIT
+// Parts: Copyright (C) 2026 The RustPlay contributors
 
 //! Looks for AirPlay TVs on the network.
 

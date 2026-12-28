@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only AND MIT
+// Parts: Copyright (C) 2026 The RustPlay contributors
 
 //! A TV to send to, and the keys of those that we have paired with.
 

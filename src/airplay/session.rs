@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only AND MIT
+// Parts: Copyright (C) 2026 The RustPlay contributors
 
 //! Agrees with the TV on a session, and keeps it going.
 

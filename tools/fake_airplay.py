@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
+# Parts: Copyright (C) 2026 The RustPlay contributors
 """A pretend AirPlay TV for testing without one: pairing with a PIN, the encrypted control
 and event channels, clock questions over UDP, and the picture.
 

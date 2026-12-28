@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only AND MIT
+// Parts: Copyright (C) 2026 The RustPlay contributors
 
 //! What the computer plays, sent to an AirPlay TV next to the picture: uncompressed sound
 //! in ALAC frames, each in an encrypted RTP packet. Packets on a second port tell the TV

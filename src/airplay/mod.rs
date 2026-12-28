@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only AND MIT
+// Parts: Copyright (C) 2026 The RustPlay contributors
 
 //! Sends the screen to an AirPlay 2 TV. It shows each picture at the time written on it, on
 //! our clock, so the delay is ours to choose. Formats follow
