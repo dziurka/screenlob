@@ -4,9 +4,15 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # What is in no group gets a pull request of its own. That includes 0.24 to 0.25, which counts
+    # as minor here but may break our code. gstreamer* and aes with ctr only build when moved together.
     groups:
-      cargo:
-        patterns: ["*"]
+      gstreamer:
+        patterns: ["gstreamer*"]
+      aes:
+        patterns: ["aes", "ctr"]
+      patches:
+        update-types: ["patch"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
