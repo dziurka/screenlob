@@ -154,7 +154,7 @@ class Client:
     def __init__(self, tv, sock, peer):
         self.tv, self.args, self.peer = tv, tv.args, peer
         self.channel, self.shared, self.srp = Channel(sock), None, {}
-        self.open, self.pictures = [sock], 0
+        self.open, self.pictures, self.sounds = [sock], 0, 0
         self.offset, self.asked = None, threading.Event()
 
     def run(self):
@@ -286,6 +286,7 @@ class Client:
                 assert not by_connection
             if self.args.no_sound:
                 return plistlib.dumps({}, fmt=plistlib.FMT_BINARY)
+            self.sounds += 1
             say(event="sound", latency=stream["latencyMax"])
             data, control = (socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(2))
             for s in (data, control):
@@ -298,6 +299,8 @@ class Client:
                 return plistlib.dumps({"streams": [{"type": 96, "streamConnections": ports}]}, fmt=plistlib.FMT_BINARY)
             return plistlib.dumps({"streams": [{"type": 96, "dataPort": data.getsockname()[1], "controlPort": control.getsockname()[1]}]}, fmt=plistlib.FMT_BINARY)
         assert stream["type"] == 110
+        if self.args.needs_sound and not self.sounds:
+            raise Refuse("400 Bad Request")
         say(event="picture", latency=stream["latencyMs"])
         self.pictures += 1
         data = socket.create_server((self.args.address, 0))
@@ -494,6 +497,7 @@ parser.add_argument("--identity", help="any text; the same one gives the same ke
 parser.add_argument("--known", help="remember who paired with us in this file")
 parser.add_argument("--save", help="write the received H.264 here")
 parser.add_argument("--save-sound", help="write the received sound here, as WAV")
+parser.add_argument("--needs-sound", action="store_true", help="refuse a picture that comes without sound")
 parser.add_argument("--no-sound", action="store_true", help="do not take any sound")
 parser.add_argument("--lose", type=int, help="pretend to lose one sound packet in this many")
 parser.add_argument("--stall", type=float, help="stop reading the picture after this many seconds")
