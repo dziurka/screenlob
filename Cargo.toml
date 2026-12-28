@@ -14,32 +14,32 @@ airplay = ["dep:num-bigint", "dep:plist"]
 appletv = ["airplay"]
 
 [dependencies]
-aes = "0.8"
+aes = "0.9"
 anyhow = "1"
 aws-lc-rs = "1"
 clap = { version = "4", features = ["derive", "env"] }
-ctr = "0.9"
+ctr = "0.10"
 ctrlc = { version = "3", features = ["termination"] }
 fec-rs = "0.1"
-gstreamer = { version = "0.24", features = ["v1_22"] }
-gstreamer-app = "0.24"
-gstreamer-video = "0.24"
+gstreamer = { version = "0.25", features = ["v1_22"] }
+gstreamer-app = "0.25"
+gstreamer-video = "0.25"
 libc = "0.2"
-mdns-sd = "0.13"
-num-bigint = { version = "0.4", optional = true }
+mdns-sd = "0.23"
+num-bigint = { version = "0.5", optional = true }
 plist = { version = "1", default-features = false, features = ["serde"], optional = true }
-prost = "0.13"
-rand = "0.9"
+prost = "0.14"
+rand = "0.10"
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem", "crypto"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
-rusty_enet = "0.3"
+rusty_enet = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 str0m = { version = "0.26", default-features = false, features = ["aws-lc-rs"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 x509-parser = "0.18"
-zbus = "5"
+zbus = "6"
 
 [profile.release]
 debug = "line-tables-only"
