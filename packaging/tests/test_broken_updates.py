@@ -28,7 +28,7 @@ def test_broken_updates(shell):
     for number in range(1, 5):
         folder = HOME / f'broken-{number}'
         package.unpack(folder)
-        name = package.relabel(folder, f'0.9.{number}', break_it)
+        name = package.relabel(folder, f'1.1.{number}', break_it)
         assert run(folder / 'install.sh').returncode == 0
         shell.wait(lambda: f'Screenlob {name} does not start' in shell.log_path.read_text(),
                    'the update to fail')
@@ -59,7 +59,7 @@ def test_without_the_list(shell):
     good = shell.running_build()
     folder = HOME / 'after-the-list'
     package.unpack(folder)
-    name = package.relabel(folder, '0.9.5')
+    name = package.relabel(folder, '1.1.5')
     (EXTENSION / 'current').unlink()
     assert run(folder / 'install.sh').returncode == 0
     assert named() == [name, good], named()

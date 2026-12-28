@@ -19,8 +19,36 @@ ENGINE_NEW=$ENGINE_DIR/.new
 EXTENSION_NEW=$DATA/gnome-shell/screenlob.new
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/screenlob
 
+bold='' dim='' green='' yellow='' red='' cyan='' plain=''
+if [ -t 1 ] && [ -z "${NO_COLOR-}" ] && [ "${TERM-dumb}" != dumb ]; then
+    bold=$'\e[1m' dim=$'\e[2m' green=$'\e[32m' yellow=$'\e[33m' red=$'\e[31m' cyan=$'\e[36m' plain=$'\e[0m'
+fi
+tick='*'
+case ${LC_ALL:-${LC_CTYPE:-${LANG-}}} in *[Uu][Tt][Ff]*8*) tick=✓ ;; esac
+
 say() { printf '%s\n' "$*"; }
-die() { say "$*" >&2; exit 1; }
+title() { printf '\n  %s\n\n' "$bold$*$plain"; }
+good() { say "  $green$tick$plain $*"; }
+command_line() { say "      $cyan$*$plain"; }
+
+text() { # INDENT TEXT: wrapped to a narrow terminal
+    fold -s -w $((76 - ${#1})) <<<"$2" | sed "s/^/$1/; s/ *$//"
+}
+
+mark() { # SIGN TEXT: lines of TEXT that start with a space are commands
+    local line first="  $1$plain "
+    while IFS= read -r line; do
+        case $line in
+        ' '*) command_line "${line#"${line%%[! ]*}"}" ;;
+        *) text '    ' "$line" ;;
+        esac
+    done <<<"$2" | sed "1s/^    /$first/"
+}
+
+die() {
+    if [ -t 2 ]; then mark "${red}x" "$*" >&2; else say "$*" >&2; fi
+    exit 1
+}
 
 bus() { # METHOD ARGS...: asks the session bus itself
     gdbus call --session --dest org.freedesktop.DBus \
@@ -56,7 +84,7 @@ stop_one() { # BUS NAME
         --method org.freedesktop.DBus.Properties.Get "$1" State 2>/dev/null || true)
     case $state in
     *"'connecting'"* | *"'needs_pin'"* | *"'casting'"* | *"'reconnecting'"*)
-        say "Screenlob is casting to a TV. Stopping that first."
+        good "Stopped the cast to your TV"
         gdbus call --session --dest "$1" --object-path "$path" --timeout 5 \
             --method "$1.Stop" >/dev/null || true
         sleep 1

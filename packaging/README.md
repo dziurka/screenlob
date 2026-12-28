@@ -5,8 +5,8 @@ user. No root, nothing outside the home folder.
 
 ```sh
 ./dev build --release
-packaging/build.sh target/release/screenlob     # target/package/screenlob-0.3.tar.gz
-packaging/tests/run.sh target/package/screenlob-0.3.tar.gz
+packaging/build.sh target/release/screenlob     # target/package/screenlob-1.0.0.tar.gz
+packaging/tests/run.sh target/package/screenlob-1.0.0.tar.gz
 ```
 
 The user unpacks it and runs `./install.sh`, also to update. The installer

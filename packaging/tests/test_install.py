@@ -31,15 +31,15 @@ def test_says_what_is_missing(shell):
     poor = HOME / 'unpacked/poor'
     poor.mkdir()
     for name in ('bash', 'id', 'uname', 'grep', 'head', 'ldd', 'sort', 'tr', 'cat',
-                 'dirname', 'readlink', 'gdbus', 'gsettings'):
+                 'dirname', 'readlink', 'gdbus', 'gsettings', 'sed', 'fold'):
         (poor / name).symlink_to(f'/usr/bin/{name}')
     (poor / 'gnome-shell').write_text('#!/bin/sh\necho GNOME Shell 48.2\n')
     (poor / 'gnome-shell').chmod(0o755)
     result = run(HOME / 'unpacked/install.sh', env={**os.environ, 'PATH': str(poor)})
     assert result.returncode == 3
     for text in ('Screenlob needs GNOME 50 or 51, and this computer has 48', 'gst-inspect-1.0', 'pw-cli',
-                 'sudo eopkg install gstreamer ', ' pipewire'):
-        assert text in result.stdout, text
+                 'sudo eopkg install gstreamer ', ' pipewire', 'Nothing was installed yet'):
+        assert text in package.said(result), text
     assert not SERVICE.exists() and not EXTENSION.exists()
 
 
@@ -111,10 +111,10 @@ def test_update_while_casting(shell):
     old, pid = shell.running_build(), package.engine_pid(shell)
     newer = HOME / 'unpacked/newer'
     package.unpack(newer)
-    name = package.relabel(newer, '0.9.0')
+    name = package.relabel(newer, '1.1.0')
     result = run(newer / 'install.sh')
-    assert result.returncode == 0 and 'Updated: Screenlob' in result.stdout
-    assert 'need to log out' in result.stdout and 'log out and back in' not in result.stdout
+    assert result.returncode == 0 and 'Updated in your home folder' in package.said(result)
+    assert 'No need to log out' in package.said(result)
     time.sleep(2)
     assert package.state(shell)['state'] == 'casting' and package.engine_pid(shell) == pid
     assert shell.running_build() == old and shell.banners() is False
@@ -154,7 +154,7 @@ def test_uninstall_after_a_crash(shell):
     shell.setting('banners-hidden-by-us', 'true')
     shell.banners('false')
     result = run(package.ENGINE / 'uninstall.sh')
-    assert 'so they are back on' in result.stdout
+    assert 'Switched your notifications back on' in package.said(result)
     assert shell.banners() is True
 
 
@@ -165,7 +165,7 @@ def test_keep_settings(shell):
     known = package.STATE / 'tvs.json'
     known.write_text('{}')
     result = run(package.ENGINE / 'uninstall.sh', '--keep-settings')
-    assert result.returncode == 0 and 'are kept for next time' in result.stdout, result
+    assert result.returncode == 0 and 'are kept for next time' in package.said(result), result
     assert not EXTENSION.exists() and not SERVICE.exists() and not package.ENGINE.exists()
     assert known.exists()
     run(HOME / 'unpacked/install.sh')

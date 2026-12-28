@@ -89,8 +89,11 @@ def test_nothing_to_offer(shell):
 
 
 def test_numbers_not_letters(shell):
-    ask_again(shell, 200, {**NEW, 'tag_name': 'v0.10.0', 'html_url': 'https://example.org/'})
-    assert shell.notices()[0][0] == 'Screenlob 0.10.0 is available'
+    ours = shell.js('T.ext._updater._version')
+    shell.js('T.ext._updater._version = "1.9.0"')
+    ask_again(shell, 200, {**NEW, 'tag_name': 'v1.10.0', 'html_url': 'https://example.org/'})
+    assert shell.notices()[0][0] == 'Screenlob 1.10.0 is available'
+    shell.js(f'T.ext._updater._version = "{ours}"')
     shell.js('T.press_action("What’s New")')
     assert shell.js('T.opened').pop() == PAGE + 'releases/latest', 'only our own pages'
 

@@ -89,12 +89,12 @@ how_to_install() { # PART...: the command for them, or their names
     local names
     names=$(for part in "$@"; do package_of "$part"; done | sort -u)
     case $system in
-    fedora) say "  sudo dnf install ${names//$'\n'/ }" ;;
-    atomic) say "  rpm-ostree install ${names//$'\n'/ }   (then restart the computer)" ;;
-    debian) say "  sudo apt install ${names//$'\n'/ }" ;;
-    arch) say "  sudo pacman -S --needed ${names//$'\n'/ }" ;;
-    solus) say "  sudo eopkg install ${names//$'\n'/ }" ;;
-    *) say "  - ${names//$'\n'/$'\n'  - }" ;;
+    fedora) command_line "sudo dnf install ${names//$'\n'/ }" ;;
+    atomic) command_line "rpm-ostree install ${names//$'\n'/ }"; say "      Then restart the computer." ;;
+    debian) command_line "sudo apt install ${names//$'\n'/ }" ;;
+    arch) command_line "sudo pacman -S --needed ${names//$'\n'/ }" ;;
+    solus) command_line "sudo eopkg install ${names//$'\n'/ }" ;;
+    *) say "      - ${names//$'\n'/$'\n'      - }" ;;
     esac
 }
 
@@ -102,7 +102,7 @@ has_element() { gst-inspect-1.0 --exists "$1" 2>/dev/null; }
 
 need_element() { # ELEMENT PART
     has_element "$1" && return
-    problems+=("the GStreamer element $1 is missing")
+    problems+=("The GStreamer element $1 is missing")
     parts+=("$2")
 }
 
@@ -111,9 +111,9 @@ check_libraries() {
     missing=$(LC_ALL=C ldd "$here/screenlob" 2>&1 | grep 'not found' || true)
     case $missing in
     '') ;;
-    *GLIBC_*) problems+=("this system is too old: its C library (glibc) is older than the one Screenlob was built for") ;;
+    *GLIBC_*) problems+=("This system is too old: its C library (glibc) is older than the one Screenlob was built for") ;;
     *)
-        problems+=("system libraries are missing:"$'\n'"$missing")
+        problems+=("System libraries are missing:"$'\n'"$missing")
         parts+=(tools base)
         ;;
     esac
@@ -121,7 +121,7 @@ check_libraries() {
 
 check_gstreamer() {
     command -v gst-inspect-1.0 >/dev/null || {
-        problems+=("the program gst-inspect-1.0 is missing, so GStreamer cannot be checked")
+        problems+=("The program gst-inspect-1.0 is missing, so GStreamer cannot be checked")
         parts+=(tools pipewiresrc base good)
         return
     }
@@ -134,11 +134,11 @@ check_gstreamer() {
     need_element vp8enc good
 
     has_element vapostproc || {
-        warnings+=("GStreamer finds no VA graphics driver, so the processor does all the work. It may run hotter and less smoothly.")
+        warnings+=("No graphics driver for video (VA) was found, so the processor does all the work. Casting may run hotter and less smoothly.")
         extras+=(va)
     }
     if ! has_element x264enc && ! has_element vah264enc && ! has_element vah264lpenc && ! has_element nvh264enc; then
-        warnings+=("AirPlay and Google Cast mirroring need an H.264 encoder, and there is none. Only TVs that can open the Screenlob page will work.")
+        warnings+=("There is no H.264 encoder, which AirPlay and Google Cast mirroring need. TVs that can open the Screenlob page work without it.")
         extras+=(x264)
     fi
 }
@@ -162,7 +162,7 @@ check_firewall() {
 }
 
 warn_of_firewall() { # COMMAND...
-    warnings+=("the firewall may keep the TV out. To let it in:$(printf '\n  %s' "$@")")
+    warnings+=("Your firewall may keep the TV out. To let it in:$(printf '\n  %s' "$@")")
 }
 
 udp_is_open() { # PORT "80/tcp 1025-65535/udp ..."
@@ -207,7 +207,7 @@ check_computer() {
 
     for program in pw-cli pw-metadata; do
         command -v "$program" >/dev/null || {
-            problems+=("the program $program is missing")
+            problems+=("The program $program is missing")
             parts+=(pipewire)
         }
     done
@@ -216,27 +216,34 @@ check_computer() {
 
 report() { # leaves when something is wrong
     local line
+    if [ ${#problems[@]} -eq 0 ]; then
+        good "This computer has what Screenlob needs"
+    fi
     if [ ${#warnings[@]} -gt 0 ]; then
-        for line in "${warnings[@]}"; do say "Note: $line"; done
+        for line in "${warnings[@]}"; do mark "$yellow!" "$line"; done
         if [ ${#extras[@]} -gt 0 ]; then
-            say "Optional, for the notes above:"
+            say "    You can add what is missing later:"
             how_to_install "${extras[@]}"
             case "$system ${extras[*]}" in
             fedora*x264* | atomic*x264*)
-                say "  (gstreamer1-plugins-ugly comes from RPM Fusion: https://rpmfusion.org/Configuration)" ;;
+                say "      gstreamer1-plugins-ugly comes from RPM Fusion:"
+                say "      https://rpmfusion.org/Configuration" ;;
             esac
         fi
-        say ""
     fi
     [ ${#problems[@]} -gt 0 ] || return 0
 
-    say "Nothing was installed, because:"
-    for line in "${problems[@]}"; do say "  - $line"; done
+    [ ${#warnings[@]} -eq 0 ] || say ""
+    say "  ${bold}Nothing was installed yet, because:$plain"
+    say ""
+    for line in "${problems[@]}"; do mark "${red}x" "$line"; done
     if [ ${#parts[@]} -gt 0 ]; then
         say ""
-        say "Install what is missing, then run this again:"
+        say "  Install what is missing, then run this again:"
+        say ""
         how_to_install "${parts[@]}"
     fi
+    say ""
     exit 3      # update.sh knows this one
 }
 
@@ -248,6 +255,7 @@ prepare_files() {
     mkdir -p "$ENGINE_NEW" "$SERVICE_DIR" "$EXTENSIONS"
 
     install -m 755 "$here"/{screenlob,install.sh,update.sh,uninstall.sh,common.sh} "$ENGINE_NEW/"
+    cp "$here/start.js" "$ENGINE_NEW/"
     cp "$here"/LICENSE* "$here/credits.txt" "$here/ENGINE-VERSION" "$ENGINE_NEW/"
 
     receiver=$(cat "$here/RECEIVER")
@@ -335,28 +343,55 @@ can_load_now() {
         [ "$(gsettings get org.gnome.desktop.lockdown disable-command-line 2>/dev/null)" = false ]
 }
 
+as_uri() { # PATH
+    local LC_ALL=C path=$1 i character
+    printf 'file://'
+    for ((i = 0; i < ${#path}; i++)); do
+        character=${path:i:1}
+        case $character in
+        [a-zA-Z0-9/._~-]) printf '%s' "$character" ;;
+        *) printf '%%%02X' "'$character" ;;
+        esac
+    done
+}
+
 how_to_start() {
     if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null)" = true ]; then
-        say "Extensions are switched off for all of GNOME. Switch them on in the Extensions"
-        say "app, then log out and back in."
+        title "One more step"
+        text '  ' "Extensions are switched off in your GNOME. Open the Extensions app, switch them on, then log out and back in."
     elif [ "$session" = loader ]; then
-        say "It starts by itself in a moment, or when the cast to your TV ends. There is no"
-        say "need to log out."
+        text '  ' "The new version starts by itself in a moment. If you are casting, it waits until you stop. No need to log out."
     elif can_load_now; then
-        say "To use it now, without logging out:"
-        say "  1. Copy this line:"
-        say ""
-        say "const m=Main.extensionManager,u='$UUID';m.lookup(u)||m.loadExtension(m.createExtensionObject(u,Gio.File.new_for_path(global.userdatadir+'/extensions/'+u),2))"
-        say ""
-        say "  2. Press Alt+F2, type lg and press Enter. GNOME's own console opens."
-        say "  3. Paste the line with Ctrl+V, press Enter, then Esc to close the console."
-        say ""
-        say "Or log out and back in. You need only one of the two, and only this once."
+        how_to_load_now
     else
-        say "Now log out and back in, for the last time: later updates start by themselves."
+        title "One more step"
+        text '  ' "Log out and back in. That is needed only this once: later updates start by themselves."
     fi
+    [ "$session" = loader ] || {
+        say ""
+        say "  To use Screenlob, open the menu in the ${bold}top right corner$plain of the screen and"
+        say "  click ${bold}Cast$plain, next to Wi-Fi and Bluetooth."
+    }
+}
+
+how_to_load_now() {
+    title "One more step"
+    text '  ' "GNOME notices new extensions only when you log in. So log out and back in when it suits you, and you are done."
     say ""
-    say "The Screenlob button is in the menu in the top right corner."
+    text '  ' "Don't want to log out? You can start Screenlob right now. It takes half a minute, and you do it only once:"
+    say ""
+    say "  ${bold}1$plain  Copy this line. Select it and press Ctrl+Shift+C."
+    say ""
+    say "$cyan(await import('$(as_uri "$ENGINE_DIR/start.js")')).start()$plain"
+    say ""
+    say "  ${bold}2$plain  Press ${bold}Alt+F2$plain. The 'Run a Command' box opens. Type ${bold}lg$plain and"
+    say "     press Enter."
+    say ""
+    say "  ${bold}3$plain  GNOME's own console slides down from the top. It looks technical,"
+    say "     but that is all right. Press ${bold}Ctrl+V$plain, then Enter."
+    say ""
+    say "  The console closes by itself, and the menu opens with the new ${bold}Cast$plain button."
+    say "  ${dim}If you change your mind in the console, press Esc. Nothing breaks.$plain"
 }
 
 clean_up() {
@@ -365,6 +400,9 @@ clean_up() {
 }
 
 install_from_here() {
+    local version
+    version=$(cat "$here/VERSION")
+    title "Screenlob ${version%% *}"
     check_computer
     report
     only_one
@@ -389,12 +427,13 @@ install_from_here() {
     is_enabled || set_enabled yes
     failure=
 
-    say "$done_what: Screenlob $(cat "$here/VERSION")."
-    say ""
+    good "$done_what in your home folder"
+    [ "$session" != loader ] || say ""
     how_to_start
     say ""
-    say "To remove it:   $ENGINE_DIR/uninstall.sh"
-    say "Its log:        journalctl --user -b -t screenlob"
+    say "  ${dim}Help      https://github.com/dziurka/screenlob$plain"
+    say "  ${dim}Remove    ~/.local/lib/screenlob/uninstall.sh$plain"
+    say ""
 }
 
 fetch() { # FILE FOLDER
@@ -421,7 +460,7 @@ download_and_run() { # install.sh or uninstall.sh, with its arguments
     downloads=$(mktemp -d)
     trap 'rm -rf "${downloads:?}"' EXIT
 
-    printf 'Downloading Screenlob…\n'
+    printf '\n  Downloading Screenlob...\n'
     fetch SHA256SUMS "$downloads"
     local sum name
     read -r sum name <"$downloads/SHA256SUMS" || true

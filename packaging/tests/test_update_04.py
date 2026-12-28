@@ -27,8 +27,8 @@ def test_old_version(shell):
 def test_update(shell):
     package.unpack()
     result = run(HOME / 'unpacked/install.sh')
-    assert result.returncode == 0 and 'Updated: Screenlob' in result.stdout, result
-    assert 'for the last time' in result.stdout
+    assert result.returncode == 0 and 'Updated in your home folder' in package.said(result), result
+    assert 'needed only this once' in package.said(result)
     assert not package.engine_runs(shell) and shell.banners() is True
     assert not (EXTENSION / 'schemas').exists(), 'nothing is left of the old one'
     shell.close_menu()
@@ -49,9 +49,9 @@ def test_after_login(shell):
 def test_next_update_without_login(shell):
     newer = HOME / 'newer'
     package.unpack(newer)
-    name = package.relabel(newer, '0.9.0')
+    name = package.relabel(newer, '1.1.0')
     result = run(newer / 'install.sh')
-    assert result.returncode == 0 and 'need to log out' in result.stdout, result
+    assert result.returncode == 0 and 'No need to log out' in package.said(result), result
     shell.wait(lambda: shell.running_build() == name, 'the new version', 15)
     shell.open_menu()
     shell.see('Remembered: Copy of the screen')

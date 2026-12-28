@@ -22,7 +22,7 @@ mkdir -p "$out/$name"
 "$root/extension/tools/build.sh" >/dev/null
 cp -R "$root/extension/build/extension" "$out/$name/"
 strip --strip-debug -o "$out/$name/screenlob" "$engine"
-cp "$root"/packaging/{install.sh,update.sh,uninstall.sh,common.sh,README.txt} "$root"/LICENSE* "$out/$name/"
+cp "$root"/packaging/{install.sh,update.sh,uninstall.sh,common.sh,start.js,README.txt} "$root"/LICENSE* "$out/$name/"
 receiver=${RECEIVER-}
 [[ $receiver =~ ^[0-9A-F]{8}$|^$ ]] || { echo "RECEIVER is eight characters, 0-9 and A-F" >&2; exit 1; }
 echo "$receiver" >"$out/$name/RECEIVER"

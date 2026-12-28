@@ -1,6 +1,6 @@
 [package]
 name = "screenlob"
-version = "0.5.2"
+version = "1.0.0"
 edition = "2024"
 description = "Low-latency GNOME screen casting to TVs"
 license = "GPL-3.0-only"

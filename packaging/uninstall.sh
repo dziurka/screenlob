@@ -32,6 +32,7 @@ installed_schemas() { # the folder with our settings, whichever version put it t
 
 settings() { gsettings --schemadir "$schemas" "$1" "$SETTINGS" "${@:2}"; }
 
+title "Removing Screenlob"
 set_enabled no
 sleep 1     # the extension puts things back itself, if it is running
 stop_engine
@@ -42,7 +43,7 @@ if [ -n "$schemas" ]; then
     if [ "$(settings get banners-hidden-by-us)" = true ]; then
         gsettings set org.gnome.desktop.notifications show-banners true
         settings set banners-hidden-by-us false
-        say "Screenlob had muted your notifications, so they are back on."
+        good "Switched your notifications back on, because Screenlob had muted them"
     fi
     [ -n "$keep" ] || settings reset-recursively
 fi
@@ -56,8 +57,9 @@ rm -rf "${EXTENSION_DIR:?}" "${ENGINE_DIR:?}"
 reload_bus
 
 if [ -n "$keep" ]; then
-    say "Screenlob is removed. Its settings and known TVs are kept for next time."
+    good "Removed. Your settings and the TVs it knows are kept for next time."
 else
-    say "Screenlob is removed, with its settings and known TVs."
+    good "Removed, with its settings and the TVs it knows"
 fi
-say "Its button is gone already. You do not need to log out."
+good "The button is gone from the menu, so there is no need to log out"
+say ""

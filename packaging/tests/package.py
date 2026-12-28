@@ -96,11 +96,16 @@ def run(script, *args, **more):
     return result
 
 
+def said(result):
+    """Without the line breaks, which depend on what is in the lines."""
+    return ' '.join(result.stdout.split())
+
+
 def install(shell):
     """And starts the Shell, which stands for logging out and in."""
     unpack()
     result = run(FOLDER / 'install.sh')
-    assert result.returncode == 0 and 'Installed: Screenlob' in result.stdout
+    assert result.returncode == 0 and 'Installed in your home folder' in said(result)
     shell.start()
 
 

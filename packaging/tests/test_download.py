@@ -68,7 +68,7 @@ def test_bad_downloads(shell):
 def test_good_download(shell):
     package.write_sums(SITE, ARCHIVE.name)
     result = pipe(SERVER)
-    assert result.returncode == 0 and 'Installed: Screenlob' in result.stdout, result
+    assert result.returncode == 0 and 'Installed in your home folder' in package.said(result), result
     assert SERVICE.exists() and EXTENSION.exists()
     shell.start()
     shell.wait(lambda: package.engine_runs(shell), 'the engine')

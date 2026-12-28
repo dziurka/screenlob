@@ -57,7 +57,7 @@ def tests(version):
         assert 'tvs.json' in known, known
         package.unpack()
         result = run(HOME / 'unpacked/install.sh')
-        assert result.returncode == 0 and 'Updated: Screenlob' in result.stdout, result
+        assert result.returncode == 0 and 'Updated in your home folder' in package.said(result), result
         assert not Path(f'/proc/{pid.strip()}').exists(), 'the old engine still runs'
         assert not OLD_SERVICE.exists() and not OLD_EXTENSION.exists()
         assert SERVICE.exists() and EXTENSION.exists()
