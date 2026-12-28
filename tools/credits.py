@@ -4,7 +4,12 @@
 licences in full. Run it again after changing the dependencies. Fails if a licence is new,
 so that somebody looks at whether it goes with the GPL 3.
 """
-import json, os, re, subprocess, sys
+import json
+import os
+import re
+import subprocess
+import sys
+import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Each of these may be combined into a program under the GPL 3.
@@ -39,18 +44,20 @@ BASED_ON = [
     ("RustPlay", "GPL-3.0-or-later", "https://github.com/alvarilloo/rustplay",
      "what an Apple TV needs over AirPlay (Copyright (C) 2026 The RustPlay contributors)"),
 ]
-# The engine can be built, and passed on, without these parts.
-if not os.path.isdir(os.path.join(ROOT, "src", "airplay")):
-    BASED_ON = [b for b in BASED_ON if b[0] not in ("omarchy-airplay", "RustPlay")]
-    LEARNED_FROM = [b for b in LEARNED_FROM if b[0] != "doubletake"]
-elif not os.path.exists(os.path.join(ROOT, "src", "airplay", "appletv.rs")):
-    BASED_ON = [b for b in BASED_ON if b[0] != "RustPlay"]
 # Read to learn how a protocol works, with no code taken from it.
 LEARNED_FROM = [
     ("moonlight-common-c", "GPL-3.0", "https://github.com/moonlight-stream/moonlight-common-c",
      "message formats and constants of the Moonlight protocol"),
     ("doubletake", "LGPL-3.0-or-later", "https://github.com/omarroth/doubletake",
      "how to keep the sound steady over AirPlay"),
+]
+# Where in src the code after them is, and the feature that builds it. A part can be deleted
+# once Cargo.toml no longer has its feature in `default`; see README.md.
+PARTS = [
+    ("cast", None, ["Open Screen"]),
+    ("moonlight", None, ["Moonshine", "moonlight-common-c"]),
+    ("airplay", "airplay", ["omarchy-airplay", "RustPlay", "doubletake"]),
+    ("airplay/appletv.rs", "appletv", ["RustPlay"]),
 ]
 # Installed separately, by the Linux distribution, and not part of our package.
 AROUND = [
@@ -74,6 +81,21 @@ AROUND = [
     ("DashCast", "MIT", "https://github.com/madmod/dashcast",
      "runs on the TV, not on this computer, and opens our page there"),
 ]
+
+
+def left_out():
+    """The projects that need no credit, as the part after them was deleted on purpose."""
+    with open(os.path.join(ROOT, "Cargo.toml"), "rb") as f:
+        features = tomllib.load(f)["features"]["default"]
+    names = set()
+    for path, feature, projects in PARTS:
+        if os.path.exists(os.path.join(ROOT, "src", path)):
+            continue
+        if feature is None or feature in features:
+            sys.exit(f"src/{path} is missing. If it was moved, say so in PARTS, or these lose their credit: "
+                     f"{', '.join(projects)}")
+        names.update(projects)
+    return names
 
 
 def metadata():
@@ -114,6 +136,9 @@ def licence_texts(package):
 
 
 def main():
+    without = left_out()
+    based_on = [b for b in BASED_ON if b[0] not in without]
+    learned_from = [b for b in LEARNED_FROM if b[0] not in without]
     crates = linked(metadata())
     unknown = {}
     for p in crates:
@@ -132,10 +157,10 @@ def main():
            "4. The licences in full", ""]
     entry = lambda name, licence, link, what: [name, f"    Licence: {licence}", f"    {link}", f"    {what}", ""]
     out += [LINE, "1. What parts of the engine were written after", LINE, ""]
-    for item in BASED_ON:
+    for item in based_on:
         out += entry(*item)
     out += ["No code comes from these, only knowledge of the protocol:", ""]
-    for item in LEARNED_FROM:
+    for item in learned_from:
         out += entry(*item)
     out += [LINE, "2. Rust libraries inside the program", LINE, ""]
     out += ["Rust standard library", "    Licence: MIT OR Apache-2.0", "    https://github.com/rust-lang/rust", ""]
@@ -147,13 +172,15 @@ def main():
         out += entry(*item)
 
     texts = {}
+
     def add(text, name):
         found = texts.setdefault(" ".join(text.split()), (text, []))
         if name not in found[1]:
             found[1].append(name)
+
     for name, file in (("Open Screen", "LICENSE-openscreen"),
                        ("Moonshine", "LICENSE-moonshine"), ("omarchy-airplay", "LICENSE-omarchy-airplay")):
-        if name not in [b[0] for b in BASED_ON]:
+        if name in without:
             continue
         with open(os.path.join(ROOT, file), encoding="utf-8") as f:
             add(f.read().strip(), name)
