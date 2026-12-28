@@ -155,6 +155,7 @@ class Client:
         self.tv, self.args, self.peer = tv, tv.args, peer
         self.channel, self.shared, self.srp = Channel(sock), None, {}
         self.open, self.pictures = [sock], 0
+        self.offset, self.asked = None, threading.Event()
 
     def run(self):
         try:
@@ -337,9 +338,9 @@ class Client:
                             assert now - early & 0xFFFFFFFF == stream["latencyMax"]
                             if times:
                                 # How far the clock of the sound went off since the last time.
-                                drift = (moment / 2**32 - self.offset + stream["latencyMax"] / 44100 - times[1] - (now - times[0]) / 44100) * 1000
+                                drift = (moment / 2**32 - self.clock_offset() + stream["latencyMax"] / 44100 - times[1] - (now - times[0]) / 44100) * 1000
                                 say(event="time", drift_ms=round(drift, 2), anew=told[0] == 0x90)
-                            times = (now, moment / 2**32 - self.offset + stream["latencyMax"] / 44100)
+                            times = (now, moment / 2**32 - self.clock_offset() + stream["latencyMax"] / 44100)
                 except BlockingIOError:
                     pass
                 todo = ([packet] if packet else []) + [p for p in held.values()]
@@ -401,9 +402,14 @@ class Client:
             sock.sendto(b"\x80\xd2" + struct.pack(">H", n) + bytes(20) + mine, (self.peer, port))
             reply = sock.recv(64)
             assert reply[:2] == b"\x80\xd3" and reply[8:16] == mine
-            # Their clock minus ours, in seconds.
             self.offset = struct.unpack(">Q", reply[24:32])[0] / 2**32 - time.monotonic()
+            self.asked.set()
             time.sleep(0.5)
+
+    def clock_offset(self):
+        """Their clock minus ours, in seconds."""
+        assert self.asked.wait(5), "nobody says what time it is"
+        return self.offset
 
     def picture(self, server, stream):
         sock, _ = server.accept()
@@ -415,7 +421,7 @@ class Client:
         out = open(self.args.save, "wb") if self.args.save and first_session else None
         count = frames = keys = size = alive = 0
         # Apple's own devices leave the start of NTP's time out here.
-        offset = self.offset - (2208988800 if self.args.apple else 0)
+        offset = self.clock_offset() - (2208988800 if self.args.apple else 0)
         last, slack, parameters = 0, [], False
         try:
             while True:

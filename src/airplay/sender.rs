@@ -210,6 +210,8 @@ impl Sender {
     ) -> Result<()> {
         socket.set_nodelay(true)?;
         socket.set_write_timeout(Some(STUCK))?;
+        // What went wrong before this is over.
+        *lock(&self.failed) = None;
         *lock(&self.stream) = Some(Stream::new(socket, key, plain_time));
         *lock(&self.sound) = sound.filter(|_| self.sound_delay.is_some());
         Ok(())
@@ -292,5 +294,38 @@ impl FrameSink for Sender {
 
     fn sound_format(&self) -> SoundFormat {
         SoundFormat::Pcm
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_session_starts_without_the_error_of_the_last_one() {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let connect = || TcpStream::connect(server.local_addr().unwrap()).unwrap();
+        let key = || crate::airplay::pairing::cipher(&[0; 32]);
+        let sender = Sender {
+            lead: Duration::ZERO,
+            size: (1920, 1080),
+            sound_delay: None,
+            stream: Mutex::default(),
+            sound: Mutex::default(),
+            failed: Mutex::default(),
+            stats: Mutex::default(),
+        };
+        sender.start(connect(), key(), false, None).unwrap();
+        // A picture without a slice cannot be sent.
+        sender.push(EncodedFrame {
+            kind: Kind::Video,
+            sound: None,
+            data: [&[0, 0, 0, 1, 0x67, 1, 2, 3][..], &[0, 0, 0, 1, 0x68, 1]].concat(),
+            key_frame: true,
+            captured: 0,
+        });
+        assert!(lock(&sender.failed).is_some());
+        sender.start(connect(), key(), false, None).unwrap();
+        assert!(sender.check().is_ok());
     }
 }
