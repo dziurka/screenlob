@@ -198,6 +198,19 @@ class Shell:
         self.process.kill()
         self.process.wait()
 
+    def login(self):
+        self.kill()
+        self.start()
+
+    def takes_over(self, name, seconds=8):
+        """Waits until this build runs and the installer can know."""
+        self.wait(lambda: self.running_build() == name and self.js('!!T.ext._opened'), name, seconds)
+        self.wait(lambda: (EXTENSION / 'running').read_text() == f'{name}\n', 'the note')
+
+    def off_and_on(self):
+        """In one go, as GNOME does when another extension is switched off."""
+        self.js('(() => { T.loader.disable(); T.loader.enable(); return true; })()')
+
     def running(self):
         return self.bus.call_sync(
             'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',

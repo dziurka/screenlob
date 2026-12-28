@@ -15,6 +15,8 @@ Gio._promisify(Gio.File.prototype, 'replace_contents_bytes_async', 'replace_cont
 const NAME = /^\d[\w.+~-]*$/;
 /** An update touches the folder more than once. */
 const WAIT_MS = 300;
+/** A build that hangs must not keep all others from starting. */
+const LIMIT_MS = 10000;
 
 /** GNOME's logError() itself throws when somebody has thrown a mere text. */
 const report = (error, message = '') =>
@@ -31,6 +33,10 @@ export default class ScreenlobLoader extends Extension {
         this._last = '';
         // Settled when all that ran before is gone.
         this._stopped = null;
+        this._limitId = 0;
+        this._endWait = null;
+        // Settled when the file "running" names what runs.
+        this._noted = Promise.resolve();
         // They do not work, and GNOME cannot read them again before the next login.
         this._broken = new Set();
     }
@@ -58,6 +64,7 @@ export default class ScreenlobLoader extends Extension {
     disable() {
         this._turn++;
         this._unwatch();
+        this._endLimit();
         this._stop();
     }
 
@@ -157,9 +164,7 @@ export default class ScreenlobLoader extends Extension {
         if (now !== wanted)
             return true;
 
-        await this._stop();
-        if (turn !== this._turn)
-            return false;
+        this._stop();
         try {
             await this._start(next, turn);
         } catch (e) {
@@ -195,33 +200,84 @@ export default class ScreenlobLoader extends Extension {
     }
 
     async _start({name, make}, turn) {
-        // GNOME does not wait for disable(), and can enable us again at once.
-        await this._stopped;
+        // There is one wait at a time, and it belongs to the turn that is on.
+        if (turn !== this._turn)
+            return;
+        await this._untilStopped(turn);
         if (turn !== this._turn)
             return;
         try {
             const build = make();
             this._running = {name, build};
-            await build.enable();
+            if (!await this._inTime(this._enable(build), turn))
+                throw new Error('It takes too long');
         } catch (e) {
             // Switched off halfway, a good one may fail as well.
             if (turn === this._turn) {
                 this._broken.add(name);
-                await this._stop();
+                this._stop();
             }
             throw e;
         }
         if (turn !== this._turn)
             return;
         this._last = name;
-        this._note(name).catch(report);
+        // One after the other, or an older name could be the one that stays.
+        this._noted = this._noted.then(() => this._note(name)).catch(report);
+    }
+
+    /** GNOME does not wait for disable(), and can enable us again at once. */
+    async _untilStopped(turn) {
+        if (await this._inTime(this._stopped, turn))
+            return;
+        this._stopped = null;
+        report(new Error('Screenlob does not stop, so the next build starts anyway'));
+    }
+
+    async _enable(build) {
+        try {
+            await build.enable();
+        } finally {
+            // Told to stop before it was done, it may have made something since.
+            if (this._running?.build !== build)
+                await this._end(build);
+        }
+    }
+
+    /** Resolves to false when the promise takes too long. Switched off, we do not wait. */
+    async _inTime(promise, turn) {
+        let late = false;
+        const limit = new Promise(resolve => {
+            this._endWait = resolve;
+            this._limitId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LIMIT_MS, () => {
+                this._limitId = 0;
+                late = true;
+                resolve();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+        try {
+            await Promise.race([promise, limit]);
+        } finally {
+            if (turn === this._turn)
+                this._endLimit();
+        }
+        return !late;
+    }
+
+    /** Whoever waits goes on, because GNOME waits for enable(). */
+    _endLimit() {
+        if (this._limitId)
+            GLib.source_remove(this._limitId);
+        this._limitId = 0;
+        this._endWait?.();
+        this._endWait = null;
     }
 
     _stop() {
         const build = this._running?.build;
         this._running = null;
         this._stopped = Promise.all([this._stopped, this._end(build)]);
-        return this._stopped;
     }
 
     async _end(build) {

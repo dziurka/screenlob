@@ -98,7 +98,11 @@ The loader enables the build that ran before when the screen is unlocked, and on
 looks for a newer one, because a cast can go on behind the lock.
 
 GNOME switches an extension off and on again in one go when another one is switched off.
-A build then starts only when `disable()` of the one before is done, so that has to end.
+A build then starts only when `disable()` of the one before is done, or after 10 seconds.
+
+A build whose `enable()` is not done after 10 seconds counts as one that does not work. If
+it ends later all the same, the loader calls `disable()` once more, so that has to work
+twice.
 
 If no build in `current` starts, the loader tries the one in `running`. If that does not
 work either, it waits for the next installation. GNOME is not told, because it would then

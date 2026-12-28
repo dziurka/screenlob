@@ -9,16 +9,6 @@ first = build().name
 FAILS = ('extension.js', 'enable() {', "enable() {\n        throw 'on purpose';")
 
 
-def takes_over(shell, name):
-    shell.wait(lambda: shell.running_build() == name and shell.js('!!T.ext._opened'), name)
-    shell.wait(lambda: (EXTENSION / 'running').read_text() == f'{name}\n', 'the note')
-
-
-def login(shell):
-    shell.kill()
-    shell.start()
-
-
 def says_its_name(folder):
     file = folder / 'prefs.js'
     file.write_text(file.read_text() + "\nprinterr(`PREFERENCES ${import.meta.url.split('/').at(-2)}`);\n")
@@ -36,7 +26,7 @@ def preferences_from():
 def test_preferences_of_the_one_that_runs(shell):
     good = add_build('0.6.0', says_its_name)
     choose_build(good, first)
-    takes_over(shell, good)
+    shell.takes_over(good)
     assert preferences_from() == [good]
 
     bad = add_build('0.6.1', change(*FAILS))    # a copy of the good one
@@ -57,23 +47,23 @@ def test_preferences_without_a_note(shell):
 
 def test_login_after_a_thrown_text(shell):
     """The bad one is still the first in "current"."""
-    login(shell)
+    shell.login()
     shell.wait(lambda: (shell.running_build() or '').startswith('0.6.0-'), 'the good one')
 
 
 def test_more_after_the_name(shell):
     name = add_build('0.7.0-beta.1')
     (EXTENSION / 'current').write_text(f'{name} channel=beta\r\n{first} something else\n')
-    takes_over(shell, name)
+    shell.takes_over(name)
 
 
 def test_cannot_tell_when_to_stop(shell):
     name = add_build('0.7.1', change('extension.js', 'async readyToSwap() {',
                                      "async readyToSwap() {\n        throw new Error('on purpose');"))
     choose_build(name, first)
-    takes_over(shell, name)
+    shell.takes_over(name)
     choose_build(first, name)
-    takes_over(shell, first)
+    shell.takes_over(first)
 
 
 def test_slow_to_stop(shell):
@@ -87,15 +77,10 @@ def test_slow_to_stop(shell):
 
     _disable() {'''))
     choose_build(name, first)
-    takes_over(shell, name)
+    shell.takes_over(name)
     choose_build(first, name)
-    takes_over(shell, first)
+    shell.takes_over(first)
     assert shell.js('globalThis.stopped') is True
-
-
-def off_and_on(shell):
-    """In one go, as GNOME does when another extension is switched off."""
-    shell.js('(() => { T.loader.disable(); T.loader.enable(); return true; })()')
 
 
 def test_off_and_on_while_it_stops(shell):
@@ -111,12 +96,12 @@ def test_off_and_on_while_it_stops(shell):
     shell.js('(() => { globalThis.order = []; return true; })()')
     name = add_build('0.7.3', slow)
     choose_build(name, first)
-    takes_over(shell, name)
-    off_and_on(shell)
+    shell.takes_over(name)
+    shell.off_and_on()
     shell.wait(lambda: len(shell.js('globalThis.order')) >= 3, 'the next start')
     assert shell.js('globalThis.order') == ['started', 'stopped', 'started']
     choose_build(first, name)
-    takes_over(shell, first)
+    shell.takes_over(first)
 
 
 def test_off_and_on_while_it_starts(shell):
@@ -140,32 +125,32 @@ def test_off_and_on_while_it_starts(shell):
     file.write_text(f'{before}    _disable() {{{after}')
     choose_build(name)
     shell.wait(lambda: shell.js('globalThis.starts ?? 0') == 1, 'the first start')
-    off_and_on(shell)
-    takes_over(shell, name)
+    shell.off_and_on()
+    shell.takes_over(name)
     # By now the first start has failed.
-    off_and_on(shell)
-    takes_over(shell, name)
+    shell.off_and_on()
+    shell.takes_over(name)
     choose_build(first, name)
-    takes_over(shell, first)
+    shell.takes_over(first)
 
 
 def test_login_without_current(shell):
     (EXTENSION / 'current').unlink()
-    login(shell)
+    shell.login()
     assert shell.running_build() == first
     choose_build(first)
 
 
 def test_nothing_works_until_it_is_installed_again(shell):
     (EXTENSION / 'v').rename(EXTENSION / 'away')
-    login(shell)
+    shell.login()
     assert shell.running_build() is None
     (EXTENSION / 'away').rename(EXTENSION / 'v')
     choose_build(first)
-    takes_over(shell, first)
+    shell.takes_over(first)
     shell.extension('disable')
     shell.extension('enable')
-    takes_over(shell, first)
+    shell.takes_over(first)
 
 
 def test_without_a_monitor(shell):
@@ -176,7 +161,7 @@ def test_without_a_monitor(shell):
         return true;
     })()''')
     shell.extension('enable')
-    takes_over(shell, first)
+    shell.takes_over(first)
 
 
 def test_log(shell):
