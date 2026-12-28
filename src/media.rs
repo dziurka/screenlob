@@ -497,6 +497,15 @@ fn follow_window(pipeline: &gst::Pipeline, screen: (u32, u32)) -> Result<()> {
     let cut = pipeline.by_name("window").context("no window")?;
     let fit = pipeline.by_name("fit");
     let pad = cut.static_pad("sink").context("no pad")?;
+    // A new size asks everything before it for another format, and PipeWire's source then
+    // connects anew. If it is stopped before that is done, it hangs for 30 seconds. What cuts
+    // out the window takes any size, so the source need not know.
+    pad.add_probe(gst::PadProbeType::EVENT_UPSTREAM, |_, info| {
+        match info.event().map(|e| e.type_()) {
+            Some(gst::EventType::Reconfigure) => gst::PadProbeReturn::Drop,
+            _ => gst::PadProbeReturn::Ok,
+        }
+    });
     let last = AtomicU64::new(0);
     // It owns the pad, so holding it from there would keep it for ever.
     let cut = cut.downgrade();
