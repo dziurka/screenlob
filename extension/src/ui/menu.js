@@ -166,7 +166,7 @@ export class CastMenu {
             });
         default:
             return new ListView(caster, {
-                onPick: id => this.pick(caster.engine.devices.find(tv => tv.id === id)),
+                onPick: id => this.pick(caster.findTv(id)),
                 onSettings: () => {
                     Main.panel.closeQuickSettings();
                     this._openSettings();

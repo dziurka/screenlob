@@ -51,11 +51,6 @@ export const Health = {
     INCOMPATIBLE: 'incompatible',
 };
 
-const pause = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
-    resolve();
-    return GLib.SOURCE_REMOVE;
-}));
-
 // Outlives switching off and on, which GNOME does at every lock of the screen.
 let wokenSinceLogin = false;
 
@@ -75,8 +70,9 @@ export class Engine extends EventEmitter {
         this._discovering = false;
         this._asked = false;
         this._wasRunning = false;
-        // It was told to leave, so that is no crash.
-        this._quitting = false;
+        // What quit() resolves to, while the engine is leaving: that is no crash.
+        this._quitting = null;
+        this._pauseId = 0;
         this.health = Health.OK;
         this.devices = [];
         this.state = parseState(null);
@@ -121,6 +117,9 @@ export class Engine extends EventEmitter {
         this._proxy?.disconnectObject(this);
         this._cancellable.cancel();
         this._proxy = null;
+        if (this._pauseId)
+            GLib.source_remove(this._pauseId);
+        this._pauseId = 0;
     }
 
     /**
@@ -185,30 +184,44 @@ export class Engine extends EventEmitter {
     }
 
     /** Ends an engine that has nothing to do. Resolves when it has left. */
-    async quit() {
+    quit() {
+        this._quitting ??= this._quit().finally(() => (this._quitting = null));
+        return this._quitting;
+    }
+
+    async _quit() {
         if (!this._running || isActive(this.state))
             return;
-        this._quitting = true;
         try {
-            const bus = (method, name) => Gio.DBus.session.call(
-                'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
-                method, new GLib.Variant('(s)', [name]), null,
-                Gio.DBusCallFlags.NONE, -1, null);
             const owner = this._proxy.g_name_owner;
-            const [pid] = (await bus('GetConnectionUnixProcessID', owner)).deepUnpack();
+            const reply = await Gio.DBus.session.call(
+                'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                'GetConnectionUnixProcessID', new GLib.Variant('(s)', [owner]), null,
+                Gio.DBusCallFlags.NONE, -1, this._cancellable);
+            const [pid] = reply.deepUnpack();
             // Asked last, as it may have been started on something.
             if (isActive(this.state))
                 return;
             Gio.Subprocess.new(['kill', `${pid}`], Gio.SubprocessFlags.STDERR_SILENCE);
             for (let i = 0; i < 50 && this._proxy?.g_name_owner === owner; i++)
                 // eslint-disable-next-line no-await-in-loop
-                await pause(100);
+                await this._pause(100);
         } catch (e) {
             // It has left by itself.
-            this._logger.log(`The engine was not ended: ${e.message}`);
-        } finally {
-            this._quitting = false;
+            if (!this._cancellable.is_cancelled())
+                this._logger.log(`The engine was not ended: ${e.message}`);
         }
+    }
+
+    /** Never resolves when close() comes first. */
+    _pause(ms) {
+        return new Promise(resolve => {
+            this._pauseId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+                this._pauseId = 0;
+                resolve();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
     }
 
     get _running() {
@@ -221,7 +234,7 @@ export class Engine extends EventEmitter {
             return false;
 
         try {
-            await this._proxy[`${method}Async`](...args);
+            await this._proxy[`${method}Async`](...args, this._cancellable);
             this._setHealth(this._versionHealth());
             return true;
         } catch (e) {

@@ -71,7 +71,6 @@ export class Muter {
         if (this.muted)
             return;
         this._settings.set_boolean(FLAG, true);
-        Gio.Settings.sync();
         this._desktop.set_boolean(BANNERS, false);
     }
 
