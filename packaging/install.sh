@@ -281,7 +281,7 @@ replace_files() {
 replace_extension() {
     local file
     # Versions before 0.5.0 had no builds. Nothing of theirs is needed.
-    [ -f "$EXTENSION_DIR/current" ] || rm -rf "${EXTENSION_DIR:?}"
+    [ -d "$EXTENSION_DIR/v" ] || rm -rf "${EXTENSION_DIR:?}"
     mkdir -p "$EXTENSION_DIR/v"
 
     [ -d "$EXTENSION_DIR/v/$build" ] ||

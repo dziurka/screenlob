@@ -54,6 +54,21 @@ def test_same_build_again(shell):
     assert names[0] == good and names.count(good) == 1, names
 
 
+def test_without_the_list(shell):
+    """The build that runs stays, and the next one takes over all the same."""
+    good = shell.running_build()
+    folder = HOME / 'after-the-list'
+    package.unpack(folder)
+    name = package.relabel(folder, '0.9.5')
+    (EXTENSION / 'current').unlink()
+    assert run(folder / 'install.sh').returncode == 0
+    assert named() == [name, good], named()
+    assert (EXTENSION / 'v' / good).is_dir()
+    shell.wait(lambda: shell.running_build() == name, 'the new build')
+    assert run(HOME / 'unpacked/install.sh').returncode == 0
+    shell.wait(lambda: shell.running_build() == good, 'the first build')
+
+
 def test_without_awk(shell):
     """A missing program must not leave an empty list."""
     good = shell.running_build()
