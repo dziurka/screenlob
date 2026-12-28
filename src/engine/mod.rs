@@ -380,16 +380,18 @@ impl Cast<'_> {
     /// Shows the source through this connection. What is there already stays.
     fn show(&mut self, link: Box<dyn Link>) -> Result<()> {
         let settings = link.settings();
+        // The old picture ends first, or this TV would get the last bit of it, which may be in
+        // a format that it cannot play.
+        let capture = match self.picture.take_if(|p| p.settings != settings) {
+            Some(old) => Some(old.into_capture()),
+            None if self.picture.is_none() => Some(self.capture()?),
+            None => None,
+        };
         self.relay.set(Some(link.sink()));
         self.link = Some(link);
-        if self.picture.as_ref().is_none_or(|p| p.settings != settings) {
-            let capture = match self.picture.take() {
-                Some(picture) => picture.into_capture(),
-                None => self.capture()?,
-            };
-            self.start(capture, settings)?;
-        } else {
-            self.update_sound();
+        match capture {
+            Some(capture) => self.start(capture, settings)?,
+            None => self.update_sound(),
         }
         Ok(())
     }
