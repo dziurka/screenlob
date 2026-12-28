@@ -1,6 +1,6 @@
 # Our own page on the TV
 
-`receiver/` is what a Cast device opens when Screenlob starts on it: `index.html`, `receiver.js` and `player.js`, static files that show the name and then the picture. Google keeps a list of such apps. An app has an ID, and the ID stands for the address of the page.
+`receiver/` is what a Cast device opens when Screenlob starts on it: `index.html`, `load.js`, `receiver.js` and `player.js`, static files that show the name and then the picture. Google keeps a list of such apps. An app has an ID, and the ID stands for the address of the page.
 
 Ours is `RECEIVER_APP` in `src/cast/mod.rs`, and the engine uses it unless told otherwise. Until Google has published it, it starts only on TVs that are registered for testing. DashCast is another way, for when ours does not work: that app opens a page that the engine serves itself. A program on the bus can choose with `receiver` in the options of `Start`, and on the command line there is `--receiver`, or `SCREENLOB_RECEIVER`. Each takes an ID, or `dashcast`.
 
@@ -26,13 +26,14 @@ With DashCast, the engine answers only the address of the TV, only while casting
 
 ## Hosting
 
-Any HTTPS server that can serve three static files. Ours is at `https://dziurka.github.io/screenlob/receiver/`.
+Any HTTPS server that can serve four static files. Ours is at `https://dziurka.github.io/screenlob/receiver/`.
 
 What the page does on the TV:
 
 - It shows the screen of the computer that started it. It opens no address, has no way to play a file, and its security policy allows no frames and no scripts but its own and Google's.
 - The name dims after 5 seconds and moves every 10. The picture moves by a pixel once a minute.
 - It closes after 30 seconds without a word from a computer, 35 seconds after the computer went away, and after a minute without a picture.
+- It needs Google's Cast library, `player.js` and `receiver.js`. If one of them does not load, it asks for it again every second. If they are not all there after 30 seconds, it closes. The limits above start only after that, so without a computer the page is gone after a minute at most.
 - It keeps nothing on the TV and writes nothing to the console.
 
 If the page is down, no TV can start it, for anybody. A cast that already runs goes on. The engine gives up after 20 seconds and tries AirPlay, then plain Cast.
