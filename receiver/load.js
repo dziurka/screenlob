@@ -10,6 +10,7 @@
 var FILES = [
   'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js',
   'player.js',
+  'screensaver.js',
   'receiver.js'
 ]
 
