@@ -3,7 +3,7 @@
     "name": "Screenlob",
     "description": "Show your screen, an extra desktop or a single window on a TV, straight from Quick Settings.\n\nNeeds the separate Screenlob casting engine.",
     "shell-version": ["50", "51"],
-    "version-name": "0.5.0",
+    "version-name": "0.5.1",
     "url": "https://github.com/dziurka/screenlob",
     "gettext-domain": "screenlob",
     "settings-schema": "org.gnome.shell.extensions.screenlob"
