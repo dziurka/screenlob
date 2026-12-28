@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // The page a TV opens for Screenlob. It shows the screen of the computer that started it, and
-// nothing else: it opens no address that it is told, and the only file it can play is a silent
-// one of its own.
+// nothing else: it opens no address that it is told, and it has no way to play a file.
 //
 // It loads nothing from the computer. The two talk over the Cast connection, which is
 // encrypted, and then the picture comes over WebRTC, which is encrypted for this one page.
@@ -16,8 +15,6 @@ var VERSION = 1
 var CHANNEL = 'urn:x-cast:io.github.dziurka.screenlob'
 // In milliseconds: without a word from the computer, after it went away, and without a picture.
 var UNASKED = 30000, AWAY = 35000, DARK = 60000
-// The computer says it every 3 seconds while the screensaver should be there.
-var RESTING = 10000
 
 var context = cast.framework.CastReceiverContext.getInstance()
 // Not `name`: the browser has one of its own, which only holds text.
@@ -27,107 +24,6 @@ var sender, session, waiting, offers = 0
 // Whoever knows it may take over from the one before. It comes from the computer that started us.
 var secret
 var leaving = {}
-
-// Keeps the TV's screensaver away while the page is open, since a TV may not count our picture
-// as something that plays. Nothing in the TV's settings changes, and it all ends with the page.
-// Whether a TV does what it is asked is only seen on the TV, so the log says what it had to offer.
-var began, lock
-function awake(what) { link.say({ awake: what, minute: Math.round((Date.now() - began) / 6000) / 10 }) }
-async function askToStayOn() {
-  if (lock || !began || !navigator.wakeLock || document.visibilityState !== 'visible') return
-  lock = true
-  try {
-    lock = await navigator.wakeLock.request('screen')
-    lock.addEventListener('release', function () {
-      lock = null
-      awake('lock lost')
-    })
-    awake('lock')
-  } catch (e) {
-    lock = null
-    awake('no lock: ' + e.name)
-  }
-}
-function stayAwake() {
-  if (began) return
-  began = Date.now()
-  awake({ lock: 'wakeLock' in navigator, webapis: 'webapis' in window, tizen: 'tizen' in window })
-  askToStayOn()
-  // For a while, to see in the log if pictures go on while something covers them.
-  setInterval(function () {
-    askToStayOn()
-    if (Date.now() - began > 20 * 60000) return
-    var shown = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality().totalVideoFrames : null
-    awake({ visible: document.visibilityState, locked: !!lock, pictures: shown })
-  }, 60000)
-}
-document.addEventListener('visibilitychange', function () {
-  if (began) awake('page ' + document.visibilityState)
-  askToStayOn()
-})
-
-// The wake lock did not keep the screensaver of a Samsung S90F away, but a film that plays did.
-// So, if the engine asks for it, a silent film of ours plays below the picture, over and over.
-// `quiet.mp4` is 10 minutes of slowly changing dark grey, made for this with ffmpeg.
-//
-// Two ways are being tried. In one the browser plays it, and nobody else learns of it. In the
-// other it is Google's own player, which tells the TV and everybody on the network.
-var film
-function playAlong(withGoogle) {
-  if (film) return
-  film = document.createElement('video')
-  film.loop = true
-  film.style.cssText = 'left:40vw;top:40vh;width:20vw;height:20vh;z-index:-1'
-  document.body.appendChild(film)
-  var address = new URL('quiet.mp4', location.href).href, player = context.getPlayerManager()
-  if (withGoogle) {
-    playWithGoogle(player, address)
-  } else {
-    film.src = address
-    film.play().then(function () { awake('film') }, noFilm)
-  }
-  setInterval(function () {
-    awake({ player: player.getPlayerState(), film: Math.round(film.currentTime), paused: film.paused })
-  }, 30000)
-}
-function noFilm(e) { awake('no film: ' + (e && (e.message || e.reason || e.type))) }
-function playWithGoogle(player, address) {
-  var messages = cast.framework.messages
-  function ours() {
-    var media = new messages.MediaInformation()
-    media.contentId = media.contentUrl = address
-    media.contentType = 'video/mp4'
-    media.streamType = messages.StreamType.BUFFERED
-    var request = new messages.LoadRequestData()
-    request.media = media
-    request.autoplay = true
-    return request
-  }
-  // Google's player listens to anybody on the network. So whatever it is told to play becomes
-  // our film, everything else that could start something is turned away, and it may open no
-  // other address. `index.html` forbids the browser to open media from elsewhere, too.
-  player.setMessageInterceptor(messages.MessageType.LOAD, function () { return ours() })
-  ;['PRELOAD', 'QUEUE_LOAD', 'QUEUE_INSERT', 'QUEUE_UPDATE', 'LOAD_BY_ENTITY', 'RESUME_SESSION'].forEach(function (name) {
-    var type = messages.MessageType[name]
-    if (type) player.setMessageInterceptor(type, function () { return null })
-  })
-  player.setMediaPlaybackInfoHandler(function (request, config) {
-    var media = request.media || {}
-    return media.contentId === address && media.contentUrl === address ? config : null
-  })
-  player.setMediaElement(film)
-  player.load(ours()).then(function () { awake('film') }, noFilm)
-}
-
-// While nobody uses the computer, it asks for the screensaver. Whatever goes wrong, the picture
-// is what we go back to.
-var resting, canRest = true
-function rest(on) {
-  clearTimeout(resting)
-  if (!on || !canRest || !document.body.classList.contains('on')) return stopScreensaver()
-  startScreensaver()
-  resting = setTimeout(rest, RESTING, false)
-}
 
 // Every reason to leave has a time of its own.
 function leaveIn(why, time) {
@@ -151,12 +47,7 @@ var link = {
     })
   }
 }
-window.onerror = function (message) {
-  // It may have been the screensaver, which would fail again in every frame.
-  canRest = false
-  rest(false)
-  link.say({ error: String(message) })
-}
+window.onerror = function (message) { link.say({ error: String(message) }) }
 
 // Waits until there is something to see.
 function picture() {
@@ -168,7 +59,6 @@ function picture() {
 
 async function connect(of) {
   document.body.classList.remove('on')
-  rest(false)
   leaveIn('dark', DARK)
   while (of === session) {
     try {
@@ -177,7 +67,6 @@ async function connect(of) {
       if (of !== session) return
       document.body.classList.add('on')
       stay('dark')
-      stayAwake()
       return
     } catch (e) {
       link.say({ webrtc_failed: e.message })
@@ -228,28 +117,14 @@ context.addCustomMessageListener(CHANNEL, function (event) {
     connect(session)
     return
   }
-  if (event.senderId !== sender) return
-  if (message.type === 'screensaver') return rest(message.on === true)
-  if (message.type === 'awake' && message.way === 'film') return playAlong(true)
-  if (message.type === 'awake' && message.way === 'plain') return playAlong(false)
-  if (!waiting || message.id !== waiting.id) return
+  if (event.senderId !== sender || !waiting || message.id !== waiting.id) return
   if (message.type === 'answer') waiting.resolve(message.description)
   if (message.type === 'refused') waiting.reject(new Error(message.why))
 })
 
 // The computer may come back after a break in the network, so do not leave at once.
 context.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, function (event) {
-  if (event.senderId !== sender) return
-  rest(false)
-  leaveIn('away', AWAY)
-})
-
-// What the TV itself says about us, in case it is more than the browser knows.
-context.addEventListener(cast.framework.system.EventType.VISIBILITY_CHANGED, function (event) {
-  if (began) awake('app ' + (event.isVisible ? 'visible' : 'hidden'))
-})
-context.addEventListener(cast.framework.system.EventType.STANDBY_CHANGED, function (event) {
-  if (began) awake('standby ' + event.isStandby)
+  if (event.senderId === sender) leaveIn('away', AWAY)
 })
 
 // Against burn-in. The name dims and keeps moving. A picture that nobody touches would leave

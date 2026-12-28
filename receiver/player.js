@@ -118,21 +118,6 @@ function late(link, took) {
   link.late()
 }
 
-// Something of the TV's own may lie over the page, such as its menu or its screensaver. The
-// browser then draws the page late or not at all, which says nothing about our connection.
-// Not every TV lets the page notice: a Samsung S90F did not when its screensaver came.
-var drawAsked = 0, drawn = 0
-function covered() {
-  if (document.visibilityState !== 'visible') return true
-  return drawAsked > 0 && (drawn || performance.now()) - drawAsked > 500
-}
-function watchDrawing() {
-  if (drawAsked && !drawn) return
-  drawAsked = performance.now()
-  drawn = 0
-  requestAnimationFrame(function () { drawn = performance.now() })
-}
-
 function measure(link, pc) {
   // From the last packet of a picture arriving to the picture being on the screen.
   // Gaps are times between pictures on the screen that make motion look rough. A still
@@ -157,8 +142,6 @@ function measure(link, pc) {
   var old = {}
   var timer = setInterval(async function () {
     if (pc !== current || pc.connectionState === 'closed') return clearInterval(timer)
-    var hidden = covered()
-    watchDrawing()
     var all = await pc.getStats(), now = null, heard = {}
     all.forEach(function (s) {
       if (s.type !== 'inbound-rtp') return
@@ -177,7 +160,7 @@ function measure(link, pc) {
       shown_ms: shown.length ? Math.round(shown[shown.length >> 1]) : null,
       shown_max_ms: shown.length ? Math.round(shown[shown.length - 1]) : null,
       lost: since('packetsLost'), dropped: since('framesDropped'), freezes: since('freezeCount'),
-      gaps: gaps.length, gap_max_ms: Math.max.apply(null, gaps.concat(0)), covered: hidden,
+      gaps: gaps.length, gap_max_ms: Math.max.apply(null, gaps.concat(0)),
       sound: {
         on: !sound.paused, packets: heard.packetsReceived, level: heard.audioLevel,
         made_up: heard.concealedSamples, played: heard.totalSamplesReceived,
