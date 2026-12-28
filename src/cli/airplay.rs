@@ -2,11 +2,11 @@
 
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use tracing::{info, warn};
 
-use super::{End, spread};
-use crate::airplay::{Refused, SOUND_DELAY, Sender, Session, Tv, find};
+use super::{End, Named, SEARCH, find, spread};
+use crate::airplay::{PORT, Refused, SOUND_DELAY, Sender, Session, Tv, discover};
 use crate::capture::{Capture, Source};
 use crate::media::{self, Codec, Pipeline, Sound, VideoSettings};
 use crate::size;
@@ -50,12 +50,24 @@ pub struct Args {
 }
 
 pub fn run(args: &Args) -> Result<()> {
+    ensure!(cfg!(feature = "airplay"), "this build has no AirPlay");
     gstreamer::init()?;
     let stop = stop_flag()?;
     let encoder = *media::find_encoders(&[Codec::H264])
         .first()
         .context("no working H.264 encoder; install the GStreamer VA or x264 plugin")?;
-    let tv = Tv::new(find(&args.device)?, args.pair, || {
+    let addr = find(&args.device, "AirPlay", PORT, || {
+        let found = discover(SEARCH)?.into_iter();
+        Ok(found
+            .map(|d| Named {
+                name: d.name,
+                // Not to be looked at: that of every Apple TV has "TV" in it.
+                model: String::new(),
+                addr: d.addr,
+            })
+            .collect())
+    })?;
+    let tv = Tv::new(addr, args.pair, || {
         println!("Type the code that the TV shows, then press Enter:");
         let mut pin = String::new();
         std::io::stdin().read_line(&mut pin)?;

@@ -6,7 +6,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use tracing::info;
 
-use super::{End, find, spread};
+use super::{End, find_cast, spread};
 use crate::capture::{Capture, Source};
 use crate::cast::{Connection, Offer, Receiver};
 use crate::delay::DelayControl;
@@ -63,7 +63,7 @@ pub fn run(args: &Args) -> Result<()> {
     if encoders.is_empty() {
         bail!("no working video encoder; install the GStreamer VA or x264 plugin");
     }
-    let mut connection = Connection::open(find(&args.device)?)?;
+    let mut connection = Connection::open(find_cast(&args.device)?)?;
     if !connection.abilities(&Receiver::DashCast)?.live_screen {
         bail!("this device cannot show a live screen");
     }

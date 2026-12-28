@@ -19,6 +19,9 @@ use tracing::info;
 use crate::cast::{Connection, DEFAULT_PORT, Device, Receiver, discover};
 use crate::{service, tv};
 
+/// How long devices have to answer.
+const SEARCH: Duration = Duration::from_secs(3);
+
 #[derive(Parser)]
 #[command(version, about = "Cast the screen to a TV with low delay")]
 pub struct Cli {
@@ -65,7 +68,7 @@ impl Cli {
 }
 
 fn list() -> Result<()> {
-    let (cast, airplay) = tv::search(Duration::from_secs(3));
+    let (cast, airplay) = tv::search(SEARCH);
     let (devices, airplay) = (cast?, airplay?);
     if devices.is_empty() && airplay.is_empty() {
         bail!("no Cast or AirPlay devices found on this network");
@@ -85,21 +88,52 @@ fn list() -> Result<()> {
     Ok(())
 }
 
-fn find(device: &str) -> Result<SocketAddr> {
+/// What one can call a device on the command line.
+struct Named {
+    name: String,
+    model: String,
+    addr: SocketAddr,
+}
+
+fn find_cast(device: &str) -> Result<SocketAddr> {
+    find(device, "Cast", DEFAULT_PORT, || {
+        let found = discover(SEARCH)?.into_iter();
+        Ok(found
+            .map(|d| Named {
+                name: d.name,
+                model: d.model,
+                addr: d.addr,
+            })
+            .collect())
+    })
+}
+
+/// Takes part of a name, or an address, for which there is no need to search.
+fn find(
+    device: &str,
+    kind: &str,
+    port: u16,
+    search: impl FnOnce() -> Result<Vec<Named>>,
+) -> Result<SocketAddr> {
     if let Ok(addr) = device.parse::<SocketAddr>() {
         return Ok(addr);
     }
     if let Ok(ip) = device.parse::<IpAddr>() {
-        return Ok(SocketAddr::new(ip, DEFAULT_PORT));
+        return Ok(SocketAddr::new(ip, port));
     }
+    let found = search()?;
     let wanted = device.to_lowercase();
-    let found = discover(Duration::from_secs(3))?;
-    let mut matching = found.iter().filter(|d| {
-        d.name.to_lowercase().contains(&wanted) || d.model.to_lowercase().contains(&wanted)
+    let is_full = |name: &str| name.to_lowercase() == wanted;
+    let is_part = |name: &str| name.to_lowercase().contains(&wanted);
+    // The full name of one may be part of another's.
+    let has_full = found.iter().any(|d| is_full(&d.name));
+    let mut matching = found.iter().filter(|d| match has_full {
+        true => is_full(&d.name),
+        false => is_part(&d.name) || is_part(&d.model),
     });
     let first = matching
         .next()
-        .with_context(|| format!("no Cast device called \"{device}\" on this network"))?;
+        .with_context(|| format!("no {kind} device called \"{device}\" on this network"))?;
     if matching.next().is_some() {
         bail!("more than one device matches \"{device}\"; use its full name or address");
     }
@@ -108,7 +142,7 @@ fn find(device: &str) -> Result<SocketAddr> {
 }
 
 fn probe(device: &str, receiver: &Receiver) -> Result<()> {
-    let mut connection = Connection::open(find(device)?)?;
+    let mut connection = Connection::open(find_cast(device)?)?;
     println!("connected");
     let abilities = connection.abilities(receiver)?;
     let word = |yes| if yes { "yes" } else { "no" };
@@ -144,4 +178,31 @@ fn spread(mut us: Vec<u32>) -> String {
         us.get(i).map_or(f64::NAN, |&v| f64::from(v) / 1000.0)
     };
     format!("{:.1}/{:.1} ms", at(50), at(99))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_name_wins_over_a_part_of_one() {
+        let found = |wanted: &str| {
+            find(wanted, "Cast", 1, || {
+                let names = [("TV", "S90F", 1), ("TV 2", "Q60", 2), ("Bedroom", "Q60", 3)];
+                Ok(names
+                    .map(|(name, model, n)| Named {
+                        name: name.into(),
+                        model: model.into(),
+                        addr: SocketAddr::from(([10, 0, 0, n], 1)),
+                    })
+                    .into())
+            })
+            .map(|addr| addr.to_string())
+        };
+        assert_eq!(found("tv").unwrap(), "10.0.0.1:1");
+        assert_eq!(found("tv 2").unwrap(), "10.0.0.2:1");
+        assert_eq!(found("s90").unwrap(), "10.0.0.1:1");
+        assert_eq!(found("10.0.0.9").unwrap(), "10.0.0.9:1");
+        assert!(found("q60").is_err() && found("kitchen").is_err());
+    }
 }

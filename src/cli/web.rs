@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use tracing::info;
 
-use super::{End, find, spread};
+use super::{End, find_cast, spread};
 use crate::capture::{Capture, Source};
 use crate::cast::{Connection, Receiver};
 use crate::media::{Codec, Pipeline, Sound, VideoSettings};
@@ -61,7 +61,7 @@ pub fn run(args: &Args) -> Result<()> {
     gstreamer::init()?;
     let stop = stop_flag()?;
     let encoders = web::encoders(args.codec)?;
-    let device = args.device.as_deref().map(find).transpose()?;
+    let device = args.device.as_deref().map(find_cast).transpose()?;
     let mut capture = Some(Capture::open(&args.source, args.choose)?);
     let receiver = &args.receiver;
     let server = web::Server::start(web::Settings {

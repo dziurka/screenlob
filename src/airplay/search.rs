@@ -5,10 +5,7 @@
 use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, bail};
-use tracing::info;
-
-use super::PORT;
+use anyhow::Result;
 
 #[derive(Debug, Clone)]
 pub struct Device {
@@ -67,27 +64,4 @@ pub fn discover(wait: Duration) -> Result<Vec<Device>> {
     }
     let _ = daemon.shutdown();
     Ok(devices)
-}
-
-/// Takes part of a name, or an address.
-pub fn find(device: &str) -> Result<SocketAddr> {
-    if let Ok(addr) = device.parse::<SocketAddr>() {
-        return Ok(addr);
-    }
-    if let Ok(ip) = device.parse::<IpAddr>() {
-        return Ok(SocketAddr::new(ip, PORT));
-    }
-    let wanted = device.to_lowercase();
-    let found = discover(Duration::from_secs(3))?;
-    let mut matching = found
-        .iter()
-        .filter(|d| d.name.to_lowercase().contains(&wanted));
-    let first = matching
-        .next()
-        .with_context(|| format!("no AirPlay device called \"{device}\" on this network"))?;
-    if matching.next().is_some() {
-        bail!("more than one device matches \"{device}\"; use its full name or address");
-    }
-    info!("found {} at {}", first.name, first.addr);
-    Ok(first.addr)
 }

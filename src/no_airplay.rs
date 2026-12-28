@@ -11,6 +11,7 @@ use anyhow::{Result, bail};
 
 use crate::media::{EncodedFrame, FrameSink, SoundFormat};
 
+pub const PORT: u16 = 7000;
 pub const SOUND_DELAY: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Clone)]
@@ -24,10 +25,6 @@ pub struct Device {
 
 pub fn discover(_: Duration) -> Result<Vec<Device>> {
     Ok(Vec::new())
-}
-
-pub fn find(_: &str) -> Result<SocketAddr> {
-    bail!("this build has no AirPlay")
 }
 
 pub fn is_paired(_: &str, _: SocketAddr) -> bool {

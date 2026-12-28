@@ -23,12 +23,12 @@ mod tv;
 use std::time::Duration;
 
 pub use pairing::{Refused, Stranger};
-pub use search::{Device, discover, find};
+pub use search::{Device, discover};
 pub use sender::Sender;
 pub use session::Session;
 pub use tv::{Tv, is_paired};
 
-const PORT: u16 = 7000;
+pub const PORT: u16 = 7000;
 /// From capture to being heard. Less than this breaks up over wifi, others found.
 pub const SOUND_DELAY: Duration = Duration::from_millis(200);
 /// A bit of `features`: the TV can protect what it gets with Apple's FairPlay.
