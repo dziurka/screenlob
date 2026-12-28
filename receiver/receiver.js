@@ -17,7 +17,8 @@ var CHANNEL = 'urn:x-cast:io.github.dziurka.screenlob'
 var UNASKED = 30000, AWAY = 35000, DARK = 60000
 
 var context = cast.framework.CastReceiverContext.getInstance()
-var name = document.querySelector('h1')
+// Not `name`: the browser has one of its own, which only holds text.
+var heading = document.querySelector('h1')
 // Who we talk to, the start we answered, and what waits for an answer to its offer.
 var sender, session, waiting, offers = 0
 // Whoever knows it may take over from the one before. It comes from the computer that started us.
@@ -130,8 +131,8 @@ context.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, fu
 // a mark too, so it moves by a pixel or two, which is too little to notice.
 setTimeout(function () { document.body.classList.add('dim') }, 5000)
 setInterval(function () {
-  name.style.left = 30 + Math.random() * 40 + 'vw'
-  name.style.top = 15 + Math.random() * 70 + 'vh'
+  heading.style.left = 30 + Math.random() * 40 + 'vw'
+  heading.style.top = 15 + Math.random() * 70 + 'vh'
 }, 10000)
 var PATH = [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2], [1, 2], [0, 2], [0, 1]], at = 0
 setInterval(function () {
