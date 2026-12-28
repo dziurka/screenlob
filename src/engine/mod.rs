@@ -451,9 +451,13 @@ impl Cast<'_> {
         if self.picture.is_some() {
             let relay = self.relay.clone();
             self.sound = match self.sound.take() {
-                _ if !on_tv => None,
-                Some(sound) => sound.go_on(relay),
-                None => Sound::start(relay),
+                Some(sound) if on_tv => sound.go_on(relay),
+                Some(sound) => {
+                    sound.hand_back();
+                    None
+                }
+                None if on_tv => Sound::start(relay),
+                None => None,
             };
             self.status.sound_on_tv = self.sound.is_some();
         }

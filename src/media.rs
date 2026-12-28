@@ -248,7 +248,7 @@ pub struct Pipeline {
 pub struct Sound {
     /// Dropped before the output that it records.
     recording: Recording,
-    _speaker: Speaker,
+    speaker: Speaker,
 }
 
 impl Sound {
@@ -259,7 +259,7 @@ impl Sound {
             let speaker = Speaker::start()?;
             anyhow::Ok(Self {
                 recording: Recording::start(sink)?,
-                _speaker: speaker,
+                speaker,
             })
         };
         start()
@@ -275,6 +275,12 @@ impl Sound {
                 .ok()?;
         }
         Some(self)
+    }
+
+    /// Ends it, and the music plays on here. It pauses if this is just dropped.
+    pub fn hand_back(self) {
+        drop(self.recording);
+        self.speaker.hand_back();
     }
 }
 

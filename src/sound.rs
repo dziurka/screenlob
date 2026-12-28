@@ -30,6 +30,9 @@ pub struct Speaker {
     /// Programs that had picked an output for themselves, and what was written down about
     /// that, if anything.
     moved: Vec<Pick>,
+    /// Whether the music plays on here in the end. Otherwise WirePlumber pauses it, as when
+    /// headphones are unplugged.
+    plays_on: bool,
 }
 
 /// An output that was picked for one program: its number, or a name.
@@ -80,6 +83,28 @@ fn stubborn(all: &[Value]) -> Option<(u64, Vec<Pick>)> {
         (own || picked.is_some()).then_some((u32::try_from(id).ok()?, picked))
     });
     Some((ours, found.collect()))
+}
+
+/// Whether a program plays to our output.
+fn is_played_to(all: &[Value]) -> bool {
+    let ours = |o: &&Value| o["info"]["props"]["node.name"] == OUTPUT;
+    let Some(ours) = all.iter().find(ours).map(|o| &o["id"]) else {
+        return false;
+    };
+    all.iter()
+        .any(|o| o["type"] == "PipeWire:Interface:Link" && o["info"]["input-node-id"] == *ours)
+}
+
+/// Waits until the programs play to the output that was chosen before ours.
+fn wait_until_left() -> Result<()> {
+    let until = Instant::now() + Duration::from_secs(1);
+    while is_played_to(&everything()?) {
+        ensure!(Instant::now() < until, "some programs stay with our output");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // WirePlumber learns of it a moment later than we do.
+    std::thread::sleep(Duration::from_millis(100));
+    Ok(())
 }
 
 fn metadata(args: &[&str]) -> Result<String> {
@@ -201,6 +226,7 @@ impl Speaker {
             maker: make()?,
             before,
             moved: Vec::new(),
+            plays_on: false,
         };
         let until = Instant::now() + Duration::from_secs(3);
         while !exists()? {
@@ -233,6 +259,11 @@ impl Speaker {
         Ok(())
     }
 
+    /// Ends it without a pause in the music.
+    pub fn hand_back(mut self) {
+        self.plays_on = true;
+    }
+
     fn give_back(&mut self) {
         for (id, picked) in self.moved.drain(..) {
             let id = id.to_string();
@@ -252,6 +283,11 @@ impl Drop for Speaker {
         self.give_back();
         if let Err(e) = restore(self.before.as_deref()) {
             warn!("cannot restore the sound output: {e:#}");
+        }
+        if self.plays_on
+            && let Err(e) = wait_until_left()
+        {
+            warn!("the music may pause: {e:#}");
         }
         match self.maker.kill() {
             Err(e) if e.kind() != ErrorKind::InvalidInput => warn!("sound output: {e}"),
@@ -289,6 +325,15 @@ mod tests {
         let picked = Some(("55".to_owned(), "Spa:Id".to_owned()));
         assert_eq!(found, [(2, None), (3, picked)]);
         assert!(stubborn(&all[1..]).is_none());
+    }
+
+    #[test]
+    fn finds_who_still_plays() {
+        let link = |to: u32| serde_json::json!({"id": 7, "type": "PipeWire:Interface:Link", "info": {"input-node-id": to}});
+        let ours = serde_json::json!({"id": 9, "info": {"props": {"node.name": OUTPUT}}});
+        assert!(is_played_to(&[link(9), ours.clone()]));
+        assert!(!is_played_to(&[link(8), ours]));
+        assert!(!is_played_to(&[link(9)]));
     }
 
     #[test]
