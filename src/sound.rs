@@ -85,6 +85,11 @@ fn stubborn(all: &[Value]) -> Option<(u64, Vec<Pick>)> {
     Some((ours, found.collect()))
 }
 
+/// Whether a program had picked our output, which goes by its number or its name.
+fn is_ours(target: &str, number: u64) -> bool {
+    target == OUTPUT || target.parse() == Ok(number)
+}
+
 /// Whether a program plays to our output.
 fn is_played_to(all: &[Value]) -> bool {
     let ours = |o: &&Value| o["info"]["props"]["node.name"] == OUTPUT;
@@ -262,6 +267,22 @@ impl Speaker {
     /// Ends it without a pause in the music.
     pub fn hand_back(mut self) {
         self.plays_on = true;
+        if let Err(e) = self.release() {
+            warn!("some programs may stay with our output: {e:#}");
+        }
+    }
+
+    /// Lets go of the programs that were given our output during the cast, for example in the
+    /// sound settings. They would not follow the chosen one.
+    fn release(&self) -> Result<()> {
+        let (ours, stubborn) = stubborn(&everything()?).context("our output is gone")?;
+        for (id, picked) in stubborn {
+            let known = self.moved.iter().any(|(moved, _)| *moved == id);
+            if !known && picked.is_some_and(|(target, _)| is_ours(&target, ours)) {
+                metadata(&["-d", &id.to_string(), TARGET])?;
+            }
+        }
+        Ok(())
     }
 
     fn give_back(&mut self) {
@@ -325,6 +346,14 @@ mod tests {
         let picked = Some(("55".to_owned(), "Spa:Id".to_owned()));
         assert_eq!(found, [(2, None), (3, picked)]);
         assert!(stubborn(&all[1..]).is_none());
+    }
+
+    #[test]
+    fn knows_our_output() {
+        assert!(is_ours("90", 90));
+        assert!(is_ours(OUTPUT, 90));
+        assert!(!is_ours("55", 90));
+        assert!(!is_ours("headphones", 90));
     }
 
     #[test]
