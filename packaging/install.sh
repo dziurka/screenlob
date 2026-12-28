@@ -9,7 +9,6 @@ set -eu
 
 # Where the archive and SHA256SUMS are downloaded from.
 RELEASES=${SCREENLOB_RELEASES-https://github.com/dziurka/screenlob/releases/latest/download}
-PORT=8770       # where the TV connects to this computer
 
 problems=()     # these stop the installation
 warnings=()     # these do not
@@ -144,25 +143,34 @@ check_gstreamer() {
     fi
 }
 
+# The TV sends to these: 5353 finds it, 60000 is AirPlay, 60001 is its web browser.
 check_firewall() {
-    local open
+    local open services
     if systemctl is-active --quiet firewalld 2>/dev/null; then
         # Fedora Workstation leaves the high ports open.
         open=$(timeout 5 firewall-cmd --list-ports </dev/null 2>/dev/null || true)
-        port_is_open "$open" ||
-            warnings+=("the firewall may keep the TV out. To let it in:"$'\n'"  sudo firewall-cmd --permanent --add-port=$PORT/tcp && sudo firewall-cmd --reload")
+        services=$(timeout 5 firewall-cmd --list-services </dev/null 2>/dev/null || true)
+        if [[ " $services " == *" mdns "* ]] || udp_is_open 5353 "$open"; then
+            udp_is_open 60000 "$open" && udp_is_open 60001 "$open" && return
+        fi
+        warn_of_firewall "sudo firewall-cmd --permanent --add-port=5353/udp --add-port=60000-60001/udp" \
+            "sudo firewall-cmd --reload"
     elif grep -qi '^ENABLED=yes' /etc/ufw/ufw.conf 2>/dev/null; then
-        # Its service is active on Ubuntu even with the firewall off.
-        warnings+=("the firewall may keep the TV out. To let it in:"$'\n'"  sudo ufw allow $PORT/tcp")
+        # Its service is active on Ubuntu even with the firewall off. It lets 5353 in.
+        warn_of_firewall "sudo ufw allow 60000:60001/udp"
     fi
 }
 
-port_is_open() { # "80/tcp 1025-65535/tcp ..."
+warn_of_firewall() { # COMMAND...
+    warnings+=("the firewall may keep the TV out. To let it in:$(printf '\n  %s' "$@")")
+}
+
+udp_is_open() { # PORT "80/tcp 1025-65535/udp ..."
     local entry range
-    for entry in $1; do
-        [ "${entry#*/}" = tcp ] || continue
+    for entry in $2; do
+        [ "${entry#*/}" = udp ] || continue
         range=${entry%/*}
-        [ "$PORT" -ge "${range%-*}" ] && [ "$PORT" -le "${range#*-}" ] && return
+        [ "$1" -ge "${range%-*}" ] && [ "$1" -le "${range#*-}" ] && return
     done
     return 1
 }

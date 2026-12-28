@@ -345,12 +345,10 @@ impl Viewer {
                 }
                 Err(e) => return Err(e.into()),
             };
-            heard = true;
             let Ok(contents) = buffer[..n].try_into() else {
                 continue;
             };
-            let mut rtc = lock(&rtp.rtc);
-            rtc.handle_input(Input::Receive(
+            let input = Input::Receive(
                 Instant::now(),
                 Receive {
                     proto: Protocol::Udp,
@@ -358,7 +356,14 @@ impl Viewer {
                     destination: rtp.address,
                     contents,
                 },
-            ))?;
+            );
+            let mut rtc = lock(&rtp.rtc);
+            // The page before had the same port, and may not have noticed its end.
+            if !rtc.accepts(&input) {
+                continue;
+            }
+            heard = true;
+            rtc.handle_input(input)?;
             self.drain(rtp, &mut rtc)?;
         }
         Ok(())

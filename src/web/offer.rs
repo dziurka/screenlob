@@ -2,9 +2,10 @@
 
 //! Agrees with a browser on WebRTC.
 
+use std::io::ErrorKind;
 use std::net::{IpAddr, UdpSocket};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
@@ -19,6 +20,31 @@ use super::viewer::{Rtp, Sound, Viewer, Way};
 use super::{Server, Through};
 use crate::media::Codec;
 use crate::sync::lock;
+
+/// Where the page sends to, unless that is taken. It speaks first, so a strict firewall has to
+/// let it in. The clock for AirPlay has the port before.
+const PORT: u16 = 60001;
+
+/// Waits a moment for `port`, as the page before may just be letting go of it.
+fn listen(local: IpAddr, port: u16) -> Result<UdpSocket> {
+    let until = Instant::now() + Duration::from_millis(300);
+    loop {
+        match UdpSocket::bind((local, port)) {
+            Err(e) if e.kind() == ErrorKind::AddrInUse && Instant::now() < until => {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(e) => {
+                let other = UdpSocket::bind((local, 0))?;
+                warn!(
+                    "UDP port {port} is not free, so the page gets {}, which a firewall may block: {e}",
+                    other.local_addr()?.port()
+                );
+                return Ok(other);
+            }
+            Ok(socket) => return Ok(socket),
+        }
+    }
+}
 
 impl Server {
     pub(super) fn answer(self: &Arc<Self>, offer: Value, local: IpAddr) -> Result<Value> {
@@ -35,7 +61,9 @@ impl Server {
             .enable_opus(self.settings.sound, false)
             .set_extension(12, Extension::PlayoutDelay)
             .build(Instant::now());
-        let socket = UdpSocket::bind((local, 0))?;
+        // The newest page wins, and it needs the port.
+        self.forget_page();
+        let socket = listen(local, PORT)?;
         let address = socket.local_addr()?;
         rtc.add_local_candidate(Candidate::host(address, "udp")?);
         let answer = rtc.sdp_api().accept_offer(offer)?;
@@ -119,5 +147,24 @@ impl Server {
             }
         }
         bail!("the browser takes none of our codecs over WebRTC")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn port_is_waited_for_but_not_for_ever() {
+        let local = IpAddr::from([127, 0, 0, 1]);
+        let before = UdpSocket::bind((local, 0)).unwrap();
+        let port = before.local_addr().unwrap().port();
+        let got = |socket: UdpSocket| socket.local_addr().unwrap().port();
+        assert_ne!(got(listen(local, port).unwrap()), port);
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            drop(before);
+        });
+        assert_eq!(got(listen(local, port).unwrap()), port);
     }
 }
