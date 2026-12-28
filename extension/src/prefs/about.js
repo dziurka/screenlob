@@ -13,12 +13,14 @@ import {installedText} from './installation.js';
 
 const AUTHOR = 'dziurka';
 
-// Work of others with a text of its own in the installed folder.
+// Work of others, with its license in the installed folder, and what that text does not say.
 const OTHERS = [
     ['Moonshine', 'https://github.com/hgaiser/moonshine', 'LICENSE-moonshine'],
     ['omarchy-airplay', 'https://github.com/jonspinks/omarchy-airplay', 'LICENSE-omarchy-airplay'],
     ['DashCast', 'https://github.com/madmod/dashcast', 'LICENSE-dashcast'],
     ['Open Screen', 'https://chromium.googlesource.com/openscreen/', 'LICENSE-openscreen'],
+    ['RustPlay', 'https://github.com/alvarilloo/rustplay', 'LICENSE',
+        'Copyright (C) 2026 The RustPlay contributors\nGPL-3.0-or-later'],
 ];
 
 /** The list of every library, with the licenses in full; made for the engine. */
@@ -88,11 +90,11 @@ function aboutDialog(metadata) {
         _('This program comes with absolutely no warranty.'),
     ];
     dialog.add_legal_section(_('Notices'), null, Gtk.License.CUSTOM, notices.join('\n\n'));
-    for (const [name, url, file] of OTHERS) {
+    for (const [name, url, file, terms] of OTHERS) {
         const text = installedText(file);
         if (text) {
             dialog.add_legal_section(name, null, Gtk.License.CUSTOM,
-                `${url}\n\n${GLib.markup_escape_text(text, -1)}`);
+                [url, terms, GLib.markup_escape_text(text, -1)].filter(Boolean).join('\n\n'));
         }
     }
     return dialog;

@@ -112,9 +112,8 @@ def pretend_installed():
     root = driver.ROOT.parent
     folder = driver.DIR / '.local/lib/screenlob'
     folder.mkdir(parents=True)
-    for name in ('LICENSE-moonshine', 'LICENSE-omarchy-airplay', 'LICENSE-dashcast',
-                 'LICENSE-openscreen'):
-        shutil.copy(root / name, folder)
+    for text in root.glob('LICENSE*'):
+        shutil.copy(text, folder)
     credits = Path(os.environ.get('CREDITS', root / 'data/credits.txt'))
     if credits.exists():
         shutil.copy(credits, folder / 'credits.txt')
