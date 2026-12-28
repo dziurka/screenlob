@@ -23,7 +23,7 @@ pub struct Stream {
     session: Proxy<'static>,
     closed: Arc<AtomicBool>,
     /// The monitors there were before we added one.
-    before: Option<HashSet<String>>,
+    before: Option<Before>,
 }
 
 fn session(connection: &Connection) -> Result<Proxy<'static>> {
@@ -71,7 +71,10 @@ impl Stream {
         let connection = Connection::session().context("no session bus")?;
         let monitors = Monitors::new(&connection);
         let before = match source {
-            Source::Virtual(..) => monitors.as_ref().ok().and_then(|m| m.connectors().ok()),
+            Source::Virtual(..) => monitors
+                .as_ref()
+                .ok()
+                .and_then(|m| Some(Before::new(&m.state().ok()?))),
             _ => None,
         };
         let session = session(&connection)?;
@@ -193,121 +196,251 @@ impl Monitors {
     }
 
     fn connectors(&self) -> Result<HashSet<String>> {
-        Ok(self.state()?.monitors.into_iter().map(|m| m.0.0).collect())
+        Ok(self.state()?.connectors())
     }
 
     /// Moves the monitor that is not in `before` to its place, once it is there. That takes
     /// until somebody asks for its picture.
     fn settle(
         &self,
-        before: &HashSet<String>,
+        before: &Before,
         place: Place,
         scale: Option<f64>,
         closed: &AtomicBool,
     ) -> Result<()> {
         let until = Instant::now() + Duration::from_secs(60);
         while Instant::now() < until && !closed.load(Ordering::Relaxed) {
-            std::thread::sleep(Duration::from_millis(100));
+            // Often, as GNOME may have changed the scale of the others until then.
+            std::thread::sleep(Duration::from_millis(30));
             let state = self.state()?;
             let new = state.logical.iter().position(|l| {
                 l.5.iter()
-                    .any(|m| !before.contains(&m.0) && m.0.starts_with("Meta-"))
+                    .any(|m| !before.connectors.contains(&m.0) && m.0.starts_with("Meta-"))
             });
             let Some(new) = new else { continue };
-            return self.arrange(&state, new, place, scale);
+            return self.arrange(&state, before, new, place, scale);
         }
         debug!("no extra monitor appeared");
         Ok(())
     }
 
-    fn arrange(&self, state: &State, new: usize, place: Place, scale: Option<f64>) -> Result<()> {
-        const LOGICAL: u32 = 1;
-        const TEMPORARY: u32 = 1;
-        let layout = state
-            .properties
-            .get("layout-mode")
-            .and_then(|v| u32::try_from(v).ok())
-            .unwrap_or(LOGICAL);
-        let current = |connector: &str| {
-            let monitor = state.monitors.iter().find(|m| m.0.0 == connector)?;
-            let is = |m: &Mode| {
-                m.6.get("is-current")
-                    .is_some_and(|v| bool::try_from(v) == Ok(true))
-            };
-            monitor.1.iter().find(|m| is(m))
+    /// Gives the extra monitor its place and scale, and the others what they had before it.
+    /// GNOME makes up a new layout when a monitor appears, or takes one it has saved, and
+    /// both may come with other scales.
+    fn arrange(
+        &self,
+        state: &State,
+        before: &Before,
+        new: usize,
+        place: Place,
+        scale: Option<f64>,
+    ) -> Result<()> {
+        let mut now = Layout::new(state)?;
+        let given = now.screens[new].scale;
+        let extra = now.screens.remove(new);
+        let connected = state.connectors();
+        let mut layout = match &before.layout {
+            // Unless somebody has unplugged one meanwhile.
+            Some(old) if before.connectors.is_subset(&connected) => {
+                if old.screens != now.screens {
+                    let scales = |l: &Layout| l.screens.iter().map(|s| s.scale).collect::<Vec<_>>();
+                    info!(
+                        "GNOME had changed the other monitors, from scale {:?} to {:?}",
+                        scales(old),
+                        scales(&now),
+                    );
+                }
+                old.clone()
+            }
+            _ => now,
         };
-        let built_in = |l: &Logical| {
-            l.5.iter().any(|m| {
-                state.monitors.iter().any(|s| {
-                    s.0.0 == m.0
-                        && s.2
-                            .get("is-builtin")
-                            .is_some_and(|v| bool::try_from(v) == Ok(true))
-                })
-            })
-        };
-        let next_to = |test: &dyn Fn(&Logical) -> bool| {
-            (0..state.logical.len()).find(|&i| i != new && test(&state.logical[i]))
-        };
-        let anchor = next_to(&built_in)
-            .or_else(|| next_to(&|l| l.4))
-            .or_else(|| next_to(&|_| true))
-            .context("it is the only monitor")?;
+        let anchor = (layout.screens.iter().position(|s| s.built_in))
+            .or_else(|| layout.screens.iter().position(|s| s.primary))
+            .unwrap_or(0);
+        let main = layout.screens.iter().find(|s| s.primary);
+        let main = main.or(layout.screens.get(anchor));
         // Some programs cannot make up their mind about their size between monitors that
         // want things in different sizes.
-        let main = next_to(&|l| l.4).unwrap_or(anchor);
-        let wanted = scale.unwrap_or(state.logical[main].2);
-        let own = state.logical[new].5.first().and_then(|m| current(&m.0));
-        let own = own.map_or(1.0, |mode| nearest(&mode.5, wanted));
-        let scales: Vec<f64> = (0..state.logical.len())
-            .map(|i| if i == new { own } else { state.logical[i].2 })
-            .collect();
-        let mut areas = Vec::new();
-        for ((x, y, _, transform, _, monitors, _), scale) in state.logical.iter().zip(&scales) {
-            let mode = monitors
-                .first()
-                .and_then(|m| current(&m.0))
-                .context("a monitor without a mode")?;
-            let scale = if layout == LOGICAL { *scale } else { 1.0 };
-            let side = |n: i32| (f64::from(n) / scale).round() as i32;
-            let (width, height) = match transform % 2 {
-                0 => (side(mode.1), side(mode.2)),
-                _ => (side(mode.2), side(mode.1)),
-            };
-            areas.push(Area {
-                x: *x,
-                y: *y,
-                width,
-                height,
-            });
-        }
-        if !put(&mut areas, new, anchor, place) {
+        let wanted = scale
+            .or(main.map(|s| s.scale))
+            .context("it is the only monitor")?;
+        let own = nearest(&extra.scales, wanted);
+        layout.screens.push(Screen {
+            scale: own,
+            primary: false,
+            ..extra
+        });
+        let mut areas: Vec<Area> = layout.screens.iter().map(|s| s.area(layout.mode)).collect();
+        if !put(&mut areas, layout.screens.len() - 1, anchor, place) {
             bail!("another monitor is in the way");
         }
-        let mut logical = Vec::new();
-        for ((l, area), scale) in state.logical.iter().zip(&areas).zip(&scales) {
-            let mut monitors = Vec::new();
-            for m in &l.5 {
-                let mode = current(&m.0).context("a monitor without a mode")?;
-                monitors.push((m.0.as_str(), mode.0.as_str(), Options::new()));
-            }
-            logical.push((area.x, area.y, *scale, l.3, l.4, monitors));
+        for (screen, area) in layout.screens.iter_mut().zip(areas) {
+            (screen.x, screen.y) = (area.x, area.y);
         }
+        self.apply(state, &layout)?;
+        info!("the extra monitor is in its place, at scale {own}, before that {given}");
+        Ok(())
+    }
+
+    /// Until the next change of monitors, and nothing that GNOME remembers.
+    fn apply(&self, state: &State, layout: &Layout) -> Result<()> {
+        const TEMPORARY: u32 = 1;
+        let logical: Vec<_> = (layout.screens.iter())
+            .map(|s| {
+                let monitors: Vec<_> = (s.monitors.iter())
+                    .map(|(connector, mode)| (connector.as_str(), mode.as_str(), Options::new()))
+                    .collect();
+                (s.x, s.y, s.scale, s.transform, s.primary, monitors)
+            })
+            .collect();
         let mut options = Options::new();
         let can_change = state
             .properties
             .get("supports-changing-layout-mode")
             .is_some_and(|v| bool::try_from(v) == Ok(true));
         if can_change {
-            options.insert("layout-mode", Value::from(layout));
+            options.insert("layout-mode", Value::from(layout.mode));
         }
         self.0.call::<_, _, ()>(
             "ApplyMonitorsConfig",
             &(state.serial, TEMPORARY, logical, options),
         )?;
-        let given = state.logical[new].2;
-        info!("the extra monitor is in its place, at scale {own}, before that {given}");
         Ok(())
+    }
+
+    /// Whether the monitors have the same scales as in `layout`.
+    fn has_scales_of(&self, layout: &Layout) -> bool {
+        let now = self.state().and_then(|state| Layout::new(&state));
+        now.is_ok_and(|now| {
+            (layout.screens.iter()).all(|old| {
+                let same = now.screens.iter().find(|s| s.monitors == old.monitors);
+                same.is_some_and(|s| s.scale == old.scale)
+            })
+        })
+    }
+
+    /// Gives the monitors what they had, now that the extra one is gone.
+    fn give_back(&self, before: &Before) -> Result<()> {
+        let state = self.state()?;
+        let Some(old) = &before.layout else {
+            return Ok(());
+        };
+        if state.connectors() == before.connectors && Layout::new(&state)? != *old {
+            info!("giving the monitors their layout back");
+            self.apply(&state, old)?;
+        }
+        Ok(())
+    }
+}
+
+impl State {
+    fn connectors(&self) -> HashSet<String> {
+        self.monitors.iter().map(|m| m.0.0.clone()).collect()
+    }
+}
+
+/// The monitors as they were before we added one.
+#[derive(Clone)]
+struct Before {
+    connectors: HashSet<String>,
+    layout: Option<Layout>,
+}
+
+impl Before {
+    fn new(state: &State) -> Self {
+        Self {
+            connectors: state.connectors(),
+            layout: Layout::new(state).ok(),
+        }
+    }
+}
+
+/// Where the monitors are.
+#[derive(Debug, Clone, PartialEq)]
+struct Layout {
+    /// Whether places count pixels, or pixels divided by the scale.
+    mode: u32,
+    screens: Vec<Screen>,
+}
+
+/// One area of the desktop, which several monitors may show.
+#[derive(Debug, Clone, PartialEq)]
+struct Screen {
+    x: i32,
+    y: i32,
+    scale: f64,
+    transform: u32,
+    primary: bool,
+    built_in: bool,
+    /// By connector, with the name of the mode of each.
+    monitors: Vec<(String, String)>,
+    /// In pixels.
+    size: (i32, i32),
+    /// Those it can have.
+    scales: Vec<f64>,
+}
+
+impl Layout {
+    const LOGICAL: u32 = 1;
+
+    fn new(state: &State) -> Result<Self> {
+        let is = |properties: &Properties, name: &str| {
+            (properties.get(name)).is_some_and(|v| bool::try_from(v) == Ok(true))
+        };
+        let screens = state.logical.iter().map(|l| {
+            let mut monitors = Vec::new();
+            let (mut size, mut scales, mut built_in) = (None, Vec::new(), false);
+            for (connector, ..) in &l.5 {
+                let monitor = state.monitors.iter().find(|m| m.0.0 == *connector);
+                let mode = monitor
+                    .and_then(|m| m.1.iter().find(|mode| is(&mode.6, "is-current")))
+                    .context("a monitor without a mode")?;
+                built_in |= monitor.is_some_and(|m| is(&m.2, "is-builtin"));
+                if size.is_none() {
+                    size = Some((mode.1, mode.2));
+                    scales.clone_from(&mode.5);
+                }
+                monitors.push((connector.clone(), mode.0.clone()));
+            }
+            Ok(Screen {
+                x: l.0,
+                y: l.1,
+                scale: l.2,
+                transform: l.3,
+                primary: l.4,
+                built_in,
+                monitors,
+                size: size.context("an area without a monitor")?,
+                scales,
+            })
+        });
+        Ok(Self {
+            mode: (state.properties.get("layout-mode"))
+                .and_then(|v| u32::try_from(v).ok())
+                .unwrap_or(Self::LOGICAL),
+            screens: screens.collect::<Result<_>>()?,
+        })
+    }
+}
+
+impl Screen {
+    fn area(&self, mode: u32) -> Area {
+        let scale = if mode == Layout::LOGICAL {
+            self.scale
+        } else {
+            1.0
+        };
+        let side = |n: i32| (f64::from(n) / scale).round() as i32;
+        let (width, height) = match self.transform % 2 {
+            0 => (side(self.size.0), side(self.size.1)),
+            _ => (side(self.size.1), side(self.size.0)),
+        };
+        Area {
+            x: self.x,
+            y: self.y,
+            width,
+            height,
+        }
     }
 }
 
@@ -348,21 +481,35 @@ fn put(areas: &mut [Area], new: usize, anchor: usize, place: Place) -> bool {
 impl Drop for Stream {
     fn drop(&mut self) {
         debug!("ending the recording");
+        let monitors =
+            (self.before.as_ref()).and_then(|_| Monitors::new(self.session.connection()).ok());
+        // Somebody may have changed them on purpose meanwhile.
+        let untouched = match (&self.before, &monitors) {
+            (
+                Some(Before {
+                    layout: Some(old), ..
+                }),
+                Some(monitors),
+            ) => monitors.has_scales_of(old),
+            _ => false,
+        };
         // Also ends the thread that waits for the end.
         let _ = self.session.call::<_, _, ()>("Stop", &());
         // GNOME ends other recordings when it takes a monitor away, which it does a little
         // later. Wait for that, since a new recording may come next.
-        let Some(before) = &self.before else { return };
-        let Ok(monitors) = Monitors::new(self.session.connection()) else {
+        let (Some(before), Some(monitors)) = (&self.before, monitors) else {
             return;
         };
         let until = Instant::now() + Duration::from_secs(1);
         while Instant::now() < until
             && monitors
                 .connectors()
-                .is_ok_and(|now| !now.is_subset(before))
+                .is_ok_and(|now| !now.is_subset(&before.connectors))
         {
             std::thread::sleep(Duration::from_millis(20));
+        }
+        if untouched && let Err(e) = monitors.give_back(before) {
+            warn!("the monitors may have another layout than before: {e:#}");
         }
     }
 }
