@@ -209,15 +209,22 @@ impl Connection {
         self.request(json!({"type": "GET_STATUS"}))
     }
 
-    fn request(&mut self, mut body: Value) -> Result<Value> {
+    fn request(&mut self, body: Value) -> Result<Value> {
+        let failed = format!("no reply to {}", body["type"]);
+        let id = self.send_request(body)?;
+        self.wait(REPLY_TIMEOUT, |m| {
+            Ok((m.body["requestId"] == id).then_some(m.body))
+        })
+        .context(failed)
+    }
+
+    /// Returns the ID that a reply will have.
+    fn send_request(&mut self, mut body: Value) -> Result<u32> {
         let id = self.next_request;
         self.next_request += 1;
         body["requestId"] = id.into();
         self.channel.send(PLATFORM, NS_RECEIVER, &body)?;
-        self.wait(REPLY_TIMEOUT, |m| {
-            Ok((m.body["requestId"] == id).then_some(m.body))
-        })
-        .with_context(|| format!("no reply to {}", body["type"]))
+        Ok(id)
     }
 
     /// Waits for the first message `pick` returns something for.
@@ -267,13 +274,7 @@ impl Connection {
     }
 
     fn launch_app(&mut self, app_id: &str) -> Result<App> {
-        let id = self.next_request;
-        self.next_request += 1;
-        self.channel.send(
-            PLATFORM,
-            NS_RECEIVER,
-            &json!({"type": "LAUNCH", "requestId": id, "appId": app_id}),
-        )?;
+        self.send_request(json!({"type": "LAUNCH", "appId": app_id}))?;
         let doubtful = self.doubtful && app_id != MIRRORING_APP;
         let mut timeout = if doubtful {
             DOUBTFUL_TIMEOUT
@@ -306,7 +307,11 @@ impl Connection {
             match sign {
                 Ok(Some(app)) => break app,
                 Ok(None) => timeout = LAUNCH_TIMEOUT,
-                Err(e) if doubtful && e.is::<RecvTimeoutError>() => {
+                Err(e)
+                    if doubtful
+                        && e.downcast_ref::<RecvTimeoutError>()
+                            == Some(&RecvTimeoutError::Timeout) =>
+                {
                     info!("the device says nothing about the start");
                     return Err(e.context(NoSuchApp));
                 }
@@ -391,11 +396,13 @@ impl RunningApp {
         Ok((transport, agreed))
     }
 
+    fn stop_request(&self) -> Value {
+        json!({"type": "STOP", "sessionId": self.app.session_id})
+    }
+
     pub fn restart(&mut self) -> Result<()> {
-        self.connection.request(json!({
-            "type": "STOP",
-            "sessionId": self.app.session_id,
-        }))?;
+        let stop = self.stop_request();
+        self.connection.request(stop)?;
         self.app = self.connection.launch_app(&self.app_id)?;
         Ok(())
     }
@@ -445,12 +452,8 @@ impl RunningApp {
 
 impl Drop for RunningApp {
     fn drop(&mut self) {
-        let stop = json!({
-            "type": "STOP",
-            "requestId": self.connection.next_request,
-            "sessionId": self.app.session_id,
-        });
-        if let Err(error) = self.connection.channel.send(PLATFORM, NS_RECEIVER, &stop) {
+        let stop = self.stop_request();
+        if let Err(error) = self.connection.send_request(stop) {
             warn!("cannot stop the app on the device: {error:#}");
         }
     }
