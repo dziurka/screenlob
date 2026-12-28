@@ -25,6 +25,44 @@ var sender, session, waiting, offers = 0
 var secret
 var leaving = {}
 
+// Keeps the TV's screensaver away while the page is open, since a TV may not count our picture
+// as something that plays. Nothing in the TV's settings changes, and it all ends with the page.
+// Whether a TV does what it is asked is only seen on the TV, so the log says what it had to offer.
+var began, lock
+function awake(what) { link.say({ awake: what, minute: Math.round((Date.now() - began) / 6000) / 10 }) }
+async function askToStayOn() {
+  if (lock || !began || !navigator.wakeLock || document.visibilityState !== 'visible') return
+  lock = true
+  try {
+    lock = await navigator.wakeLock.request('screen')
+    lock.addEventListener('release', function () {
+      lock = null
+      awake('lock lost')
+    })
+    awake('lock')
+  } catch (e) {
+    lock = null
+    awake('no lock: ' + e.name)
+  }
+}
+function stayAwake() {
+  if (began) return
+  began = Date.now()
+  awake({ lock: 'wakeLock' in navigator, webapis: 'webapis' in window, tizen: 'tizen' in window })
+  askToStayOn()
+  // For a while, to see in the log if pictures go on while something covers them.
+  setInterval(function () {
+    askToStayOn()
+    if (Date.now() - began > 20 * 60000) return
+    var shown = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality().totalVideoFrames : null
+    awake({ visible: document.visibilityState, locked: !!lock, pictures: shown })
+  }, 60000)
+}
+document.addEventListener('visibilitychange', function () {
+  if (began) awake('page ' + document.visibilityState)
+  askToStayOn()
+})
+
 // Every reason to leave has a time of its own.
 function leaveIn(why, time) {
   stay(why)
@@ -67,6 +105,7 @@ async function connect(of) {
       if (of !== session) return
       document.body.classList.add('on')
       stay('dark')
+      stayAwake()
       return
     } catch (e) {
       link.say({ webrtc_failed: e.message })
@@ -125,6 +164,14 @@ context.addCustomMessageListener(CHANNEL, function (event) {
 // The computer may come back after a break in the network, so do not leave at once.
 context.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, function (event) {
   if (event.senderId === sender) leaveIn('away', AWAY)
+})
+
+// What the TV itself says about us, in case it is more than the browser knows.
+context.addEventListener(cast.framework.system.EventType.VISIBILITY_CHANGED, function (event) {
+  if (began) awake('app ' + (event.isVisible ? 'visible' : 'hidden'))
+})
+context.addEventListener(cast.framework.system.EventType.STANDBY_CHANGED, function (event) {
+  if (began) awake('standby ' + event.isStandby)
 })
 
 // Against burn-in. The name dims and keeps moving. A picture that nobody touches would leave
