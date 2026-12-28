@@ -467,6 +467,8 @@ fn follow_window(pipeline: &gst::Pipeline, screen: (u32, u32)) -> Result<()> {
     let fit = pipeline.by_name("fit");
     let pad = cut.static_pad("sink").context("no pad")?;
     let last = AtomicU64::new(0);
+    // It owns the pad, so holding it from there would keep it for ever.
+    let cut = cut.downgrade();
     pad.add_probe(gst::PadProbeType::BUFFER, move |pad, info| {
         let area = info
             .buffer()
@@ -488,9 +490,10 @@ fn follow_window(pipeline: &gst::Pipeline, screen: (u32, u32)) -> Result<()> {
                 .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
                 .build();
             fit.set_property("caps", caps);
-        } else if let Some(whole) = pad
-            .current_caps()
-            .and_then(|c| gst_video::VideoInfo::from_caps(&c).ok())
+        } else if let Some(cut) = cut.upgrade()
+            && let Some(whole) = pad
+                .current_caps()
+                .and_then(|c| gst_video::VideoInfo::from_caps(&c).ok())
         {
             let rest = |all: u32, start: u32, size: u32| all.saturating_sub(start + size) as i32;
             cut.set_property("left", x as i32);
@@ -594,7 +597,8 @@ fn deliver(
         .by_name(name)
         .and_then(|e| e.downcast::<gst_app::AppSink>().ok())
         .context("no appsink")?;
-    let base = pipeline.clone();
+    // The pipeline owns the sink, so holding it from there would keep both for ever.
+    let pipeline = pipeline.downgrade();
     appsink.set_callbacks(
         gst_app::AppSinkCallbacks::builder()
             .new_sample(move |appsink| {
@@ -608,7 +612,7 @@ fn deliver(
                     .and_then(|s| s.downcast_ref::<gst::ClockTime>())
                     .and_then(|s| s.to_running_time(buffer.pts()));
                 let captured = running
-                    .zip(base.base_time())
+                    .zip(pipeline.upgrade().and_then(|p| p.base_time()))
                     .map_or_else(now_ns, |(pts, base)| (pts + base).nseconds());
                 sink.push(EncodedFrame {
                     kind,
