@@ -4,8 +4,7 @@ import json
 import time
 
 import driver
-
-LIVING = {'device': 'living', 'mode': 'desktop', 'sound': 'tv', 'protocol': 'web'}
+from driver import LIVING
 
 ENDINGS = {
     'tv_unreachable': 'Could not connect to Living Room TV. '
@@ -221,8 +220,7 @@ def test_unreadable_engine(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints('Start failed: ', 'SubmitPin failed: ', 'only for the log', 'fake: ')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log('Start failed: ', 'SubmitPin failed: ', 'only for the log', 'fake: ')
 
 
 driver.main(globals())

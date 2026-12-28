@@ -3,7 +3,7 @@
 import time
 
 import package
-from package import chosen_output, driver, monitors, state, wait_state
+from package import chosen_output, driver, wait_state
 from tvs import Tv
 
 tv = Tv('Pretend TV')
@@ -29,11 +29,11 @@ def test_list(shell):
 
 
 def test_desktop(shell):
-    assert monitors(shell) == 1
+    assert shell.monitors() == 1
     shell.click('Extra desktop')
     wait_state(shell, 'casting', mode='desktop', protocol='cast', sound='tv')
     shell.see('Stop Casting')
-    shell.wait(lambda: monitors(shell) == 2, 'the extra monitor')
+    shell.wait(lambda: shell.monitors() == 2, 'the extra monitor')
     places = shell.js('Main.layoutManager.monitors.map(m => [m.x, m.y, m.index === '
                       'Main.layoutManager.primaryIndex])')
     ours = next(p for p in places if p[2])
@@ -57,7 +57,7 @@ def test_copy(shell):
     wait_state(shell, 'casting', mode='mirror')
     shell.see('Notifications: muted')
     assert shell.banners() is False
-    shell.wait(lambda: monitors(shell) == 1, 'the extra monitor to go')
+    shell.wait(lambda: shell.monitors() == 1, 'the extra monitor to go')
     shell.screenshot('4-copy')
 
 
@@ -90,12 +90,12 @@ def test_window(shell):
 def test_reconnect(shell):
     shell.click('Pretend TV')       # remembers the extra desktop
     wait_state(shell, 'casting')
-    shell.wait(lambda: monitors(shell) == 2, 'the extra monitor')
+    shell.wait(lambda: shell.monitors() == 2, 'the extra monitor')
     tv.switch_off()
     wait_state(shell, 'reconnecting', 15)
     shell.see('Connection lost')
     shell.screenshot('6-reconnecting')
-    assert monitors(shell) == 2, 'the windows have to stay where they are'
+    assert shell.monitors() == 2, 'the windows have to stay where they are'
     tv.switch_on()
     wait_state(shell, 'casting', 15)
     shell.see('Stop Casting')
@@ -105,14 +105,13 @@ def test_stop(shell):
     shell.click('Stop Casting')
     wait_state(shell, 'stopped', reason='user')
     shell.see('Choose a TV')
-    shell.wait(lambda: monitors(shell) == 1, 'the extra monitor to go')
+    shell.wait(lambda: shell.monitors() == 1, 'the extra monitor to go')
     shell.wait(lambda: chosen_output() != 'screenlob-output', 'the sound to come back')
     assert shell.banners() is True
 
 
 def test_log(shell):
-    complaints = shell.complaints('window_closed: ')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log('window_closed: ')
 
 
 try:

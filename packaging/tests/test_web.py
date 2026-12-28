@@ -2,14 +2,14 @@
 """The way it goes on a Samsung TV: automatic choice, a page in the TV's browser."""
 import package
 from package import driver, wait_state
-from tvs import Tv
+from tvs import Tv, browser_profile
 
 PROFILE = package.HOME / 'browser'
 tv = Tv('Pretend TV', browser=f'firefox --headless --no-remote --profile {PROFILE}')
 
 
 def test_install(shell):
-    package.browser_profile(PROFILE)
+    browser_profile(PROFILE)
     package.install(shell)
     # Our own app needs Google's library, and there is no internet here.
     shell.setting('use-dashcast', 'true')
@@ -30,8 +30,7 @@ def test_automatic(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints()
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log()
 
 
 try:

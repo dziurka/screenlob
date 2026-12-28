@@ -8,7 +8,7 @@ from pathlib import Path
 import driver
 
 sys.path.insert(0, str(driver.ROOT.parent / 'packaging/tests'))
-from tvs import CAST, Tv  # noqa: E402
+from tvs import CAST, Tv, browser_profile  # noqa: E402
 
 ENGINE = Path(os.environ['ENGINE']).resolve()
 PROFILE = driver.DIR / 'browser'
@@ -20,11 +20,7 @@ def pretend_tv(**more):
 
 
 def start_engine(shell):
-    PROFILE.mkdir()
-    (PROFILE / 'user.js').write_text(
-        'user_pref("media.peerconnection.ice.obfuscate_host_addresses", false);\n'
-        'user_pref("media.autoplay.default", 0);\n'
-        'user_pref("datareporting.policy.dataSubmissionEnabled", false);\n')
+    browser_profile(PROFILE)
     shell.engine = subprocess.Popen(
         [ENGINE, 'serve'], stdout=(driver.DIR / 'engine.log').open('w'),
         stderr=subprocess.STDOUT)

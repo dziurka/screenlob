@@ -38,7 +38,7 @@ fi
 export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$TEST_DIR/run/system"
 dbus-daemon --session --nofork --nopidfile --address="$DBUS_SYSTEM_BUS_ADDRESS" 2>/dev/null &
 # An installed engine would outlive the bus that started it.
-trap 'kill $(jobs -p); pkill -f "^$TEST_DIR/.local/lib/screenlob/screenlob "' EXIT
+trap 'set +e; kill $(jobs -p) 2>/dev/null; pkill -f "^$TEST_DIR/.local/lib/screenlob/screenlob "' EXIT
 while [ ! -S "$TEST_DIR/run/system" ]; do sleep 0.1; done
 
 if [ -n "$PIPEWIRE" ]; then

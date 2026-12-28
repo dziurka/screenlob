@@ -19,10 +19,6 @@ def scales(shell):
     return shell.js('Main.layoutManager.monitors.map((_m, i) => global.display.get_monitor_scale(i))')
 
 
-def monitors(shell):
-    return shell.js('Main.layoutManager.monitors.length')
-
-
 def test_start(shell):
     real.start_engine(shell)
 
@@ -64,18 +60,18 @@ def test_work(shell):
     wait_state(shell, 'casting', protocol='web', purpose='work')
     shell.see('Work')
     assert shell.js('T.tile()')[1] == 'Pretend TV'
-    assert monitors(shell) == 2
+    assert shell.monitors() == 2
 
 
 def test_pin_cancelled(shell):
     shell.pick('Work', 'AirPlay')
     shell.see('Enter the PIN', 15)
-    assert monitors(shell) == 2, 'the windows have to stay'
+    assert shell.monitors() == 2, 'the windows have to stay'
     shell.click('Cancel')
     wait_state(shell, 'casting', protocol='web', purpose='work')
     shell.see('Click to change')
     shell.see('Work')
-    assert monitors(shell) == 2
+    assert shell.monitors() == 2
 
 
 def test_airplay(shell):
@@ -85,7 +81,7 @@ def test_airplay(shell):
     wait_state(shell, 'casting', protocol='airplay', purpose='')
     shell.see('Manual: AirPlay')
     assert '"choice":"airplay"' in shell.connection('cast-1')
-    assert monitors(shell) == 2
+    assert shell.monitors() == 2
 
 
 def test_film(shell):
@@ -108,12 +104,11 @@ def test_work_again(shell):
     assert set(shell.js('T.states')) == {'casting'}, shell.js('T.states')
     shell.click('Stop Casting')
     wait_state(shell, 'stopped', reason='user')
-    shell.wait(lambda: monitors(shell) == 1, 'the extra desktop to go')
+    shell.wait(lambda: shell.monitors() == 1, 'the extra desktop to go')
 
 
 def test_log(shell):
-    complaints = shell.complaints()
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log()
 
 
 try:

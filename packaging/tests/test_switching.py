@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """One TV, two ways to reach it, changed in the settings between two casts."""
+import time
+
 import package
 from package import driver, wait_state
-from tvs import Tv
+from tvs import Tv, browser_profile
 
 PROFILE = package.HOME / 'browser'
 tv = Tv('Pretend TV', cast=True, airplay=True, takes_sound=False,
@@ -13,11 +15,11 @@ def choose(shell, protocol):
     package.connect_by(shell, protocol)
     # Our own app needs Google's library, and there is no internet here.
     shell.setting('use-dashcast', 'true')
-    driver.time.sleep(0.5)      # the running Shell has to notice
+    time.sleep(0.5)      # the running Shell has to notice
 
 
 def test_install(shell):
-    package.browser_profile(PROFILE)
+    browser_profile(PROFILE)
     package.install(shell)
     tv.switch_on()
 
@@ -52,7 +54,7 @@ def test_sound_refused(shell):
     shell.screenshot('1-sound-refused')
     assert package.chosen_output() != 'screenlob-output'
     shell.click('Sound: computer')
-    driver.time.sleep(1)
+    time.sleep(1)
     shell.see('The TV refused.')
 
 
@@ -67,8 +69,7 @@ def test_and_back(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints()
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log()
 
 
 try:

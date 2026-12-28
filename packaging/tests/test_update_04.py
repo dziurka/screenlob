@@ -1,9 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """From 0.4.0, which GNOME has in its memory, to the loader: one last login."""
-import os
-import subprocess
 import time
-from pathlib import Path
 
 import package
 from package import EXTENSION, HOME, driver, run, wait_state
@@ -13,10 +10,8 @@ tv = Tv('Pretend TV')
 
 
 def test_old_version(shell):
-    archive = Path(os.environ['ARCHIVE']).with_name('screenlob-0.4.0.tar.gz')
     folder = HOME / 'old'
-    folder.mkdir()
-    subprocess.run(['tar', '-xzf', archive, '-C', folder, '--strip-components=1'], check=True)
+    package.unpack(folder, '0.4.0')
     assert run(folder / 'install.sh').returncode == 0
     shell.start()
     shell.setting('position', 'left')
@@ -44,7 +39,7 @@ def test_update(shell):
 def test_after_login(shell):
     shell.kill()
     shell.start()
-    assert package.running(shell) == driver.build().name
+    assert shell.running_build() == driver.build().name
     assert shell.setting('position') == "'left'"
     shell.open_menu()
     shell.see('Remembered: Copy of the screen')
@@ -53,19 +48,18 @@ def test_after_login(shell):
 
 def test_next_update_without_login(shell):
     newer = HOME / 'newer'
-    subprocess.run(['cp', '-r', HOME / 'unpacked', newer], check=True)
+    package.unpack(newer)
     name = package.relabel(newer, '0.9.0')
     result = run(newer / 'install.sh')
     assert result.returncode == 0 and 'need to log out' in result.stdout, result
-    shell.wait(lambda: package.running(shell) == name, 'the new version', 15)
+    shell.wait(lambda: shell.running_build() == name, 'the new version', 15)
     shell.open_menu()
     shell.see('Remembered: Copy of the screen')
 
 
 def test_log(shell):
     # GNOME misses the folder that was replaced until the login.
-    complaints = shell.complaints(f'{driver.UUID}/stylesheet.css')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log(f'{driver.UUID}/stylesheet.css')
 
 
 try:

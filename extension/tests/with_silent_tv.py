@@ -56,8 +56,7 @@ def test_goes_on(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints()
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log()
 
 
 try:

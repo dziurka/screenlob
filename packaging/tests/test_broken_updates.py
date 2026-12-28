@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Several broken updates in a row: the build that works must stay within reach."""
+import os
+
 import package
 from package import EXTENSION, HOME, driver, run
 
@@ -22,7 +24,7 @@ def test_install(shell):
 
 
 def test_broken_updates(shell):
-    good = package.running(shell)
+    good = shell.running_build()
     for number in range(1, 5):
         folder = HOME / f'broken-{number}'
         package.unpack(folder)
@@ -30,7 +32,7 @@ def test_broken_updates(shell):
         assert run(folder / 'install.sh').returncode == 0
         shell.wait(lambda: f'Screenlob {name} does not start' in shell.log_path.read_text(),
                    'the update to fail')
-        shell.wait(lambda: package.running(shell) == good, 'the old build')
+        shell.wait(lambda: shell.running_build() == good, 'the old build')
         names = named()
         assert names[:2] == [name, good], names
         assert len(names) == len(set(names)) <= 3, names
@@ -38,23 +40,34 @@ def test_broken_updates(shell):
 
 
 def test_after_login(shell):
-    good = package.running(shell)
+    good = shell.running_build()
     shell.kill()
     shell.start()
-    assert package.running(shell) == good
+    assert shell.running_build() == good
 
 
 def test_same_build_again(shell):
     """The one that runs is named once, also when it is what gets installed."""
-    good = package.running(shell)
+    good = shell.running_build()
     assert run(HOME / 'unpacked/install.sh').returncode == 0
     names = named()
     assert names[0] == good and names.count(good) == 1, names
 
 
+def test_without_awk(shell):
+    """A missing program must not leave an empty list."""
+    good = shell.running_build()
+    helpers = HOME / 'no-awk'
+    helpers.mkdir()
+    (helpers / 'awk').write_text('#!/bin/sh\nexit 127\n')
+    (helpers / 'awk').chmod(0o755)
+    before = named()
+    result = run(HOME / 'unpacked/install.sh', env={**os.environ, 'PATH': f'{helpers}:{os.environ["PATH"]}'})
+    assert result.returncode == 0 and named()[0] == good and named() == before, named()
+
+
 def test_log(shell):
-    complaints = shell.complaints(*EXPECTED)
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log(*EXPECTED)
 
 
 driver.main(globals())

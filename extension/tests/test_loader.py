@@ -3,8 +3,7 @@
 import time
 
 import driver
-
-LIVING = {'device': 'living', 'mode': 'desktop', 'sound': 'tv', 'protocol': 'web'}
+from driver import LIVING
 
 
 def animations(shell, value):
@@ -92,8 +91,7 @@ def test_less_motion(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints('SetProtocol failed: ', 'SetPurpose failed: ')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log('SetProtocol failed: ', 'SetPurpose failed: ')
 
 
 driver.main(globals())

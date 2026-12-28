@@ -35,8 +35,7 @@ def test_leaves_when_idle(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints()
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log()
 
 
 driver.main(globals())

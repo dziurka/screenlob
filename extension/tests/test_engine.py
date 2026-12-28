@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The extension comes and goes, and so does the engine."""
 import driver
-
-CASTING = {'device': 'living', 'mode': 'desktop', 'sound': 'tv', 'protocol': 'web'}
+from driver import LIVING
 
 
 def test_missing(shell):
@@ -33,7 +32,7 @@ def test_idle_engine_may_leave(shell):
 
 def test_crash_while_casting(shell):
     shell.start_engine()
-    shell.set_state('casting', **CASTING)
+    shell.set_state('casting', **LIVING)
     assert shell.js('T.indicator()')
     shell.stop_engine()
     assert shell.js('T.indicator()') is None
@@ -45,7 +44,7 @@ def test_crash_while_casting(shell):
 
 def test_disable_and_enable(shell):
     shell.start_engine()
-    shell.set_state('casting', **CASTING)
+    shell.set_state('casting', **LIVING)
     items = 'T.qs.menu._grid.get_n_children()'
     before = shell.js(items)
     for _ in range(3):
@@ -61,7 +60,7 @@ def test_disable_and_enable(shell):
 def test_disable_with_open_menu(shell):
     for state, extra in (('casting', {}), ('needs_pin', {}),
                          ('reconnecting', {'deadline': 1}), ('idle', {})):
-        shell.set_state(state, **{**CASTING, **extra})
+        shell.set_state(state, **{**LIVING, **extra})
         shell.open_menu()
         shell.extension('disable')
         shell.extension('enable')
@@ -76,8 +75,7 @@ def test_disable_with_open_menu(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints('StartDiscovery failed: ')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log('StartDiscovery failed: ')
 
 
 driver.main(globals())

@@ -76,8 +76,7 @@ def test_and_back(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints()
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log()
 
 
 try:

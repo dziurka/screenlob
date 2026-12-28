@@ -78,7 +78,6 @@ def menu(shell):
     shell.screenshot('08-connection-failed')
     shell.set_state('casting', **LIVING)
     shell.setting('show-quality', 'true')
-    time.sleep(1.5)     # the running Shell has to notice
     shell.set_quality(fps=58, delay=45)
     shell.screenshot('09-mirror')
     shell.set_quality(fps=4)

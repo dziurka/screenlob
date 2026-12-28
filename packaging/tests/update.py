@@ -3,7 +3,6 @@
 
 The old archive is looked for next to the new one.
 """
-import os
 import subprocess
 import time
 from pathlib import Path
@@ -35,12 +34,9 @@ def old_state(shell):
 
 
 def tests(version):
-    archive = Path(os.environ['ARCHIVE']).with_name(f'screenlob-{version}.tar.gz')
-
     def test_old_version(shell):
         folder = HOME / 'old'
-        folder.mkdir()
-        subprocess.run(['tar', '-xzf', archive, '-C', folder, '--strip-components=1'], check=True)
+        package.unpack(folder, version)
         assert run(folder / 'install.sh').returncode == 0
         old_names(shell, True)
         shell.start()
@@ -87,8 +83,7 @@ def tests(version):
 
     def test_log(shell):
         # The User Themes extension misses the old folder until the next login.
-        complaints = shell.complaints(f'{OLD_UUID}/stylesheet.css')
-        assert not complaints, '\n'.join(complaints)
+        shell.check_log(f'{OLD_UUID}/stylesheet.css')
 
     try:
         driver.main({f.__name__: f for f in

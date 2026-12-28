@@ -6,12 +6,28 @@ separately from the sender, so that a shared misunderstanding is less likely.
 Prints one JSON line of measurements per second and can save the received video.
 Capture-to-arrival times are true only if the sender runs on the same computer.
 """
-import argparse, base64, collections, functools, hashlib, http.server, json, os, random, shlex, signal, socket, ssl
-import struct, subprocess, tempfile, threading, time
+import argparse
+import base64
+import collections
+import functools
+import hashlib
+import http.server
+import json
+import os
+import random
+import shlex
+import signal
+import socket
+import ssl
+import struct
+import subprocess
+import tempfile
+import threading
+import time
+
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 NTP_UNIX = 2208988800
-APP = "0F5096E8"
 
 
 def varint(n):
@@ -63,7 +79,7 @@ class Stream:
         self.rate = int(offer["timeBase"].split("/")[1])
         self.key, self.iv = bytes.fromhex(offer["aesKey"]), bytes.fromhex(offer["aesIvMask"])
         self.delay = offer["targetDelay"]
-        self.frames, self.done, self.next = {}, set(), 0
+        self.frames, self.next = {}, 0
         self.sr = None
         self.shown = []
         self.count = 0
@@ -78,6 +94,58 @@ class Stream:
         nonce = bytes(8) + struct.pack(">I", fid) + bytes(4)
         nonce = bytes(a ^ b for a, b in zip(nonce, self.iv))
         return Cipher(algorithms.AES(self.key), modes.CTR(nonce)).decryptor().update(data)
+
+    def take(self, data, now, decode_ms):
+        """Keeps one packet. Returns whether it was the last one that its frame needed."""
+        rtp, _, flags, fid8, pid, last, ref8 = struct.unpack(">IIBBHHB", data[4:19])
+        assert bool(data[1] & 0x80) == (pid == last), "bad marker"
+        payload = data[19:]
+        if flags & 0x3F:
+            kind, new_delay = struct.unpack(">HH", payload[:4])
+            assert flags & 0x3F == 1 and kind == 1 << 10 | 2, "unknown extension"
+            payload = payload[4:]
+            self.delay = new_delay
+        fid = self.next + ((fid8 - self.next) & 255)
+        if fid - self.next >= 128:
+            return False        # it is there already
+        frame = self.frames.setdefault(
+            fid, {"p": {}, "n": last + 1, "rtp": rtp, "key": flags >> 7, "ref": ref8})
+        was_whole = len(frame["p"]) == frame["n"]
+        frame["p"][pid] = payload
+        if was_whole or len(frame["p"]) < frame["n"]:
+            return False
+        if self.sr:
+            lag = (now - self.wall(rtp)) * 1000
+            self.arrival.append(lag)
+            late = max(0, round(lag + decode_ms - self.delay))
+            self.late += late > 0
+            self.shown.append((rtp, late))
+        return True
+
+    def decode(self):
+        """The frames that can be shown now, in their order."""
+        while (frame := self.frames.get(self.next)) and len(frame["p"]) == frame["n"]:
+            wanted = self.next if frame["key"] else self.next - 1
+            assert frame["ref"] == wanted & 255, "bad reference"
+            assert self.next or frame["key"], "stream starts without a key frame"
+            clear = self.decrypt(self.next, b"".join(frame["p"][i] for i in range(frame["n"])))
+            self.keys += frame["key"]
+            self.bytes += len(clear)
+            self.total += 1
+            del self.frames[self.next]
+            self.next += 1
+            yield clear
+
+    def measurements(self):
+        """Of the time since the last call."""
+        a = sorted(self.arrival)
+        told = {
+            "stream": self.kind, "frames": len(a), "keys": self.keys, "kbit": self.bytes // 125,
+            "arrival_ms_p50": round(a[len(a) // 2], 1) if a else None,
+            "arrival_ms_p99": round(a[len(a) * 99 // 100], 1) if a else None,
+            "late": self.late, "delay": self.delay, "total": self.total}
+        self.arrival, self.keys, self.bytes, self.late = [], 0, 0, 0
+        return told
 
     def feedback(self):
         cp = self.next - 1
@@ -123,87 +191,77 @@ class Stream:
         return struct.pack(">BBH", 0x80 | n, 201, len(rr) // 4) + rr + out + log
 
 
-def media(sock, streams, args, stop):
-    out = open(args.out, "wb") if args.out else None
-    sock.settimeout(0.02)
-    peer, last_fb, last_print = None, 0, time.time()
-    began = last_print
-    delayed = collections.deque()
-    while not stop.is_set():
+class Media:
+    """Takes the packets of the picture and the sound, and tells the sender what is missing."""
+
+    def __init__(self, sock, streams, args, stop):
+        self.sock, self.streams, self.args, self.stop = sock, streams, args, stop
+        self.out = open(args.out, "wb") if args.out else None
+        self.peer = None
+        self.began = time.time()
+        self.delayed = collections.deque()
+
+    def run(self):
+        last_feedback, last_print = 0, self.began
+        while not self.stop.is_set():
+            data = self.receive()
+            now = time.time()
+            if self.args.lag or self.args.spike:
+                data = self.delay(data, now)
+            if self.is_stalled(now):
+                continue
+            complete = bool(data) and not self.is_lost() and self.take(data, now)
+            if self.peer and (complete or now - last_feedback > 0.02):
+                last_feedback = now
+                for stream in self.streams:
+                    if not self.is_lost():
+                        self.sock.sendto(stream.feedback(), self.peer)
+            if now - last_print >= 1:
+                last_print = now
+                for stream in self.streams:
+                    print(json.dumps(stream.measurements()), flush=True)
+
+    def receive(self):
+        self.sock.settimeout(0.001 if self.delayed else 0.02)
         try:
-            sock.settimeout(0.001 if delayed else 0.02)
-            data, peer = sock.recvfrom(2048)
+            data, self.peer = self.sock.recvfrom(2048)
+            return data
         except socket.timeout:
-            data = b""
-        now = time.time()
-        if args.lag or args.spike:
-            if data:
-                spike = args.spike if now % 2 < 0.05 else 0
-                due = now + (args.lag + spike) / 1000
-                delayed.append((max(due, delayed[-1][0] if delayed else 0), data))
-            data = delayed.popleft()[1] if delayed and delayed[0][0] <= now else b""
-        complete = False
-        if args.stall_at and args.stall_at < now - began < args.stall_at + args.stall_for:
-            continue  # as if the Wi-Fi went away
-        if data and random.random() * 100 >= args.loss:
-            if data[1] == 200:
-                ssrc, sec, frac, rtp = struct.unpack(">IIII", data[4:20])
-                for s in streams:
-                    if s.tx == ssrc:
-                        mid = (sec & 0xFFFF) << 16 | frac >> 16
-                        s.sr = (sec - NTP_UNIX + frac / 2**32, rtp, mid, now)
-            else:
-                assert data[0] == 0x80, "bad RTP version"
-                rtp, ssrc, flags, fid8, pid, last, ref8 = struct.unpack(">IIBBHHB", data[4:19])
-                s = next(s for s in streams if s.tx == ssrc)
-                assert bool(data[1] & 0x80) == (pid == last), "bad marker"
-                payload = data[19:]
-                if flags & 0x3F:
-                    kind, new_delay = struct.unpack(">HH", payload[:4])
-                    assert flags & 0x3F == 1 and kind == 1 << 10 | 2, "unknown extension"
-                    payload = payload[4:]
-                    s.delay = new_delay
-                fid = s.next + ((fid8 - s.next) & 255)
-                if fid - s.next < 128:
-                    f = s.frames.setdefault(
-                        fid, {"p": {}, "n": last + 1, "rtp": rtp, "key": flags >> 7, "ref": ref8})
-                    whole = len(f["p"]) == f["n"]
-                    f["p"][pid] = payload
-                    if len(f["p"]) == f["n"] and not whole:
-                        complete = True
-                        if s.sr:
-                            lag = now - s.wall(rtp)
-                            s.arrival.append(lag * 1000)
-                            late = max(0, round(lag * 1000 + args.decode - s.delay))
-                            s.late += late > 0
-                            s.shown.append((rtp, late))
-                    while (f := s.frames.get(s.next)) and len(f["p"]) == f["n"]:
-                        want = s.next if f["key"] else s.next - 1
-                        assert f["ref"] == want & 255, "bad reference"
-                        assert s.next or f["key"], "stream starts without a key frame"
-                        clear = s.decrypt(s.next, b"".join(f["p"][i] for i in range(f["n"])))
-                        if s.kind == "video_source" and out:
-                            out.write(clear)
-                        s.keys += f["key"]
-                        s.bytes += len(clear)
-                        s.total += 1
-                        del s.frames[s.next]
-                        s.next += 1
-        if peer and (complete or now - last_fb > 0.02):
-            last_fb = now
-            for s in streams:
-                if random.random() * 100 >= args.loss:
-                    sock.sendto(s.feedback(), peer)
-        if now - last_print >= 1:
-            last_print = now
-            for s in streams:
-                a = sorted(s.arrival)
-                print(json.dumps({
-                    "stream": s.kind, "frames": len(a), "keys": s.keys, "kbit": s.bytes // 125,
-                    "arrival_ms_p50": round(a[len(a) // 2], 1) if a else None,
-                    "arrival_ms_p99": round(a[len(a) * 99 // 100], 1) if a else None,
-                    "late": s.late, "delay": s.delay, "total": s.total}), flush=True)
-                s.arrival, s.keys, s.bytes, s.late = [], 0, 0, 0
+            return b""
+
+    def delay(self, data, now):
+        """Holds packets back in their order. Returns the one that is due now, if any."""
+        if data:
+            spike = self.args.spike if now % 2 < 0.05 else 0
+            due = now + (self.args.lag + spike) / 1000
+            self.delayed.append((max(due, self.delayed[-1][0] if self.delayed else 0), data))
+        return self.delayed.popleft()[1] if self.delayed and self.delayed[0][0] <= now else b""
+
+    def is_stalled(self, now):
+        """As if the Wi-Fi went away."""
+        start = self.args.stall_at
+        return bool(start) and start < now - self.began < start + self.args.stall_for
+
+    def is_lost(self):
+        return random.random() * 100 < self.args.loss
+
+    def take(self, data, now):
+        """Returns whether a frame is complete now."""
+        if data[1] == 200:
+            ssrc, sec, frac, rtp = struct.unpack(">IIII", data[4:20])
+            for stream in self.streams:
+                if stream.tx == ssrc:
+                    middle = (sec & 0xFFFF) << 16 | frac >> 16
+                    stream.sr = (sec - NTP_UNIX + frac / 2**32, rtp, middle, now)
+            return False
+        assert data[0] == 0x80, "bad RTP version"
+        ssrc, = struct.unpack(">I", data[8:12])
+        stream = next(s for s in self.streams if s.tx == ssrc)
+        complete = stream.take(data, now, self.args.decode)
+        for clear in stream.decode():
+            if stream.kind == "video_source" and self.out:
+                self.out.write(clear)
+        return complete
 
 
 class Receiver:
@@ -324,98 +382,127 @@ class Receiver:
         self.pages.shutdown()
 
 
-def control(conn, args):
-    receiver = None
-    stop, workers, running, browser = threading.Event(), [], False, None
-    buf = b""
+class Control:
+    """The connection that a sender opens first. Serves one sender."""
 
-    def status(rid):
-        apps = [{"appId": running, "sessionId": "s1", "transportId": "t1"}] if running else []
-        return {"type": "RECEIVER_STATUS", "requestId": rid, "status": {"applications": apps}}
+    def __init__(self, conn, args):
+        self.conn, self.args = conn, args
+        self.running = None     # the ID of the app
+        self.receiver = self.browser = None
+        self.stop, self.workers = threading.Event(), []
 
-    conn.sendall(encode("transport-0", "*", "urn:x-cast:com.google.cast.tp.heartbeat", {"type": "PING"}))
-    try:
-        while True:
-            chunk = conn.recv(4096)
-            if not chunk:
-                break
+    def run(self):
+        self.send("transport-0", "*", "urn:x-cast:com.google.cast.tp.heartbeat", {"type": "PING"})
+        try:
+            for message in self.messages():
+                self.hear(message)
+        except (ConnectionError, ssl.SSLError) as e:
+            print("control: connection lost", e, flush=True)
+        self.stop.set()
+        if self.receiver:
+            self.receiver.close()
+        if self.browser:
+            os.killpg(self.browser.pid, signal.SIGTERM)
+        for worker in self.workers:
+            worker.join()
+
+    def send(self, src, dst, namespace, body):
+        self.conn.sendall(encode(src, dst, namespace, body))
+
+    def messages(self):
+        buf = b""
+        while chunk := self.conn.recv(4096):
             buf += chunk
             while len(buf) >= 4 and len(buf) >= 4 + (n := struct.unpack(">I", buf[:4])[0]):
-                m, buf = decode(buf[4:4 + n]), buf[4 + n:]
-                body = json.loads(m[6])
-                kind = body.get("type", "a page to open" if "url" in body else "?")
-                print("control:", kind, flush=True)
-                if receiver and m[3] == "t1":
-                    if kind == "CONNECT":
-                        receiver.connect(m[2])
-                    else:
-                        receiver.message(m[2], m[4], m[6])
-                    continue
+                message, buf = decode(buf[4:4 + n]), buf[4 + n:]
+                yield message
 
-                def reply(b, src=m[3], ns=m[4]):
-                    conn.sendall(encode(src, m[2], ns, b))
+    def hear(self, message):
+        sender, target, namespace, text = (message[i] for i in (2, 3, 4, 6))
+        body = json.loads(text)
+        kind = body.get("type", "a page to open" if "url" in body else "?")
+        print("control:", kind, flush=True)
+        if self.receiver and target == "t1":
+            if kind == "CONNECT":
+                self.receiver.connect(sender)
+            else:
+                self.receiver.message(sender, namespace, text)
+            return
 
-                rid = body.get("requestId")
-                if kind == "GET_APP_AVAILABILITY":
-                    reply({"responseType": kind, "requestId": rid,
-                           "availability": {a: "APP_UNAVAILABLE" if args.unoffered and a == args.receiver_id
-                                            else "APP_AVAILABLE" for a in body["appId"]}})
-                elif kind == "GET_STATUS":
-                    reply(status(rid))
-                elif kind == "LAUNCH":
-                    if args.refuse == "SILENCE":
-                        continue
-                    if args.refuse:
-                        reply({"type": "LAUNCH_ERROR", "requestId": rid, "reason": args.refuse})
-                        continue
-                    running = body["appId"]
-                    reply(status(rid))
-                    if running == args.receiver_id:
-                        receiver = Receiver(running, args.receiver, args.browser, lambda to, ns, b: (
-                            conn.sendall(encode("t1", to, ns, b))),
-                            starter="somebody-else" if args.taken else None, intruder=args.intruder, unnamed=args.unnamed)
-                        args.taken = False
-                elif kind == "STOP":
-                    running = False
-                    if receiver:
-                        receiver.close()
-                        receiver = None
-                    reply(status(rid))
-                elif "url" in body:
-                    # The new page takes the place of the app's own, which closes its connection.
-                    assert running == "84912283" and body["force"] is True, body
-                    reply({"type": "CLOSE"}, ns="urn:x-cast:com.google.cast.tp.connection")
-                    print("page:", body["url"], flush=True)
-                    if args.browser:
-                        browser = subprocess.Popen([*shlex.split(args.browser), body["url"]],
-                                                   start_new_session=True)
-                elif kind == "OFFER":
-                    offers = body["offer"]["supportedStreams"]
-                    chosen = [next((o for o in offers if o["type"] == t), None)
-                              for t in ("audio_source", "video_source")]
-                    streams = [Stream(o, o["ssrc"] + 1) for o in chosen if o]
-                    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                    udp.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 21)
-                    udp.bind(("127.0.0.1", 0))
-                    w, h = args.max_size.split("x")
-                    reply({"type": "ANSWER", "seqNum": body["seqNum"], "result": "ok", "answer": {
-                        "udpPort": udp.getsockname()[1],
-                        "sendIndexes": [o["index"] for o in chosen if o],
-                        "ssrcs": [s.rx for s in streams],
-                        "constraints": {"video": {"maxDimensions": {
-                            "width": int(w), "height": int(h), "frameRate": "60"}}}}})
-                    t = threading.Thread(target=media, args=(udp, streams, args, stop))
-                    t.start()
-                    workers.append(t)
-    except (ConnectionError, ssl.SSLError) as e:
-        print("control: connection lost", e, flush=True)
-    stop.set()
-    if receiver:
-        receiver.close()
-    if browser:
-        os.killpg(browser.pid, signal.SIGTERM)
-    for t in workers:
-        t.join()
+        def reply(answer, namespace=namespace):
+            self.send(target, sender, namespace, answer)
+
+        rid = body.get("requestId")
+        if kind == "GET_APP_AVAILABILITY":
+            reply({"responseType": kind, "requestId": rid,
+                   "availability": {app: self.availability(app) for app in body["appId"]}})
+        elif kind == "GET_STATUS":
+            reply(self.status(rid))
+        elif kind == "LAUNCH":
+            self.launch(body["appId"], rid, reply)
+        elif kind == "STOP":
+            self.running = None
+            if self.receiver:
+                self.receiver.close()
+                self.receiver = None
+            reply(self.status(rid))
+        elif "url" in body:
+            # The new page takes the place of the app's own, which closes its connection.
+            assert self.running == "84912283" and body["force"] is True, body
+            reply({"type": "CLOSE"}, "urn:x-cast:com.google.cast.tp.connection")
+            print("page:", body["url"], flush=True)
+            if self.args.browser:
+                self.browser = subprocess.Popen([*shlex.split(self.args.browser), body["url"]],
+                                                start_new_session=True)
+        elif kind == "OFFER":
+            reply({"type": "ANSWER", "seqNum": body["seqNum"], "result": "ok",
+                   "answer": self.answer(body["offer"]["supportedStreams"])})
+
+    def availability(self, app):
+        missing = self.args.unoffered and app == self.args.receiver_id
+        return "APP_UNAVAILABLE" if missing else "APP_AVAILABLE"
+
+    def status(self, rid):
+        apps = [{"appId": self.running, "sessionId": "s1", "transportId": "t1"}] if self.running else []
+        return {"type": "RECEIVER_STATUS", "requestId": rid, "status": {"applications": apps}}
+
+    def launch(self, app, rid, reply):
+        args = self.args
+        refuse = args.refuse if args.refuse_only in (None, app) else None
+        print("asked for", app, refuse or "", flush=True)
+        if refuse:
+            if refuse != "SILENCE":
+                reply({"type": "LAUNCH_ERROR", "requestId": rid, "reason": refuse})
+            return
+        self.running = app
+        reply(self.status(rid))
+        if app == args.receiver_id:
+            self.receiver = Receiver(
+                app, args.receiver, args.browser,
+                lambda to, namespace, body: self.send("t1", to, namespace, body),
+                starter="somebody-else" if args.taken else None,
+                intruder=args.intruder, unnamed=args.unnamed)
+            args.taken = False
+
+    def answer(self, offers):
+        """Takes the first stream of each kind, and starts to receive them."""
+        firsts = (next((o for o in offers if o["type"] == kind), None)
+                  for kind in ("audio_source", "video_source"))
+        chosen = [offer for offer in firsts if offer]
+        streams = [Stream(offer, offer["ssrc"] + 1) for offer in chosen]
+        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        udp.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 21)
+        udp.bind((self.args.address, 0))
+        worker = threading.Thread(target=Media(udp, streams, self.args, self.stop).run)
+        worker.start()
+        self.workers.append(worker)
+        width, height = self.args.max_size.split("x")
+        return {
+            "udpPort": udp.getsockname()[1],
+            "sendIndexes": [offer["index"] for offer in chosen],
+            "ssrcs": [stream.rx for stream in streams],
+            "constraints": {"video": {"maxDimensions": {
+                "width": int(width), "height": int(height), "frameRate": "60"}}}}
 
 
 @functools.cache
@@ -440,6 +527,7 @@ def main():
     p.add_argument("--intruder", action="store_true", help="somebody else tries to take over our page")
     p.add_argument("--unnamed", action="store_true", help="do not tell our page who started it")
     p.add_argument("--refuse", help="start no app, for this reason, such as NOT_FOUND, or SILENCE to say nothing")
+    p.add_argument("--refuse-only", metavar="ID", help="refuse only this app")
     p.add_argument("--unoffered", action="store_true", help="say that our receiver app is not available")
     p.add_argument("--again", action="store_true", help="take another sender after the first")
     p.add_argument("--loss", type=float, default=0, help="percent of packets to lose, each way")
@@ -456,7 +544,7 @@ def main():
     print("ready", flush=True)
     while True:
         conn, _ = server.accept()
-        control(ctx.wrap_socket(conn, server_side=True), args)
+        Control(ctx.wrap_socket(conn, server_side=True), args).run()
         if not args.again:
             break
 

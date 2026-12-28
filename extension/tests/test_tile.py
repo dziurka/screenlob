@@ -12,7 +12,6 @@ def remember(shell):
     shell.setting('remembered-tvs', "{'living': ('Living Room TV', 'desktop')}")
     shell.setting('last-cast', "{'id': <'living'>, 'name': <'Living Room TV'>, "
                   "'options': <{'mode': <'desktop'>, 'position': <'above'>, 'sound': <'tv'>}>}")
-    time.sleep(1.5)     # the running Shell has to notice
 
 
 def test_no_engine(shell):
@@ -87,7 +86,7 @@ def test_try_now_only_when_there(shell):
     assert len(shell.calls('Start')) == 1
     shell.hide_tvs()
     shell.js('T.ext._caster.engine.startDiscovery()')
-    time.sleep(1.5)
+    shell.wait(lambda: shell.js('T.ext._caster.engine.devices.some(d => d.id === "living")'), 'the TV')
     shell.click('Try Now')
     assert len(shell.calls('Start')) == 2
     shell.see('Stop Casting')
@@ -95,8 +94,7 @@ def test_try_now_only_when_there(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints('StartDiscovery failed: ')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log('StartDiscovery failed: ')
 
 
 driver.main(globals())

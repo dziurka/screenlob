@@ -1,10 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """TVs with fewer connections, older versions, and the app on the TV."""
-import time
-
 import driver
-
-LIVING = {'device': 'living', 'mode': 'desktop', 'sound': 'tv', 'protocol': 'web'}
+from driver import LIVING
 
 
 def test_start(shell):
@@ -92,7 +89,6 @@ def test_app_on_the_tv(shell):
     for receiver, text in texts.items():
         shell.setting('use-dashcast', str(receiver == 'dashcast').lower())
         shell.setting('cast-app-id', "'0123ABCD'" if receiver else "''")
-        time.sleep(1.5)     # the running Shell has to notice
         shell.set_state('stopped', reason='receiver_unavailable', **LIVING)
         shell.js('T.press_action("Connect Again")')
         shell.see('Stop Casting')
@@ -119,8 +115,7 @@ def test_old_engine(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints('SetProtocol failed: ', 'SetPurpose failed: ')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log('SetProtocol failed: ', 'SetPurpose failed: ')
 
 
 driver.main(globals())

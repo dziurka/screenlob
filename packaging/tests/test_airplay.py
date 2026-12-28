@@ -53,8 +53,7 @@ def test_remembers_pairing(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints('wrong_pin: ')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log('wrong_pin: ')
 
 
 try:

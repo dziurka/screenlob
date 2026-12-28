@@ -6,7 +6,7 @@ written separately from the host, so that a shared misunderstanding is less like
 Pairs, starts a stream, drops some packets on purpose, repairs what it can with the parity
 packets, saves the video, and prints JSON lines. Capture-to-arrival times are not known.
 """
-import argparse, collections, hashlib, json, os, random, re, socket, ssl, struct, tempfile, time
+import argparse, collections, hashlib, json, os, random, re, socket, ssl, struct, threading, time
 import datetime
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -85,7 +85,6 @@ def pair():
     aes = Cipher(algorithms.AES(hashlib.sha256(salt + o.pin.encode()).digest()[:16]), modes.ECB())
     enc = lambda d: aes.encryptor().update(d)
     dec = lambda d: aes.decryptor().update(d)
-    import threading
     def type_pin():
         time.sleep(1)
         with open(o.pin_to, "w") as f:

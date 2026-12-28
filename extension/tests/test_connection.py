@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Work, film, or a connection chosen by hand, during a cast."""
 import driver
-
-LIVING = {'device': 'living', 'mode': 'desktop', 'sound': 'tv', 'protocol': 'web'}
+from driver import LIVING
 
 
 def test_start(shell):
@@ -150,8 +149,7 @@ def test_choice_goes_away_with_the_cast(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints('SetProtocol failed: ', 'SetPurpose failed: ')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log('SetProtocol failed: ', 'SetPurpose failed: ')
 
 
 driver.main(globals())

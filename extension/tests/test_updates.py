@@ -7,12 +7,12 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import driver
+from driver import LIVING
 
 PAGE = 'https://github.com/dziurka/screenlob/'
 NEW = {'tag_name': 'v7.1.0', 'html_url': PAGE + 'releases/tag/v7.1.0'}
 SCRIPT = driver.DIR / '.local/lib/screenlob/update.sh'
 OFFER = 'Screenlob 7.1.0 is available'
-LIVING = {'device': 'living', 'mode': 'desktop', 'sound': 'tv', 'protocol': 'web'}
 
 asked = []
 answer = (200, NEW)
@@ -32,11 +32,6 @@ class GitHub(BaseHTTPRequestHandler):
 
 server = ThreadingHTTPServer(('127.0.0.1', 0), GitHub)
 threading.Thread(target=server.serve_forever, daemon=True).start()
-
-
-def told(shell):
-    return shell.js('''Main.messageTray.getSources().filter(s => s.title === 'Screenlob')
-        .flatMap(s => s.notifications.map(n => [n.title, n.body ?? '', n.actions.map(a => a.label)]))''')
 
 
 def ask_again(shell, code, body, forget=True):
@@ -64,7 +59,7 @@ def test_waits_after_login(shell):
 
 def test_offer(shell):
     ask_again(shell, 200, NEW)
-    assert told(shell) == [[OFFER, '', ['Update', 'What’s New']]], told(shell)
+    assert shell.notices() == [[OFFER, '', ['Update', 'What’s New']]], shell.notices()
     sent = asked[-1]
     assert sent['User-Agent'] == 'Screenlob'
     assert set(sent) <= {'Host', 'User-Agent', 'Accept-Encoding', 'Connection'}, sent
@@ -81,7 +76,7 @@ def test_once_a_day_and_once_a_version(shell):
     time.sleep(2)
     assert len(asked) == before, 'asked today already'
     ask_again(shell, 200, NEW, forget=False)
-    assert told(shell) == []
+    assert shell.notices() == []
 
 
 def test_nothing_to_offer(shell):
@@ -90,12 +85,12 @@ def test_nothing_to_offer(shell):
                        (200, {**NEW, 'tag_name': 'v0.3.0'}), (200, {**NEW, 'tag_name': 'v7.1.0-beta'}),
                        (200, {**NEW, 'tag_name': None})):
         ask_again(shell, code, body)
-        assert told(shell) == [], (code, body)
+        assert shell.notices() == [], (code, body)
 
 
 def test_numbers_not_letters(shell):
     ask_again(shell, 200, {**NEW, 'tag_name': 'v0.10.0', 'html_url': 'https://example.org/'})
-    assert told(shell)[0][0] == 'Screenlob 0.10.0 is available'
+    assert shell.notices()[0][0] == 'Screenlob 0.10.0 is available'
     shell.js('T.press_action("What’s New")')
     assert shell.js('T.opened').pop() == PAGE + 'releases/latest', 'only our own pages'
 
@@ -103,10 +98,10 @@ def test_numbers_not_letters(shell):
 def test_not_while_casting(shell):
     shell.set_state('casting', **LIVING)
     ask_again(shell, 200, NEW)
-    assert told(shell) == []
+    assert shell.notices() == []
     shell.set_state('stopped', reason='user')
-    shell.wait(lambda: told(shell), 'the offer')
-    assert told(shell)[0][0] == OFFER
+    shell.wait(lambda: shell.notices(), 'the offer')
+    assert shell.notices()[0][0] == OFFER
 
 
 def test_no_script(shell):
@@ -120,35 +115,38 @@ def script(text):
     SCRIPT.chmod(0o755)
 
 
+def script_that_installs(build):
+    script(f'echo {build} >"{driver.EXTENSION}/current.new"\n'
+           f'mv "{driver.EXTENSION}/current.new" "{driver.EXTENSION}/current"\n')
+
+
 def test_update_fails(shell):
     sentence = 'Something is missing: ' + 'a long explanation, ' * 12 + 'and its end.'
     script(f'echo "$#" >&2; echo out; echo "{sentence}" >&2; exit 3\n')
     ask_again(shell, 200, NEW)
     shell.js('T.press_action("Update")')
-    shell.wait(lambda: told(shell) and told(shell)[0][0] == 'Screenlob could not be updated', 'the news')
-    assert told(shell)[0][1] == sentence
+    shell.wait(lambda: shell.notices() and shell.notices()[0][0] == 'Screenlob could not be updated', 'the news')
+    assert shell.notices()[0][1] == sentence
 
 
 def test_update_that_does_not_start(shell):
     name = driver.add_build('7.1.0', lambda folder: (folder / 'extension.js').write_text('nonsense('))
-    script(f'echo {name} >"{driver.EXTENSION}/current.new"\n'
-           f'mv "{driver.EXTENSION}/current.new" "{driver.EXTENSION}/current"\n')
+    script_that_installs(name)
     old = driver.build().name
     ask_again(shell, 200, NEW)
     shell.js('T.press_action("Update")')
-    shell.wait(lambda: told(shell) and told(shell)[0][0] == 'Screenlob could not be updated', 'the news')
-    assert shell.js('T.loader._running.name') == old
+    shell.wait(lambda: shell.notices() and shell.notices()[0][0] == 'Screenlob could not be updated', 'the news')
+    assert shell.running_build() == old
     driver.choose_build(old)
 
 
 def test_update_works(shell):
     name = driver.add_build('7.1.0')
-    script(f'echo {name} >"{driver.EXTENSION}/current.new"\n'
-           f'mv "{driver.EXTENSION}/current.new" "{driver.EXTENSION}/current"\n')
+    script_that_installs(name)
     ask_again(shell, 200, NEW)
     shell.js('T.press_action("Update")')
-    shell.wait(lambda: told(shell) and told(shell)[0][0] == 'Screenlob is updated', 'the news')
-    assert told(shell)[0][1] == '' and shell.js('T.loader._running.name') == name
+    shell.wait(lambda: shell.notices() and shell.notices()[0][0] == 'Screenlob is updated', 'the news')
+    assert shell.notices()[0][1] == '' and shell.running_build() == name
     assert shell.setting('updating-from') == "''"
 
 
@@ -161,8 +159,7 @@ def test_switched_off(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints('does not start', 'SyntaxError')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log('does not start', 'SyntaxError')
 
 
 driver.main(globals())

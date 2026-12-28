@@ -17,6 +17,14 @@ ADDRESS = '10.99.0.1'
 CAST, AIRPLAY = 18009, 17000
 
 
+def browser_profile(folder):
+    folder.mkdir()
+    (folder / 'user.js').write_text(
+        'user_pref("media.peerconnection.ice.obfuscate_host_addresses", false);\n'
+        'user_pref("media.autoplay.default", 0);\n'
+        'user_pref("datareporting.policy.dataSubmissionEnabled", false);\n')
+
+
 def name(text):
     return b''.join(bytes([len(p)]) + p for p in text.encode().split(b'.')) + b'\0'
 
@@ -64,26 +72,13 @@ class Tv:
         self.running = []
 
     def cast(self):
-        # The one from the tools takes the live picture on 127.0.0.1 only.
-        code = (TOOLS / 'fake_tv.py').read_text()
-        code = code.replace('udp.bind(("127.0.0.1", 0))', 'udp.bind((args.address, 0))')
-        old = """if args.refuse:
-                        reply({"type": "LAUNCH_ERROR", "requestId": rid, "reason": args.refuse})"""
-        assert old in code
-        code = code.replace(old, f"""refuse = args.refuse
-                    if body["appId"] == {self.lacks_app!r}:
-                        refuse = "NOT_FOUND"
-                    print("asked for", body["appId"], refuse or "", flush=True)
-                    if refuse:
-                        if {self.says_nothing}:
-                            continue
-                        reply({{"type": "LAUNCH_ERROR", "requestId": rid, "reason": refuse}})""")
-        script = DIR / 'fake_tv.py'
-        script.write_text(code)
         # A real one is there again at once, also when only the purpose changes.
-        command = [sys.executable, script, '--address', ADDRESS, '--port', str(CAST), '--again']
+        command = [sys.executable, TOOLS / 'fake_tv.py', '--address', ADDRESS,
+                   '--port', str(CAST), '--again']
         if self.lacks_app:
-            command += ['--unoffered', '--receiver-id', self.lacks_app]
+            command += ['--unoffered', '--receiver-id', self.lacks_app,
+                        '--refuse', 'SILENCE' if self.says_nothing else 'NOT_FOUND',
+                        '--refuse-only', self.lacks_app]
         return command + (['--browser', self.browser] if self.browser else [])
 
     def airplay(self):

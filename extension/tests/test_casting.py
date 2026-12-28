@@ -186,8 +186,7 @@ def test_keyboard(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints('SetMode failed: ')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log('SetMode failed: ')
 
 
 driver.main(globals())

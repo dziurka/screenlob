@@ -19,10 +19,15 @@ UUID = 'screenlob@dziurka.github.io'
 SCHEMA = 'org.gnome.shell.extensions.screenlob'
 EXTENSION = DIR / '.local/share/gnome-shell/extensions' / UUID
 
+# A cast to the first TV of the fake engine.
+LIVING = {'device': 'living', 'mode': 'desktop', 'sound': 'tv', 'protocol': 'web'}
+
 numbers = itertools.count(1)
 
-# The hidden Shell has an empty system bus, and says so.
-NOT_OURS = ('Could not get a proxy for user', 'Using Wayland display name')
+# The hidden Shell has an empty system bus, and says so. The last one is from the
+# extension for tray icons that some systems come with.
+NOT_OURS = ('Could not get a proxy for user', 'Using Wayland display name',
+            "Looking for StatusNotifierItem's")
 
 # Helpers that live inside the hidden Shell.
 HELPERS = '''(async () => {
@@ -86,14 +91,14 @@ globalThis.T = {
         return true;
     },
     press_key(name) { return T.key(Clutter[`KEY_${name}`]); },
-    notifications() {
+    get _ours() {
         return Main.messageTray.getSources().filter(s => s.title === 'Screenlob')
-            .flatMap(s => s.notifications.map(n => n.body));
+            .flatMap(s => s.notifications);
     },
+    notifications() { return T._ours.map(n => n.body); },
+    notices() { return T._ours.map(n => [n.title, n.body ?? '', n.actions.map(a => a.label)]); },
     press_action(label) {
-        const actions = Main.messageTray.getSources().filter(s => s.title === 'Screenlob')
-            .flatMap(s => s.notifications.flatMap(n => n.actions));
-        const action = actions.find(a => a.label === label);
+        const action = T._ours.flatMap(n => n.actions).find(a => a.label === label);
         action?.activate();
         return !!action;
     },
@@ -149,12 +154,18 @@ class Shell:
         self.engine = None
         self.process = None
 
-    def start(self):
+    def launch(self):
+        """Starts the Shell, whatever becomes of the extension."""
         self.process = subprocess.Popen(
             ['gnome-shell', '--headless', '--unsafe-mode', '--wayland-display',
              'screenlob-test', '--virtual-monitor', '1280x900'],
             stdout=self.log_path.open('a'), stderr=subprocess.STDOUT)
-        self.wait(self.is_up, 'the Shell to start', 30)
+        self.wait(lambda: self._is_true('Main.layoutManager._startingUp === false'),
+                  'the Shell to start', 30)
+
+    def start(self):
+        self.launch()
+        self.wait(self.is_up, 'the extension', 30)
         self.js(HELPERS)
         # What the user's own processes would inherit when they are started on demand.
         self.bus.call_sync(
@@ -165,9 +176,12 @@ class Shell:
         time.sleep(0.5)
 
     def is_up(self):
+        return self._is_true(f'Main.extensionManager.lookup("{UUID}")?.state === 1')
+
+    def _is_true(self, code):
+        """Also while the Shell cannot answer yet."""
         try:
-            return self.js('Main.layoutManager._startingUp === false && '
-                           f'Main.extensionManager.lookup("{UUID}")?.state === 1')
+            return self.js(code)
         except GLib.Error:
             return False
 
@@ -221,6 +235,17 @@ class Shell:
 
     def casting(self):
         self.wait(lambda: self.js('T.ext._caster.state.state') == 'casting', 'the picture')
+
+    def running_build(self):
+        """Its name, and nothing before 0.5.0."""
+        return self.js('T.loader._running?.name ?? null')
+
+    def monitors(self):
+        return self.js('Main.layoutManager.monitors.length')
+
+    def notices(self):
+        """Our notifications: title, text and buttons of each."""
+        return self.js('T.notices()')
 
     def connection(self, tv):
         """What is remembered about reaching a TV, as JSON."""
@@ -341,8 +366,8 @@ class Shell:
         subprocess.run(['gnome-extensions', action, UUID], check=True)
         time.sleep(0.6)
 
-    def complaints(self, *expected):
-        """Lines of the log that are about us, or script errors of any kind."""
+    def check_log(self, *expected):
+        """There must be nothing about us in it, nor script errors of any kind."""
         bad = re.compile(r'screenlob|JS ERROR|CRITICAL|already disposed|'
                          r'St-WARNING|Clutter-WARNING', re.I)
         found, skipping = [], False
@@ -355,7 +380,7 @@ class Shell:
             # The folder of the test may have our name too.
             if not skipping and bad.search(line.replace(str(DIR), '')):
                 found.append(line)
-        return found
+        assert not found, '\n'.join(found)
 
 
 def preferences(*args):

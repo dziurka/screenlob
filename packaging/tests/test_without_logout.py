@@ -1,17 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The first installation in a running session, started with the line from install.sh."""
-import subprocess
-
 import package
 from package import HOME, driver, run
-from driver import GLib
-
-
-def up(shell):
-    try:
-        return shell.js('Main.layoutManager._startingUp === false')
-    except GLib.Error:
-        return False
 
 
 def line_of(result):
@@ -19,11 +9,7 @@ def line_of(result):
 
 
 def test_start_with_the_line(shell):
-    shell.process = subprocess.Popen(
-        ['gnome-shell', '--headless', '--unsafe-mode', '--wayland-display', 'screenlob-test',
-         '--virtual-monitor', '1280x900'],
-        stdout=shell.log_path.open('a'), stderr=subprocess.STDOUT)
-    shell.wait(lambda: up(shell), 'the Shell to start', 30)
+    shell.launch()
     package.unpack()
     result = run(HOME / 'unpacked/install.sh')
     assert result.returncode == 0 and 'To use it now, without logging out' in result.stdout, result
@@ -33,7 +19,7 @@ def test_start_with_the_line(shell):
         new Function('Main', 'Gio', 'global', %r)(Main, Gio, global);
         return true;
     })()""" % line_of(result))
-    shell.wait(lambda: shell.is_up(), 'the extension')
+    shell.wait(shell.is_up, 'the extension')
 
 
 def test_menu(shell):
@@ -52,8 +38,7 @@ def test_not_for_an_update(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints()
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log()
 
 
 driver.main(globals())

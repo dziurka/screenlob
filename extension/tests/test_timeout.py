@@ -17,8 +17,7 @@ def test_lost_for_good(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints('fake: ')
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log('fake: ')
 
 
 driver.main(globals())

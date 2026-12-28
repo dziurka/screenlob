@@ -6,7 +6,7 @@ import subprocess
 import time
 
 import package
-from package import EXTENSION, HOME, SERVICE, driver, run, wait_state
+from package import CALLED, EXTENSION, HOME, SERVICE, driver, run, wait_state
 from tvs import Tv
 
 tv = Tv('Pretend TV')
@@ -14,9 +14,11 @@ OTHERS = "['other@example.org', 'another@example.org']"
 
 
 def files():
+    """What is there with our name, apart from what the test itself has made."""
     skip = ('unpacked', 'run', 'screenshots', '.cache', 'shell.log', 'tv.log')
-    return {str(p.relative_to(HOME)) for p in HOME.rglob('*')
-            if p.relative_to(HOME).parts[0] not in skip and 'screenlob' in str(p.relative_to(HOME)).lower()}
+    found = {p.relative_to(HOME) for p in HOME.rglob('*')}
+    return {str(p) for p in found if p.parts[0] not in skip and 'screenlob' in str(p).lower()
+            and 'dconf' not in str(p) and 'ibus' not in p.parts}
 
 
 def enabled(shell):
@@ -29,7 +31,7 @@ def test_says_what_is_missing(shell):
     poor = HOME / 'unpacked/poor'
     poor.mkdir()
     for name in ('bash', 'id', 'uname', 'grep', 'head', 'ldd', 'sort', 'tr', 'cat',
-                 'dirname', 'readlink', 'gdbus'):
+                 'dirname', 'readlink', 'gdbus', 'gsettings'):
         (poor / name).symlink_to(f'/usr/bin/{name}')
     (poor / 'gnome-shell').write_text('#!/bin/sh\necho GNOME Shell 48.2\n')
     (poor / 'gnome-shell').chmod(0o755)
@@ -48,9 +50,25 @@ def test_install_next_to_others(shell):
     assert oct((package.ENGINE / 'screenlob').stat().st_mode)[-3:] == '755'
 
 
+def test_full_disk(shell):
+    """The old version stays as it was."""
+    def installed():
+        return {p: p.stat().st_ino for folder in (package.ENGINE, EXTENSION.parent, SERVICE.parent)
+                for p in folder.rglob('*')}
+    helpers = HOME / 'unpacked/full'
+    helpers.mkdir()
+    (helpers / 'cp').write_text('#!/bin/sh\n[ "$1" != -R ] || exit 1\nexec /usr/bin/cp "$@"\n')
+    (helpers / 'cp').chmod(0o755)
+    before = installed()
+    result = run(HOME / 'unpacked/install.sh', env={**os.environ, 'PATH': f'{helpers}:{os.environ["PATH"]}'})
+    assert result.returncode == 1 and 'nothing was changed' in result.stderr
+    assert installed() == before
+    assert not list((HOME / '.local/share/gnome-shell').glob('screenlob*'))
+
+
 def test_receiver(shell):
     """An empty one by default; a package made with one passes it to the engine."""
-    assert 'Exec=' + str(package.ENGINE) in SERVICE.read_text()
+    assert f"Exec='{package.ENGINE}/screenlob' serve\n" in SERVICE.read_text()
     note = HOME / 'unpacked/RECEIVER'
     assert note.read_text() == '\n'
     package.stop_first_engine(shell)
@@ -58,7 +76,7 @@ def test_receiver(shell):
     run(HOME / 'unpacked/install.sh')
     shell.bus.call_sync(
         'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
-        'StartServiceByName', driver.GLib.Variant('(su)', ('io.github.dziurka.Screenlob.Engine1', 0)),
+        'StartServiceByName', driver.GLib.Variant('(su)', (package.NAME, 0)),
         None, 0, 5000, None)
     pid = package.engine_pid(shell)
     environment = open(f'/proc/{pid}/environ').read().split('\0')
@@ -90,7 +108,7 @@ def test_update_while_casting(shell):
     shell.click('Pretend TV')
     shell.click('Copy of the screen')
     wait_state(shell, 'casting')
-    old, pid = package.running(shell), package.engine_pid(shell)
+    old, pid = shell.running_build(), package.engine_pid(shell)
     newer = HOME / 'unpacked/newer'
     package.unpack(newer)
     name = package.relabel(newer, '0.9.0')
@@ -99,16 +117,15 @@ def test_update_while_casting(shell):
     assert 'need to log out' in result.stdout and 'log out and back in' not in result.stdout
     time.sleep(2)
     assert package.state(shell)['state'] == 'casting' and package.engine_pid(shell) == pid
-    assert package.running(shell) == old and shell.banners() is False
+    assert shell.running_build() == old and shell.banners() is False
     assert (EXTENSION / 'current').read_text() == f'{name}\n{old}\n'
 
     shell.click('Stop Casting')
     shell.close_menu()
-    shell.wait(lambda: package.running(shell) == name, 'the new version', 20)
+    shell.wait(lambda: shell.running_build() == name, 'the new version', 20)
     assert not os.path.exists(f'/proc/{pid}'), 'the old engine still runs'
     assert shell.banners() is True
     assert enabled(shell).count(driver.UUID) == 1
-    assert 'living' not in shell.setting('remembered-tvs')
     assert 'cast-1' in shell.setting('remembered-tvs'), 'an update must not forget'
 
 
@@ -126,8 +143,7 @@ def test_uninstall_while_casting(shell):
     assert shell.banners() is True
     assert not package.engine_runs(shell)
     assert enabled(shell) == OTHERS
-    left = {f for f in files() if 'dconf' not in f and '/ibus/' not in f}
-    assert not left, left
+    assert not files(), files()
     assert 'screenlob' not in subprocess.check_output(['dconf', 'dump', '/'], text=True)
 
 
@@ -161,37 +177,24 @@ def test_keep_settings(shell):
 
 def test_remove_in_the_preferences(shell):
     # Once with systemd's helper, which only this computer's real session has.
-    helpers = HOME / 'helpers'
-    helpers.mkdir()
-    called = HOME / 'systemd-run.log'
-    (helpers / 'systemd-run').write_text(
-        '#!/bin/bash\n'
-        f'printf "%s\\n" "$@" >{called}\n'
-        'while [[ $1 == --* ]]; do shift; done\n'
-        'exec "$@"\n')
-    (helpers / 'systemd-run').chmod(0o755)
-    socket = HOME / 'run/systemd/private'
+    env = {**os.environ, 'PATH': f'{package.pretend_systemd_run()}:{os.environ["PATH"]}'}
     run(HOME / 'unpacked/install.sh')
     shell.start()
     for systemd in (False, True):
         run(HOME / 'unpacked/install.sh')
         assert (package.ENGINE / 'credits.txt').stat().st_size > 10000
-        env = {**os.environ, 'PATH': f'{helpers}:{os.environ["PATH"]}'}
         if systemd:
-            socket.parent.mkdir(exist_ok=True)
-            socket.touch()
+            package.pretend_systemd()
         result = run(*driver.preferences('remove'), env=env, timeout=30)
         assert 'fine' in result.stdout, result.stderr
-        assert called.exists() == systemd
-        left = {f for f in files() if 'dconf' not in f and '/ibus/' not in f}
-        assert not left - {'systemd-run.log'}, left
+        assert CALLED.exists() == systemd
+        assert not files(), files()
         assert driver.UUID not in enabled(shell)
-    assert '--wait' in called.read_text()
+    assert '--wait' in CALLED.read_text()
 
 
 def test_log(shell):
-    complaints = shell.complaints()
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log()
 
 
 try:

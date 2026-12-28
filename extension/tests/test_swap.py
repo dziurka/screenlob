@@ -4,18 +4,13 @@ import shutil
 import time
 
 import driver
-from driver import EXTENSION, add_build, build, choose_build
+from driver import EXTENSION, LIVING, add_build, build, choose_build
 
-LIVING = {'device': 'living', 'mode': 'desktop', 'sound': 'tv', 'protocol': 'web'}
 first = build().name
 
 
-def running(shell):
-    return shell.js('T.loader._running?.name ?? null')
-
-
 def wait_for(shell, name, seconds=5):
-    shell.wait(lambda: running(shell) == name and shell.js('!!T.ext._opened'), name, seconds)
+    shell.wait(lambda: shell.running_build() == name and shell.js('!!T.ext._opened'), name, seconds)
     shell.wait(lambda: (EXTENSION / 'running').read_text() == f'{name}\n', 'the note')
 
 
@@ -65,10 +60,10 @@ def test_swap(shell):
 
 
 def test_waits_for_the_menu(shell):
-    now = running(shell)
+    now = shell.running_build()
     choose_build(first, now)
     time.sleep(2)
-    assert running(shell) == now and shell.js('T.ext._tile.menu.isOpen')
+    assert shell.running_build() == now and shell.js('T.ext._tile.menu.isOpen')
     shell.close_menu()
     wait_for(shell, first)
     assert shell.js('T.ext._tile.title') == 'Cast'
@@ -82,19 +77,19 @@ def test_waits_for_the_cast(shell):
         shell.wait(lambda: shell.js('T.ext._caster.active'), state)
         choose_build(name, first)
         time.sleep(1.5)
-        assert running(shell) == first, state
+        assert shell.running_build() == first, state
         assert shell.engine.poll() is None, 'the engine goes on'
 
     # The screen is locked and unlocked.
     shell.extension('disable')
-    assert running(shell) is None and shell.engine.poll() is None
+    assert shell.running_build() is None and shell.engine.poll() is None
     shell.extension('enable')
     time.sleep(1.5)
-    assert running(shell) == first, 'still the same during the cast'
+    assert shell.running_build() == first, 'still the same during the cast'
 
     shell.set_state('failed', reason='tv_lost')
     time.sleep(3)
-    assert running(shell) == first and shell.js('T.notifications()'), 'time to read'
+    assert shell.running_build() == first and shell.js('T.notifications()'), 'time to read'
     wait_for(shell, name, 12)
     assert shell.engine.wait(5) is not None
     assert traces(shell) == before, traces(shell)
@@ -121,7 +116,7 @@ def test_quick_changes(shell):
         time.sleep(0.1)
     wait_for(shell, names[-1])
     time.sleep(1)
-    assert running(shell) == names[-1] and traces(shell) == before
+    assert shell.running_build() == names[-1] and traces(shell) == before
 
 
 def test_removed_and_installed_again(shell):
@@ -129,7 +124,7 @@ def test_removed_and_installed_again(shell):
     copy = driver.DIR / 'copy'
     EXTENSION.rename(copy)
     time.sleep(0.5)
-    assert running(shell) is None and traces(shell)[:3] == [0, 0, 0]
+    assert shell.running_build() is None and traces(shell)[:3] == [0, 0, 0]
     EXTENSION.mkdir()
     for name in ('extension.js', 'prefs.js', 'metadata.json'):
         shutil.copy(copy / name, EXTENSION)
@@ -141,8 +136,7 @@ def test_removed_and_installed_again(shell):
 
 
 def test_log(shell):
-    complaints = shell.complaints()
-    assert not complaints, '\n'.join(complaints)
+    shell.check_log()
 
 
 driver.main(globals())
