@@ -26,11 +26,9 @@ With DashCast, the engine answers only the address of the TV, only while casting
 
 ## Hosting
 
-Any HTTPS server that can serve three static files. While the app is not published, Google allows plain HTTP and an address inside the home network too.
+Any HTTPS server that can serve three static files. Ours is at `https://dziurka.github.io/screenlob/receiver/`.
 
-GitHub Pages works from a public repository on a free account. With Pages set to the root of the main branch, the page is at `https://dziurka.github.io/screenlob/receiver/`, which is the address to register.
-
-Google's rules ask for a few things that the page does (terms 3.4.1, 3.4.4, 3.4.7, 3.4.10):
+What the page does on the TV:
 
 - It shows the screen of the computer that started it. It opens no address, has no way to play a file, and its security policy allows no frames and no scripts but its own and Google's.
 - The name dims after 5 seconds and moves every 10. The picture moves by a pixel once a minute.
@@ -38,5 +36,7 @@ Google's rules ask for a few things that the page does (terms 3.4.1, 3.4.4, 3.4.
 - It keeps nothing on the TV and writes nothing to the console.
 
 If the page is down, no TV can start it, for anybody. A cast that already runs goes on. The engine gives up after 20 seconds and tries AirPlay, then plain Cast.
+
+If the TV cannot start the app, because the ID is wrong, the app is gone, or the TV is not registered while the app is not published, casting over the page ends with the reason `receiver_unavailable`. The automatic choice goes on to AirPlay and plain Cast. The engine asks the TV to start the app even if the TV says that it is not available, and writes both answers to its log.
 
 Everybody gets the same page whatever engine they have, so it must keep working with old engines. `VERSION` in `receiver.js` and `src/page.rs` goes up only when that is impossible.

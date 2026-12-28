@@ -70,10 +70,11 @@ mod tests {
 
     #[test]
     fn only_ways_to_everywhere_count() {
+        // 192.0.2.1 and 198.51.100.0, the last byte first.
         let table = "Iface\tDestination\tGateway\tFlags\n\
-                     wlo1\t00000000\tFA03A8C0\t0003\n\
-                     docker0\t000011AC\t00000000\t0001\n";
-        assert_eq!(default_routes(table), "wlo1 FA03A8C0");
+                     eth0\t00000000\t010200C0\t0003\n\
+                     eth1\t006433C6\t00000000\t0001\n";
+        assert_eq!(default_routes(table), "eth0 010200C0");
         assert_eq!(default_routes(""), "");
     }
 }
