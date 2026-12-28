@@ -66,19 +66,33 @@ document.addEventListener('visibilitychange', function () {
   askToStayOn()
 })
 
-// The wake lock did not keep the screensaver of a Samsung S90F away. This is another way to be
-// tried, and it happens only if the engine asks for it: Google's own player plays a silent film
-// of ours below the picture, over and over, so that something plays that the TV knows about.
+// The wake lock did not keep the screensaver of a Samsung S90F away, but a film that plays did.
+// So, if the engine asks for it, a silent film of ours plays below the picture, over and over.
 // `quiet.mp4` is 10 minutes of slowly changing dark grey, made for this with ffmpeg.
+//
+// Two ways are being tried. In one the browser plays it, and nobody else learns of it. In the
+// other it is Google's own player, which tells the TV and everybody on the network.
 var film
-function playAlong() {
+function playAlong(withGoogle) {
   if (film) return
   film = document.createElement('video')
   film.loop = true
   film.style.cssText = 'left:40vw;top:40vh;width:20vw;height:20vh;z-index:-1'
   document.body.appendChild(film)
-  var player = context.getPlayerManager(), messages = cast.framework.messages
-  var address = new URL('quiet.mp4', location.href).href
+  var address = new URL('quiet.mp4', location.href).href, player = context.getPlayerManager()
+  if (withGoogle) {
+    playWithGoogle(player, address)
+  } else {
+    film.src = address
+    film.play().then(function () { awake('film') }, noFilm)
+  }
+  setInterval(function () {
+    awake({ player: player.getPlayerState(), film: Math.round(film.currentTime), paused: film.paused })
+  }, 30000)
+}
+function noFilm(e) { awake('no film: ' + (e && (e.message || e.reason || e.type))) }
+function playWithGoogle(player, address) {
+  var messages = cast.framework.messages
   function ours() {
     var media = new messages.MediaInformation()
     media.contentId = media.contentUrl = address
@@ -92,9 +106,7 @@ function playAlong() {
   // Google's player listens to anybody on the network. So whatever it is told to play becomes
   // our film, everything else that could start something is turned away, and it may open no
   // other address. `index.html` forbids the browser to open media from elsewhere, too.
-  player.setMessageInterceptor(messages.MessageType.LOAD, function () {
-    return ours()
-  })
+  player.setMessageInterceptor(messages.MessageType.LOAD, function () { return ours() })
   ;['PRELOAD', 'QUEUE_LOAD', 'QUEUE_INSERT', 'QUEUE_UPDATE', 'LOAD_BY_ENTITY', 'RESUME_SESSION'].forEach(function (name) {
     var type = messages.MessageType[name]
     if (type) player.setMessageInterceptor(type, function () { return null })
@@ -104,12 +116,7 @@ function playAlong() {
     return media.contentId === address && media.contentUrl === address ? config : null
   })
   player.setMediaElement(film)
-  player.load(ours()).then(function () { awake('film') }, function (e) {
-    awake('no film: ' + (e && (e.message || e.reason || e.type)))
-  })
-  setInterval(function () {
-    awake({ player: player.getPlayerState(), film: Math.round(film.currentTime), paused: film.paused })
-  }, 30000)
+  player.load(ours()).then(function () { awake('film') }, noFilm)
 }
 
 // While nobody uses the computer, it asks for the screensaver. Whatever goes wrong, the picture
@@ -223,7 +230,8 @@ context.addCustomMessageListener(CHANNEL, function (event) {
   }
   if (event.senderId !== sender) return
   if (message.type === 'screensaver') return rest(message.on === true)
-  if (message.type === 'awake' && message.way === 'film') return playAlong()
+  if (message.type === 'awake' && message.way === 'film') return playAlong(true)
+  if (message.type === 'awake' && message.way === 'plain') return playAlong(false)
   if (!waiting || message.id !== waiting.id) return
   if (message.type === 'answer') waiting.resolve(message.description)
   if (message.type === 'refused') waiting.reject(new Error(message.why))

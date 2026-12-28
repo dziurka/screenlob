@@ -99,17 +99,28 @@ function play(link) {
 // Asks the computer for fewer pictures while they are shown later and later. A browser does
 // not skip those, since the next ones build on them, so it could only get further behind.
 // Says nothing while all is well: every request takes time from a slow TV.
-var best = Infinity, asked = 0
+//
+// `best` is how long it takes when all is well: the lowest middle value of a few pictures in a
+// row. A single one is not enough, since browsers get one wrong now and then. A Samsung S90F
+// must have had one on the screen before it was there, and then took all others for late, for
+// minutes. `best` rises by 1 ms a second, in case the path itself got slower.
+var best = Infinity, asked = 0, recent = [], judged = 0
 function late(link, took) {
-  // Let the best rise slowly, in case the path itself got slower.
-  best = Math.min(took, best + .02)
-  if (took < best + 100 || performance.now() - asked < 200) return
-  asked = performance.now()
+  var now = performance.now()
+  recent.push(took)
+  if (recent.length > 9) recent.shift()
+  if (recent.length < 9) return
+  var middle = recent.slice().sort(function (a, b) { return a - b })[4]
+  best = Math.min(middle, best + (now - judged) / 1000)
+  judged = now
+  if (took < best + 100 || now - asked < 200) return
+  asked = now
   link.late()
 }
 
 // Something of the TV's own may lie over the page, such as its menu or its screensaver. The
 // browser then draws the page late or not at all, which says nothing about our connection.
+// Not every TV lets the page notice: a Samsung S90F did not when its screensaver came.
 var drawAsked = 0, drawn = 0
 function covered() {
   if (document.visibilityState !== 'visible') return true
@@ -127,6 +138,8 @@ function measure(link, pc) {
   // Gaps are times between pictures on the screen that make motion look rough. A still
   // screen is repeated every 100 ms, which does not count.
   var shown = [], gaps = [], last = 0
+  best = Infinity
+  recent = []
   if (video.requestVideoFrameCallback) {
     var seen = function (now, frame) {
       if (pc !== current) return
