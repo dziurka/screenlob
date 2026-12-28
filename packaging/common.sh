@@ -69,8 +69,9 @@ builds_in() { # EXTENSION FOLDER [FILE]: the builds that FILE names and that are
     local build file=$1/${2:-current}
     [ -f "$file" ] || return 0
     while read -r build; do
-        [[ $build =~ $BUILD_NAME ]] && [ -d "$1/v/$build" ] || continue
-        printf '%s\n' "$build"
+        if [[ $build =~ $BUILD_NAME ]] && [ -d "$1/v/$build" ]; then
+            printf '%s\n' "$build"
+        fi
     done <"$file"
 }
 

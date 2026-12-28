@@ -4,7 +4,7 @@
 #
 #   packaging/build.sh ENGINE [FOLDER]     ENGINE is the release build
 #
-# RECEIVER=ID uses our own Cast receiver on the TV. Without it, DashCast.
+# RECEIVER=ID uses another Cast receiver on the TV than the one the engine knows.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 engine=$(readlink -f "$1")
@@ -20,7 +20,7 @@ rm -rf "${out:?}/$name"
 mkdir -p "$out/$name"
 
 "$root/extension/tools/build.sh" >/dev/null
-cp -r "$root/extension/build/extension" "$out/$name/"
+cp -R "$root/extension/build/extension" "$out/$name/"
 strip --strip-debug -o "$out/$name/screenlob" "$engine"
 cp "$root"/packaging/{install.sh,update.sh,uninstall.sh,common.sh,README.txt} "$root"/LICENSE* "$out/$name/"
 receiver=${RECEIVER-}

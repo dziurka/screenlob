@@ -252,25 +252,27 @@ END
 # The running GNOME may be using these files, and the loader in it swaps to the
 # new build as soon as "current" names it. So: everything by renaming, and that last.
 copy_extension() {
-    local old file
+    local file
     # Versions before 0.5.0 had no builds. Nothing of theirs is needed.
     [ -f "$EXTENSION_DIR/current" ] || rm -rf "${EXTENSION_DIR:?}"
     mkdir -p "$EXTENSION_DIR/v"
-    # The one that runs comes before the others: after several updates that did not
-    # work, it is the only one known to be good.
-    old=$( (builds_in "$EXTENSION_DIR" running; builds_in "$EXTENSION_DIR" current) |
-        grep -vxF "$build" | awk '!seen[$0]++' || true)
 
     if [ ! -d "$EXTENSION_DIR/v/$build" ]; then
         rm -rf "${EXTENSION_DIR:?}/v/.new"
-        cp -r "$here/extension/v/$build" "$EXTENSION_DIR/v/.new"
+        cp -R "$here/extension/v/$build" "$EXTENSION_DIR/v/.new"
         mv -T "$EXTENSION_DIR/v/.new" "$EXTENSION_DIR/v/$build"
     fi
     for file in metadata.json extension.js prefs.js; do
         cp "$here/extension/$file" "$EXTENSION_DIR/$file.new"
         mv -f "$EXTENSION_DIR/$file.new" "$EXTENSION_DIR/$file"
     done
-    printf '%s\n' "$build" $old | head -n 3 >"$EXTENSION_DIR/current.new"
+    # The one that runs comes before the others: after several updates that did not
+    # work, it is the only one known to be good.
+    {
+        printf '%s\n' "$build"
+        builds_in "$EXTENSION_DIR" running
+        builds_in "$EXTENSION_DIR"
+    } | awk '!seen[$0]++' | head -n 3 >"$EXTENSION_DIR/current.new"
     mv -f "$EXTENSION_DIR/current.new" "$EXTENSION_DIR/current"
     remove_unused_builds
 }

@@ -8,7 +8,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 export ARCHIVE BARE=1 PIPEWIRE=1 BACKEND=dconf PYTHONDONTWRITEBYTECODE=1
 ARCHIVE=$(readlink -f "$1")
 out=${2:-$(mktemp -d)}
-shift 2
+shift $(($# < 2 ? $# : 2))
 [ $# -gt 0 ] || set -- $(cd "$root/packaging/tests" && ls test_*.py)
 
 declare -A jobs
