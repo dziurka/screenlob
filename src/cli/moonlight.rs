@@ -75,7 +75,7 @@ pub fn run(args: &Args) -> Result<()> {
                     Some(capture) => capture,
                     None => Capture::open(&args.source, false)?,
                 };
-                let pipeline = Pipeline::start(capture, &settings, false, video.clone())?;
+                let pipeline = Pipeline::start(capture, &settings, video.clone())?;
                 stream = Some((pipeline, video));
             }
             Some(Event::Stop) => {

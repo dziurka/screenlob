@@ -10,7 +10,7 @@ use super::{End, find, spread};
 use crate::capture::{Capture, Source};
 use crate::cast::{Connection, Offer, Receiver};
 use crate::delay::DelayControl;
-use crate::media::{self, Codec, FrameSink, Kind, Pipeline, VideoSettings};
+use crate::media::{self, Codec, FrameSink, Kind, Pipeline, Sound, VideoSettings};
 use crate::rate::RateControl;
 use crate::size;
 use crate::sync::stop_flag;
@@ -106,7 +106,8 @@ pub fn run(args: &Args) -> Result<()> {
         max_kbps
     );
     let sink: Arc<dyn FrameSink> = transport.clone();
-    let pipeline = Pipeline::start(capture, &settings, agreed.audio, sink)?;
+    let pipeline = Pipeline::start(capture, &settings, sink.clone())?;
+    let _sound = agreed.audio.then(|| Sound::start(sink));
 
     let end = End::new(stop, args.duration);
     let mut rate = RateControl::new(max_kbps);

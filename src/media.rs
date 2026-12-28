@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use gstreamer as gst;
@@ -17,6 +18,7 @@ use tracing::{debug, info, warn};
 
 use crate::capture::Capture;
 use crate::sound::{OUTPUT, Speaker};
+use crate::sync::in_time;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -239,38 +241,77 @@ pub struct Pipeline {
     /// Keeps the screen capture session open.
     _capture: Arc<Capture>,
     skipped: Arc<AtomicU64>,
-    sink: Arc<dyn FrameSink>,
-    sound: Option<Sound>,
 }
 
-/// Records what the computer plays while it exists.
-struct Sound {
-    pipeline: gst::Pipeline,
-    format: SoundFormat,
-    /// Dropped after recording has ended.
+/// Takes the sound of this computer to the TV while it exists. Not tied to a [`Pipeline`], as
+/// music players stop when their output goes away.
+pub struct Sound {
+    /// Dropped before the output that it records.
+    recording: Recording,
     _speaker: Speaker,
 }
 
 impl Sound {
+    /// Returns None if the sound has to stay on this computer. A silent picture is better
+    /// than none.
+    pub fn start(sink: Arc<dyn FrameSink>) -> Option<Self> {
+        let start = || {
+            let speaker = Speaker::start()?;
+            anyhow::Ok(Self {
+                recording: Recording::start(sink)?,
+                _speaker: speaker,
+            })
+        };
+        start()
+            .inspect_err(|e| warn!("the sound stays on this computer: {e:#}"))
+            .ok()
+    }
+
+    /// The same for another TV, which may want another format.
+    pub fn go_on(mut self, sink: Arc<dyn FrameSink>) -> Option<Self> {
+        if sink.sound_format() != self.recording.format || self.recording.has_failed() {
+            self.recording = Recording::start(sink)
+                .inspect_err(|e| warn!("the sound goes back to this computer: {e:#}"))
+                .ok()?;
+        }
+        Some(self)
+    }
+}
+
+struct Recording {
+    pipeline: gst::Pipeline,
+    format: SoundFormat,
+}
+
+impl Recording {
     fn start(sink: Arc<dyn FrameSink>) -> Result<Self> {
-        let speaker = Speaker::start()?;
         let format = sink.sound_format();
         let pipeline = parse(&audio_branch(format))?;
-        let this = Self {
-            pipeline,
-            format,
-            _speaker: speaker,
-        };
+        let this = Self { pipeline, format };
         deliver(&this.pipeline, "audio", Some(format), sink)?;
         this.pipeline.set_state(gst::State::Playing)?;
         Ok(this)
     }
+
+    /// For example because the sound server was restarted.
+    fn has_failed(&self) -> bool {
+        self.pipeline
+            .bus()
+            .is_some_and(|b| b.pop_filtered(&[gst::MessageType::Error]).is_some())
+    }
 }
 
-impl Drop for Sound {
+impl Drop for Recording {
     fn drop(&mut self) {
         debug!("ending the sound");
-        let _ = self.pipeline.set_state(gst::State::Null);
+        let pipeline = self.pipeline.clone();
+        // Casting goes on meanwhile, so this must not hang.
+        let ended = in_time(Duration::from_secs(2), move || {
+            let _ = pipeline.set_state(gst::State::Null);
+        });
+        if !ended {
+            warn!("the sound does not end");
+        }
     }
 }
 
@@ -287,7 +328,6 @@ impl Pipeline {
     pub fn start(
         capture: impl Into<Arc<Capture>>,
         video: &VideoSettings,
-        audio: bool,
         sink: Arc<dyn FrameSink>,
     ) -> Result<Self> {
         info!(encoder = video.encoder.element, "encoding");
@@ -318,11 +358,9 @@ impl Pipeline {
         if capture.is_window() {
             follow_window(&pipeline, (video.width, video.height))?;
         }
-        deliver(&pipeline, "video", None, sink.clone())?;
-        let mut this = Self {
+        deliver(&pipeline, "video", None, sink)?;
+        let this = Self {
             pipeline,
-            sink,
-            sound: None,
             encoder,
             _capture: capture,
             skipped,
@@ -331,28 +369,7 @@ impl Pipeline {
             this.check()?;
             bail!("the video pipeline did not start");
         }
-        this.set_sound(audio);
         Ok(this)
-    }
-
-    pub fn has_sound(&self) -> bool {
-        self.sound.is_some()
-    }
-
-    /// Whether the TV plays the sound, or this computer. To be called again for another TV,
-    /// which may want it in another format.
-    pub fn set_sound(&mut self, on_tv: bool) {
-        let wanted = on_tv.then(|| self.sink.sound_format());
-        if wanted == self.sound.as_ref().map(|s| s.format) {
-            return;
-        }
-        self.sound = None;
-        if on_tv {
-            // A silent picture is better than none.
-            self.sound = Sound::start(self.sink.clone())
-                .inspect_err(|e| warn!("the sound stays on this computer: {e:#}"))
-                .ok();
-        }
     }
 
     pub fn set_bitrate(&self, kbps: u32) {

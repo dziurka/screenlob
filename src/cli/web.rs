@@ -8,7 +8,7 @@ use tracing::info;
 use super::{End, find, spread};
 use crate::capture::{Capture, Source};
 use crate::cast::{Connection, Receiver};
-use crate::media::{Codec, Pipeline, VideoSettings};
+use crate::media::{Codec, Pipeline, Sound, VideoSettings};
 use crate::network::local_address;
 use crate::page::Page;
 use crate::sync::stop_flag;
@@ -95,14 +95,16 @@ pub fn run(args: &Args) -> Result<()> {
     let end = End::new(stop, args.duration);
     let mut reported = Instant::now();
     let mut warned = app.is_none();
-    let mut pipeline: Option<(Pipeline, Codec)> = None;
+    let mut pipeline: Option<(Pipeline, Option<Sound>, Codec)> = None;
     while !end.reached() {
         std::thread::sleep(Duration::from_millis(50));
         let wanted = server
             .wanted()
             .and_then(|codec| encoders.iter().find(|e| e.codec == codec));
         if let Some(&encoder) = wanted
-            && pipeline.as_ref().is_none_or(|(_, c)| *c != encoder.codec)
+            && pipeline
+                .as_ref()
+                .is_none_or(|(_, _, c)| *c != encoder.codec)
         {
             // Only the page can tell which codec it takes.
             drop(pipeline.take());
@@ -121,10 +123,11 @@ pub fn run(args: &Args) -> Result<()> {
                     .map_or(web::bitrate(encoder.codec), |b| b * 1000),
             };
             let feed = server.feed(encoder.codec);
-            let new = Pipeline::start(capture, &settings, !args.no_sound, feed)?;
-            pipeline = Some((new, encoder.codec));
+            let new = Pipeline::start(capture, &settings, feed.clone())?;
+            let sound = (!args.no_sound).then(|| Sound::start(feed)).flatten();
+            pipeline = Some((new, sound, encoder.codec));
         }
-        if let Some((pipeline, _)) = &pipeline {
+        if let Some((pipeline, ..)) = &pipeline {
             pipeline.check()?;
         }
         if let Some(app) = &mut app {
@@ -148,7 +151,7 @@ pub fn run(args: &Args) -> Result<()> {
                 spread(stats.encode_us),
                 stats.gaps.len(),
                 stats.gaps.iter().max().unwrap_or(&0),
-                pipeline.as_ref().map_or(0, |(p, _)| p.take_skipped()),
+                pipeline.as_ref().map_or(0, |(p, ..)| p.take_skipped()),
                 stats.late,
             );
         }

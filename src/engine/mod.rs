@@ -19,7 +19,7 @@ use tracing::{info, warn};
 
 use crate::capture::{Capture, Ended, Source};
 use crate::cast::{self, EndedOnTv};
-use crate::media::{Pipeline, VideoSettings};
+use crate::media::{Pipeline, Sound, VideoSettings};
 use crate::network::Network;
 use crate::tv::Tv;
 use connector::{Connector, News};
@@ -93,6 +93,8 @@ struct Cast<'a> {
     report: &'a dyn Fn(&Status),
     relay: Arc<Relay>,
     picture: Option<Picture>,
+    /// One for the whole cast.
+    sound: Option<Sound>,
     link: Option<Box<dyn Link>>,
     connector: Connector,
     /// Set while connecting: what comes from there, and where a PIN goes.
@@ -403,7 +405,7 @@ impl Cast<'_> {
     }
 
     fn start(&mut self, capture: Arc<Capture>, settings: VideoSettings) -> Result<()> {
-        let pipeline = Pipeline::start(capture.clone(), &settings, false, self.relay.clone())
+        let pipeline = Pipeline::start(capture.clone(), &settings, self.relay.clone())
             .context(Reason("failed"))?;
         self.picture = Some(Picture {
             pipeline,
@@ -422,7 +424,7 @@ impl Cast<'_> {
         // The old picture has to go first, and its virtual monitor with it.
         let settings = self.picture.take().map(|picture| {
             let settings = picture.settings.clone();
-            picture.end();
+            picture.end(None);
             settings
         });
         if let Some(settings) = settings {
@@ -443,9 +445,15 @@ impl Cast<'_> {
     fn update_sound(&mut self) {
         let on_tv = self.wants_sound && self.link.as_ref().is_none_or(|l| l.has_sound());
         self.status.sound_on_tv = on_tv;
-        if let Some(picture) = &mut self.picture {
-            picture.pipeline.set_sound(on_tv);
-            self.status.sound_on_tv = picture.pipeline.has_sound();
+        // There is nothing to hear before the first picture.
+        if self.picture.is_some() {
+            let relay = self.relay.clone();
+            self.sound = match self.sound.take() {
+                _ if !on_tv => None,
+                Some(sound) => sound.go_on(relay),
+                None => Sound::start(relay),
+            };
+            self.status.sound_on_tv = self.sound.is_some();
         }
     }
 
@@ -487,6 +495,7 @@ pub fn run(
         report,
         relay: Arc::default(),
         picture: None,
+        sound: None,
         link: None,
         connector: Connector {
             tv,
@@ -510,8 +519,10 @@ pub fn run(
     // Whoever is still connecting learns that nobody waits any more.
     cast.attempt = None;
     // The user should not have to wait for the TV to say goodbye.
-    if let Some(picture) = cast.picture.take() {
-        picture.end();
+    let sound = cast.sound.take();
+    match cast.picture.take() {
+        Some(picture) => picture.end(sound),
+        None => drop(sound),
     }
     cast.stage(Stage::Stopped(why, detail));
     cast.disconnect();

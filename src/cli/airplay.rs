@@ -8,7 +8,7 @@ use tracing::{info, warn};
 use super::{End, spread};
 use crate::airplay::{Refused, SOUND_DELAY, Sender, Session, Tv, find};
 use crate::capture::{Capture, Source};
-use crate::media::{self, Codec, Pipeline, VideoSettings};
+use crate::media::{self, Codec, Pipeline, Sound, VideoSettings};
 use crate::size;
 use crate::sync::stop_flag;
 
@@ -85,7 +85,8 @@ pub fn run(args: &Args) -> Result<()> {
             false => e,
         })?,
     );
-    let pipeline = Pipeline::start(capture, &settings, sender.has_sound(), sender.clone())?;
+    let pipeline = Pipeline::start(capture, &settings, sender.clone())?;
+    let _sound = sender.has_sound().then(|| Sound::start(sender.clone()));
     info!("the TV is showing the screen");
 
     let end = End::new(stop, args.duration);

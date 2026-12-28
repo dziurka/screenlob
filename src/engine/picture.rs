@@ -8,7 +8,7 @@ use std::time::Duration;
 use tracing::warn;
 
 use crate::capture::Capture;
-use crate::media::{EncodedFrame, FrameSink, Kind, Pipeline, SoundFormat, VideoSettings};
+use crate::media::{EncodedFrame, FrameSink, Kind, Pipeline, Sound, SoundFormat, VideoSettings};
 use crate::sync::{in_time, lock};
 
 /// Gets the frames and hands them to the current connection, if there is one. So capture
@@ -97,9 +97,13 @@ impl Picture {
         capture
     }
 
-    pub fn end(self) {
+    /// The sound goes first, as only the picture needs GNOME Shell.
+    pub fn end(self, sound: Option<Sound>) {
         let capture = Arc::downgrade(&self.capture);
-        in_time(ENDING, move || drop(self));
+        in_time(ENDING, move || {
+            drop(sound);
+            drop(self);
+        });
         // Still there if this hangs, or if an earlier picture of the same capture does.
         let Some(capture) = capture.upgrade() else {
             return;
