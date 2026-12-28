@@ -8,18 +8,22 @@ use std::io::{ErrorKind, Write};
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::state;
+use crate::sync::lock;
 
 /// The name PipeWire knows our output by. Our own recording goes by the name of the program,
 /// so it has to be another one.
 pub const OUTPUT: &str = concat!(env!("CARGO_PKG_NAME"), "-output");
 const CHOSEN: &str = "default.configured.audio.sink";
+/// The output in use, which WirePlumber works out from the chosen one.
+const USED: &str = "default.audio.sink";
 
 /// While this exists, sound goes to our output.
 pub struct Speaker {
@@ -121,14 +125,68 @@ fn metadata(args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// The chosen output, out of what `pw-metadata` prints.
-fn chosen(listing: &str) -> Option<&str> {
+/// The value of a setting, out of what `pw-metadata` prints.
+fn value<'a>(listing: &'a str, key: &str) -> Option<&'a str> {
     let line = listing
         .lines()
-        .find(|l| l.contains(&format!("key:'{CHOSEN}'")))?;
-    let (value, _) = line.split_once("value:'")?.1.rsplit_once("' type:")?;
+        .find(|l| l.contains(&format!("key:'{key}'")))?;
+    Some(line.split_once("value:'")?.1.rsplit_once("' type:")?.0)
+}
+
+/// The chosen output, out of what `pw-metadata` prints.
+fn chosen(listing: &str) -> Option<&str> {
     // Ours, if the program died last time.
-    (!value.contains(&format!("\"{OUTPUT}\""))).then_some(value)
+    value(listing, CHOSEN).filter(|v| !v.contains(&format!("\"{OUTPUT}\"")))
+}
+
+/// How many times we have changed the output. Whoever writes the settings holds it.
+static CHANGES: Mutex<u64> = Mutex::new(0);
+
+/// Changes the chosen output, and makes sure that everyone learns of it.
+fn choose(args: &[&str]) -> Result<()> {
+    let mut changes = lock(&CHANGES);
+    metadata(args)?;
+    *changes += 1;
+    let ours = *changes;
+    std::thread::spawn(move || {
+        // More than once, since this can get lost in the same way.
+        for wait in [500, 1500, 3000] {
+            std::thread::sleep(Duration::from_millis(wait));
+            let changes = lock(&CHANGES);
+            if *changes != ours {
+                return;
+            }
+            if let Err(e) = tell_again() {
+                debug!("cannot tell the output in use again: {e:#}");
+            }
+        }
+    });
+    Ok(())
+}
+
+/// Tells everyone again which output is in use. If a program connects to PipeWire at the moment
+/// of a change, those that were there before are not told of it (`metadata_property` in its
+/// module-metadata). GNOME sometimes missed our output that way, and its volume keys then
+/// changed the speakers for the whole cast. The same value in other words is a change too, but
+/// for whoever knows the output there is nothing new in it, so the sound goes on.
+fn tell_again() -> Result<()> {
+    let listing = metadata(&["0", USED])?;
+    if let Some(other) = value(&listing, USED).and_then(in_other_words) {
+        metadata(&["0", USED, &other, "Spa:String:JSON"])?;
+    }
+    Ok(())
+}
+
+/// The same JSON with or without spaces, whichever it is not yet.
+fn in_other_words(json: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(json).ok()?;
+    let name = value["name"].as_str()?;
+    let short = serde_json::json!({ "name": name }).to_string();
+    Some(if json == short {
+        short.replacen(':', ": ", 1)
+    } else {
+        short
+    })
 }
 
 fn make() -> Result<Child> {
@@ -198,9 +256,9 @@ fn restore(before: Option<&str>) -> Result<()> {
     ensure!(listing.contains("Found"), "PipeWire has no settings now");
     if listing.contains(&format!("\"{OUTPUT}\"")) {
         match before {
-            Some(before) => metadata(&["0", CHOSEN, before, "Spa:String:JSON"])?,
-            None => metadata(&["-d", "0", CHOSEN])?,
-        };
+            Some(before) => choose(&["0", CHOSEN, before, "Spa:String:JSON"])?,
+            None => choose(&["-d", "0", CHOSEN])?,
+        }
     }
     std::fs::remove_file(note()?)?;
     Ok(())
@@ -243,7 +301,7 @@ impl Speaker {
         let before = this.before.as_deref().unwrap_or_default();
         state::save(&note()?, before.as_bytes())?;
         let ours = format!("{{\"name\":\"{OUTPUT}\"}}");
-        metadata(&["0", CHOSEN, &ours, "Spa:String:JSON"])?;
+        choose(&["0", CHOSEN, &ours, "Spa:String:JSON"])?;
         if let Err(e) = this.fetch() {
             warn!("some programs may go on playing here: {e:#}");
         }
@@ -346,6 +404,17 @@ mod tests {
         let picked = Some(("55".to_owned(), "Spa:Id".to_owned()));
         assert_eq!(found, [(2, None), (3, picked)]);
         assert!(stubborn(&all[1..]).is_none());
+    }
+
+    #[test]
+    fn says_the_same_in_other_words() {
+        let short = r#"{"name":"a:b"}"#;
+        let long = in_other_words(short).unwrap();
+        assert_eq!(long, r#"{"name": "a:b"}"#);
+        assert_eq!(in_other_words(&long).unwrap(), short);
+        assert_eq!(in_other_words(r#"{ "name": "a:b" }"#).unwrap(), short);
+        assert!(in_other_words("").is_none());
+        assert!(in_other_words("{}").is_none());
     }
 
     #[test]
