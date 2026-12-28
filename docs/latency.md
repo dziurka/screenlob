@@ -1,6 +1,6 @@
 # Where the delay comes from, and what helps
 
-Research and measurements from 2026-12-22. Nothing here has been measured on the Samsung S90F yet.
+Research and measurements from 2026-12-22. The numbers come from a computer with a UHD 630 and from `fake_tv.py`, except those in the last section, which were measured on a Samsung S90F.
 
 ## The parts
 
@@ -9,7 +9,7 @@ Research and measurements from 2026-12-22. Nothing here has been measured on the
 | Cursor moves, GNOME draws it, picture captured | 1.0 ms (p95 6-9) at 1080p60 | measured, headless GNOME 50.5, UHD 630 |
 | ... and encoded | 3.4 ms at 1080p, 8.9 at 1440p, 17 at 4K | measured |
 | Network | a few ms, with spikes on Wi-Fi | only measured against `fake_tv.py` |
-| TV holds the picture (playout delay) | what we ask for: 120 ms by default | protocol |
+| TV holds the picture (playout delay) | what we ask for: 120 ms by default. The S90F does not follow it, see the last section | protocol |
 | The TV's panel | unknown | check Game Mode |
 
 So the playout delay is what matters. Chrome asks for 200 ms (`kDefaultPlayoutDelay` in `components/mirroring/service/mirror_settings.h`); 400 ms is the protocol's own default. [Another Rust sender](https://github.com/peters/horizon/pull/1361) reports 100 ms working on a Sony Google TV at 720p30.
@@ -25,7 +25,7 @@ Against `fake_tv.py`, which takes 30 ms to decode, starting from 120 ms, 45 s ru
 | 3 ms, 3% loss, virtual monitor 1080p60 | 80 ms | 0 of 2588 |
 | 3 ms, 1% loss, 60 ms spike every 2 s, test picture 720p60 | 130-170 ms | 15 of 2377 |
 
-It is off by default until a real TV has shown that it honours the change. A TV that needs more than 50 ms to decode and keeps no event log would stutter without us knowing.
+It is off by default until a real TV has shown that it honours the change. The S90F does not. A TV that needs more than 50 ms to decode and keeps no event log would stutter without us knowing.
 
 ## Tried, no gain
 
@@ -42,9 +42,8 @@ It is off by default until a real TV has shown that it honours the change. A TV 
 
 ## Next, in order
 
-1. Run on the S90F: `--stats --auto-delay`. Everything below depends on it.
-2. Offer again if the TV closes the session right after its app first starts (seen by the Rust sender above).
-3. Lower the resolution, not only the bitrate, when the network stays bad. Chrome does.
+1. Offer again if the TV closes the session right after its app first starts (seen by the Rust sender above).
+2. Lower the resolution, not only the bitrate, when the network stays bad. Chrome does.
 
 ## On the real TV (S90F, 2026-12-22)
 

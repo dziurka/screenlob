@@ -16,8 +16,8 @@ installing them. It removes what 0.1 and 0.2 left under their old names. To remo
 settings included: "Remove…" in the preferences, or
 `~/.local/lib/screenlob/uninstall.sh`, which has `--keep-settings`.
 
-`RECEIVER=ID packaging/build.sh …` makes the engine use our own Cast receiver,
-once it is registered. Without it the TV opens the page with DashCast.
+The TV opens the page with our own Cast app, whose ID is in the engine.
+`RECEIVER=ID packaging/build.sh …` makes a package that uses another one.
 
 The archive has `credits.txt`, written by `tools/credits.py`: run that again
 when the engine's dependencies change.

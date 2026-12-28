@@ -2,7 +2,7 @@
 
 `receiver/` is what a Cast device opens when Screenlob starts on it: `index.html`, `load.js`, `receiver.js` and `player.js`, static files that show the name and then the picture. Google keeps a list of such apps. An app has an ID, and the ID stands for the address of the page.
 
-Ours is `RECEIVER_APP` in `src/cast/mod.rs`, and the engine uses it unless told otherwise. Until Google has published it, it starts only on TVs that are registered for testing. DashCast is another way, for when ours does not work: that app opens a page that the engine serves itself. A program on the bus can choose with `receiver` in the options of `Start`, and on the command line there is `--receiver`, or `SCREENLOB_RECEIVER`. Each takes an ID, or `dashcast`.
+Ours is `RECEIVER_APP` in `src/cast/mod.rs`, and the engine uses it unless told otherwise. It has been published at Google since 2026-12-28. Nobody has opened it yet on a TV that is not registered for testing. DashCast is another way, for when ours does not work: that app opens a page that the engine serves itself. A program on the bus can choose with `receiver` in the options of `Start`, and on the command line there is `--receiver`, or `SCREENLOB_RECEIVER`. Each takes an ID, or `dashcast`.
 
 ## How it works
 
@@ -12,7 +12,7 @@ Ours is `RECEIVER_APP` in `src/cast/mod.rs`, and the engine uses it unless told 
 
 A page from HTTPS may not fetch anything from a plain HTTP address, and it does not have to. Nothing about the picture passes through the server that hosts the page.
 
-Checked on 2026-12-27 with Google's Cast library in desktop Chrome, the page on HTTPS and a pretend TV: `tools/fake_tv.py --receiver receiver --browser "some-browser --ignore-certificate-errors"`, and `--receiver SCRNLOB1` for `screenlob web`. Not yet on a TV.
+Checked on 2026-12-27 with Google's Cast library in desktop Chrome, the page on HTTPS and a pretend TV: `tools/fake_tv.py --receiver receiver --browser "some-browser --ignore-certificate-errors"`, and `--receiver SCRNLOB1` for `screenlob web`. On the same day it ran on a Samsung S90F that is registered for testing, with picture and sound. The page has changed a little since then.
 
 ## Who can watch
 
@@ -38,6 +38,6 @@ What the page does on the TV:
 
 If the page is down, no TV can start it, for anybody. A cast that already runs goes on. The engine gives up after 20 seconds and tries AirPlay, then plain Cast.
 
-If the TV cannot start the app, because the ID is wrong, the app is gone, or the TV is not registered while the app is not published, casting over the page ends with the reason `receiver_unavailable`. The automatic choice goes on to AirPlay and plain Cast. The engine asks the TV to start the app even if the TV says that it is not available, and writes both answers to its log.
+If the TV cannot start the app, because the ID is wrong, the app is gone, or the app is one that is not published and the TV is not registered for testing it, casting over the page ends with the reason `receiver_unavailable`. The automatic choice goes on to AirPlay and plain Cast. The engine asks the TV to start the app even if the TV says that it is not available, and writes both answers to its log.
 
 Everybody gets the same page whatever engine they have, so it must keep working with old engines. `VERSION` in `receiver.js` and `src/page.rs` goes up only when that is impossible.
