@@ -269,11 +269,14 @@ class Receiver:
     reaches the TV's own software over a WebSocket on port 8008, which this pretends to be."""
     SYSTEM = "urn:x-cast:com.google.cast.system"
 
+    MEDIA = "urn:x-cast:com.google.cast.media"
+
     # A TV puts something of its own before the name that a sender gives itself.
     PREFIX = "0f3c-77.4:"
 
     def __init__(self, app, folder, browser, forward, starter=None, intruder=False, unnamed=False):
         self.unnamed = unnamed
+        self.media_session, self.last_said = 1, None
         self.starter, self.intruder = starter, intruder
         self.app, self.forward, self.senders, self.ws = app, forward, [], None
         self.lock = threading.Lock()
@@ -324,6 +327,8 @@ class Receiver:
 
     def said(self, conn, m):
         body = json.loads(m["data"]) if isinstance(m["data"], str) else m["data"]
+        if m["namespace"] == self.MEDIA:
+            return self.player_said(body)
         if m["namespace"] != self.SYSTEM:
             if m["senderId"] == "intruder":
                 print("the intruder hears:", body, flush=True)
@@ -366,6 +371,36 @@ class Receiver:
                     {"type": "start", "version": 1, "session": "x", "sender": "intruder", "secret": secret}))
             self.push("intruder", "urn:x-cast:io.github.dziurka.screenlob", json.dumps(
                 {"type": "answer", "id": 1, "description": {"type": "answer", "sdp": "x"}}))
+
+    def player_said(self, body):
+        for status in body.get("status") or [] if body["type"] == "MEDIA_STATUS" else []:
+            self.media_session = status.get("mediaSessionId", self.media_session)
+        media = [s.get("media", {}).get("contentId") for s in body.get("status") or [] if isinstance(s, dict)]
+        said = (body["type"], body.get("reason"), media, [s.get("playerState") for s in body.get("status") or [] if isinstance(s, dict)])
+        if said != self.last_said:
+            print("Google's player says:", *said, flush=True)
+        self.last_said = said
+
+    def tell_player(self, address):
+        """Somebody else on the network wants Google's player to play this."""
+        media = {"contentId": address, "contentUrl": address, "contentType": "video/mp4", "streamType": "BUFFERED"}
+        item = {"media": media, "autoplay": True, "itemId": 7}
+        new = {"media": media, "autoplay": True}
+        self.system({"type": "senderconnected", "senderId": "stranger", "userAgent": "fake"})
+        for i, body in enumerate((
+                {"type": "LOAD", **new},
+                {"type": "LOAD", "autoplay": True, "queueData": {"items": [new], "startIndex": 0}},
+                {"type": "QUEUE_LOAD", "items": [new], "startIndex": 0, "repeatMode": "REPEAT_OFF"},
+                {"type": "QUEUE_INSERT", "items": [new], "currentItemIndex": 0},
+                {"type": "QUEUE_UPDATE", "items": [item], "currentItemId": 7},
+                {"type": "QUEUE_UPDATE", "jump": 1},
+                {"type": "PRELOAD", "itemId": 7, **new},
+                {"type": "LOAD_BY_ENTITY", "entity": address},
+                {"type": "RESUME_SESSION", "sessionState": {"loadRequestData": {"type": "LOAD", **new}}})):
+            print("a stranger says", body["type"], flush=True)
+            self.push("stranger", self.MEDIA, json.dumps(
+                {"requestId": 900 + i, "sessionId": "s1", "mediaSessionId": self.media_session, **body}))
+            time.sleep(1.5)
 
     def message(self, sender, namespace, text):
         # What comes before the page is ready is lost, as the sender should expect.
@@ -438,6 +473,9 @@ class Control:
                    "availability": {app: self.availability(app) for app in body["appId"]}})
         elif kind == "GET_STATUS":
             reply(self.status(rid))
+        elif kind == "SET_VOLUME":
+            print("volume", body["volume"], flush=True)
+            reply(self.status(rid))
         elif kind == "LAUNCH":
             self.launch(body["appId"], rid, reply)
         elif kind == "STOP":
@@ -464,7 +502,7 @@ class Control:
 
     def status(self, rid):
         apps = [{"appId": self.running, "sessionId": "s1", "transportId": "t1"}] if self.running else []
-        return {"type": "RECEIVER_STATUS", "requestId": rid, "status": {"applications": apps}}
+        return {"type": "RECEIVER_STATUS", "requestId": rid, "status": {"applications": apps, "volume": {"level": .2, "muted": False}}}
 
     def launch(self, app, rid, reply):
         args = self.args
